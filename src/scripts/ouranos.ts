@@ -570,7 +570,7 @@ function makeChapel(scene: THREE.Scene) {
   const porch = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 2.2), whitewash); porch.position.set(0, 1.2, 4.6);
   const vault = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.2, 24, 1, false, -Math.PI / 2, Math.PI), whitewash);
   vault.rotation.x = Math.PI / 2; vault.position.set(0, 2.4, 4.6);
-  const door = new THREE.Mesh(archShape(1.6, 2.7), darkArch); door.position.set(0, 0, 5.71);
+  const door = new THREE.Mesh(archShape(1.6, 2.7), new THREE.MeshStandardMaterial({ color: 0x4a6f8c, roughness: 0.7 })); door.position.set(0, 0, 5.71); // a blue-painted door, island style
   const win1 = new THREE.Mesh(archShape(0.7, 1.2), darkArch); win1.position.set(-2.2, 1.6, 3.51);
   const win2 = win1.clone(); win2.position.x = 2.2;
   // a little bell gable on the corner
@@ -929,6 +929,39 @@ function makeBlobs(scene: THREE.Scene) {
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), blobs.length);
   blobs.forEach((m, i) => im.setMatrixAt(i, m));
   im.renderOrder = 1;
+  scene.add(im);
+}
+/** Flagstones laid over every walk, court and plaza, in running bond. */
+function makePaving(scene: THREE.Scene) {
+  const SW = 0.9, SD = 0.6;
+  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
+  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), qy = new THREE.Quaternion();
+  let row = 0;
+  for (let z = -ISLAND_R; z < ISLAND_R; z += SD, row++) {
+    for (let x = -ISLAND_R + (row % 2) * SW * 0.5; x < ISLAND_R; x += SW) {
+      const r = Math.hypot(x, z);
+      if (r < COL_R + 1.25 || r > ISLAND_R - 4 || !isPath(x, z) || inHall(x, z, 0.4)) continue;
+      const w = SW * (0.93 + rand() * 0.05), d = SD * (0.92 + rand() * 0.05);
+      const e = 0.3;
+      nrm.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize();
+      q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, (rand() - 0.5) * 0.05));
+      ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) + 0.012, z), q, new THREE.Vector3(w, 1, d)));
+      const l = 0.68 + rand() * 0.2;
+      cs.push(new THREE.Color().setRGB(l, l * (0.8 + rand() * 0.05), l * (0.58 + rand() * 0.08)));
+    }
+  }
+  const grain = canvasTex(128, (g, S) => {
+    const nz = tileNoise(91, 64);
+    const img = g.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const v = 215 + 40 * nz(i / S, j / S, 8, 4);
+      const k = (j * S + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, v); img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 1), new THREE.MeshStandardMaterial({ roughness: 0.85, map: grain, bumpMap: grain, bumpScale: 0.6 }), ms.length);
+  ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
+  im.receiveShadow = true;
   scene.add(im);
 }
 function makeGrass(scene: THREE.Scene, count: number) {
@@ -1411,6 +1444,7 @@ export function start() {
   makeChapel(scene);
   makeCrags(scene);
   makeBoulders(scene);
+  makePaving(scene);
   makePlants(scene, fancy);
   makeGrass(scene, fancy ? 16000 : 7000);
   const rocks = makeRocks(scene);
