@@ -1,0 +1,33 @@
+{
+ "auction": {
+  "name": "Imagined Worlds",
+  "venue": "Upstairs, Fremantle Buffalo Club",
+  "dates": "4 to 25 September 2026"
+ },
+ "sold": [
+  "welcome-to-forever",
+  "we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world",
+  "brainforrest",
+  "rotas-opera",
+  "dreamer-6",
+  "dreamer-7",
+  "dreamer-5",
+  "dreamer-4",
+  "the-fertile-ascent",
+  "golden-dawn",
+  "wanderer",
+  "uberchu",
+  "the-sorcerers-apprentice",
+  "cloud-spaceships-on-life-world",
+  "watcher",
+  "dreamer-3",
+  "red-wanderer",
+  "dreamer-8"
+ ],
+ "unsold": [
+  "that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sai",
+  "that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace",
+  "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future",
+  "wellspring"
+ ]
+}

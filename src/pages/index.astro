@@ -1,0 +1,57 @@
+---
+import Base from "../layouts/Base.astro";
+import ArtCard from "../components/ArtCard.astro";
+import { artworksSorted, exhibitions, imageUrl, status, artImage } from "../lib/data";
+
+const available = artworksSorted.filter((a) => status(a) === "available").slice(0, 8);
+const recentShows = exhibitions.slice(0, 3);
+const heroPath = "images/artworks/large/floating-castle.jpg";
+---
+<Base title="Ari Zed" image={imageUrl(heroPath, 1200)} wide>
+  <section class="hero">
+    <img class="hero-bg" src={imageUrl(heroPath, 2000)} alt="" fetchpriority="high" />
+    <div class="hero-copy">
+      <p class="eyebrow">Visionary painting · Western Australia</p>
+      <h1>Ari Zed</h1>
+      <p>Paintings of beings wandering the fields of infinite being. Each one is a world you can step into.</p>
+      <div class="hero-actions">
+        <a class="btn" href="/artworks">See the artworks</a>
+        <a class="btn ghost" href="/worlds">Enter the worlds</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Available now</h2>
+      <a href="/artworks?status=available">All available works →</a>
+    </div>
+    <div class="art-grid">
+      {available.map((a, i) => <ArtCard art={a} eager={i < 4} />)}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Exhibitions</h2>
+      <a href="/exhibitions">All exhibitions →</a>
+    </div>
+    <div class="ex-list">
+      {recentShows.map((e) => (
+        <a class="ex-card" href={`/exhibitions/${e.id}`}>
+          <div class="ex-img">{e.thumbnailImage && <img src={imageUrl(e.thumbnailImage, 640)} alt="" loading="lazy" />}</div>
+          <h2>{e.name}</h2>
+          <p>{e.year}{e.location ? ` · ${e.location}` : ""}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="ouranos">
+      <p class="eyebrow">Coming in 2027</p>
+      <h2>Step inside the paintings</h2>
+      <p>A gallery you can walk through, in your browser, on your phone, or in a headset. Every painting hung at its true size, and some you can walk into. Join the letters below to hear when the doors open.</p>
+    </div>
+  </section>
+</Base>

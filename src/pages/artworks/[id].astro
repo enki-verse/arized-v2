@@ -1,0 +1,70 @@
+---
+import Base from "../../layouts/Base.astro";
+import {
+  artworksSorted, artImage, imageUrl, status, statusLabel, formatMoney, onSale, salePrice,
+  sale, exhibitionsFor, type Artwork,
+} from "../../lib/data";
+
+export function getStaticPaths() {
+  return artworksSorted.map((art, i) => ({
+    params: { id: art.id },
+    props: { art, prev: artworksSorted[i - 1], next: artworksSorted[i + 1] },
+  }));
+}
+interface Props { art: Artwork; prev?: Artwork; next?: Artwork }
+const { art, prev, next } = Astro.props;
+const st = status(art);
+const shows = exhibitionsFor(art);
+const desc = art.description ||
+  `${art.title} (${art.year}), ${art.medium.toLowerCase()}${art.dimensions ? `, ${art.dimensions}` : ""}, by Ari Zed.`;
+const subject = encodeURIComponent(`Enquiry: ${art.title}`);
+---
+<Base title={art.title} description={desc} image={imageUrl(art.images.large, 1200)}>
+  <article class="artwork">
+    <div class="artwork-image">
+      <img id="art-img" src={artImage(art, 1400)} alt={art.title} data-full={imageUrl(art.images.large, 2400)} />
+    </div>
+    <div class="artwork-info">
+      <p class="eyebrow">{statusLabel[st]}</p>
+      <h1>{art.title}</h1>
+      {art.description && <p>{art.description}</p>}
+      <dl>
+        <dt>Year</dt><dd>{art.year}</dd>
+        <dt>Medium</dt><dd>{art.medium}</dd>
+        {art.dimensions && <><dt>Size</dt><dd>{art.dimensions}</dd></>}
+        {shows.length > 0 && (
+          <><dt>Shown in</dt><dd>{shows.map((e, i) => <>{i > 0 && ", "}<a href={`/exhibitions/${e.id}`}>{e.name}</a></>)}</dd></>
+        )}
+      </dl>
+      {st === "available" && (
+        <>
+          <p class="price">
+            {art.price
+              ? onSale(art)
+                ? <><s>{formatMoney(art.price)}</s>{formatMoney(salePrice(art)!)}<span class="badge">{sale.percentOff}% off</span></>
+                : formatMoney(art.price)
+              : "Price on request"}
+          </p>
+          <a class="btn" href={`mailto:ari@arized.art?subject=${subject}`}>Enquire about this work</a>
+        </>
+      )}
+      {st !== "available" && (
+        <a class="btn ghost" href={`mailto:ari@arized.art?subject=${encodeURIComponent(`Similar work to ${art.title}`)}`}>Ask about similar work or prints</a>
+      )}
+    </div>
+  </article>
+  <nav class="pager" aria-label="More artworks">
+    {prev ? <a href={`/artworks/${prev.id}`}>← {prev.title}</a> : <span></span>}
+    <a href="/artworks">All artworks</a>
+    {next ? <a href={`/artworks/${next.id}`}>{next.title} →</a> : <span></span>}
+  </nav>
+  <div class="zoom" id="zoom" role="dialog" aria-label="Full size image"><img alt={art.title} /></div>
+  <script>
+    const img = document.getElementById("art-img") as HTMLImageElement;
+    const zoom = document.getElementById("zoom")!;
+    const big = zoom.querySelector("img")!;
+    img.addEventListener("click", () => { big.src = img.dataset.full || img.src; zoom.classList.add("open"); });
+    zoom.addEventListener("click", () => zoom.classList.remove("open"));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") zoom.classList.remove("open"); });
+  </script>
+</Base>

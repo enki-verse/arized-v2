@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import body from "../content-html/cv.html?raw";
+---
+<Base title="CV" description="Education, solo and group exhibitions, awards and collections of Ari Zed.">
+  <header class="page-head">
+    <p class="eyebrow">Ari Zed (formerly Harry Zed Hughes)</p>
+    <h1>CV</h1>
+    
+  </header>
+  <div class="prose" set:html={body} />
+</Base>

@@ -1,0 +1,87 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Paintings are still stored in the original arized-website repo.
+# Netlify's Image CDN fetches, resizes and caches them from there.
+[images]
+  remote_images = ["https://raw\\.githubusercontent\\.com/enki-verse/arized-website/.*"]
+
+# Old URLs from the first arized.art site keep working.
+[[redirects]]
+  from = "/index.html"
+  to = "/"
+  status = 301
+[[redirects]]
+  from = "/artworks.html"
+  to = "/artworks"
+  status = 301
+[[redirects]]
+  from = "/exhibitions.html"
+  to = "/exhibitions"
+  status = 301
+[[redirects]]
+  from = "/exhibition-template.html"
+  to = "/exhibitions"
+  status = 301
+[[redirects]]
+  from = "/worlds.html"
+  to = "/worlds"
+  status = 301
+[[redirects]]
+  from = "/philosophy.html"
+  to = "/philosophy"
+  status = 301
+[[redirects]]
+  from = "/process.html"
+  to = "/process"
+  status = 301
+[[redirects]]
+  from = "/about.html"
+  to = "/about"
+  status = 301
+[[redirects]]
+  from = "/artist.html"
+  to = "/artist"
+  status = 301
+[[redirects]]
+  from = "/cv.html"
+  to = "/cv"
+  status = 301
+[[redirects]]
+  from = "/contact.html"
+  to = "/contact"
+  status = 301
+[[redirects]]
+  from = "/auction.html"
+  to = "/auction"
+  status = 301
+[[redirects]]
+  from = "/auction-account*"
+  to = "/auction"
+  status = 301
+[[redirects]]
+  from = "/auction/*"
+  to = "/auction"
+  status = 301
+[[redirects]]
+  from = "/auction-cards*"
+  to = "/auction"
+  status = 301
+[[redirects]]
+  from = "/mobile*"
+  to = "/"
+  status = 301
+# Old image links (shared on social media) go to the stored originals.
+[[redirects]]
+  from = "/images/*"
+  to = "https://raw.githubusercontent.com/enki-verse/arized-website/main/images/:splat"
+  status = 302
+
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

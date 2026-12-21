@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import body from "../content-html/philosophy.html?raw";
+---
+<Base title="Philosophy" description="Consciousness as primary reality, and art as a bridge: the philosophy behind Ari Zed's paintings.">
+  <header class="page-head">
+    <p class="eyebrow">Map · The Magician's Castle</p>
+    <h1>Philosophy</h1>
+    
+  </header>
+  <div class="prose" set:html={body} />
+</Base>

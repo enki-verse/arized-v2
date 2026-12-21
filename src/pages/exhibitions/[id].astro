@@ -1,0 +1,42 @@
+---
+import Base from "../../layouts/Base.astro";
+import ArtCard from "../../components/ArtCard.astro";
+import { exhibitions, artworksIn, imageUrl, IMAGE_ORIGIN, type Exhibition } from "../../lib/data";
+
+export function getStaticPaths() {
+  return exhibitions.map((e) => ({ params: { id: e.id }, props: { e } }));
+}
+const { e } = Astro.props as { e: Exhibition };
+const works = artworksIn(e);
+const docs = e.documentation || [];
+const photos = docs.filter((d) => d.type !== "document");
+const files = docs.filter((d) => d.type === "document");
+const paras = (e.description || "").split(/\n\s*\n/).filter(Boolean);
+---
+<Base title={e.name} description={paras[0]?.slice(0, 160) || `${e.name}, ${e.year}`} image={e.thumbnailImage ? imageUrl(e.thumbnailImage, 1200) : undefined}>
+  <header class="page-head">
+    <p class="eyebrow">{e.year}{e.location ? ` · ${e.location}` : ""}</p>
+    <h1>{e.name}</h1>
+  </header>
+  {paras.length > 0 && <div class="prose">{paras.map((p) => <p>{p}</p>)}</div>}
+  {files.length > 0 && (
+    <p>{files.map((f) => <a class="btn ghost" href={IMAGE_ORIGIN + f.path.split("/").map(encodeURIComponent).join("/")}>{f.caption || f.filename}</a>)}</p>
+  )}
+  {photos.length > 0 && (
+    <>
+      <h2>Installation</h2>
+      <div class="docs">
+        {photos.map((d) => (
+          <figure>
+            <a href={imageUrl(d.path, 2000)}><img src={imageUrl(d.path, 480)} alt={d.caption || `${e.name} installation`} loading="lazy" /></a>
+            {d.caption && <figcaption>{d.caption}</figcaption>}
+          </figure>
+        ))}
+      </div>
+    </>
+  )}
+  <h2>Works</h2>
+  <div class="art-grid">
+    {works.map((a) => <ArtCard art={a} />)}
+  </div>
+</Base>

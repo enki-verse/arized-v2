@@ -1,0 +1,43 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Contact" description="Contact Ari Zed about artworks, commissions or collaborations.">
+  <header class="page-head">
+    <p class="eyebrow">Get in touch</p>
+    <h1>Contact</h1>
+    <p class="lede">About an artwork, a commission, a collaboration, or just to say hello. I usually reply within a day.</p>
+  </header>
+  <div class="contact-grid">
+    <form name="contact" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company">
+      <input type="hidden" name="form-name" value="contact" />
+      <p class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off" /></label></p>
+      <div class="field"><label for="c-name">Name</label><input id="c-name" name="name" autocomplete="name" required /></div>
+      <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" autocomplete="email" required /></div>
+      <div class="field">
+        <label for="c-topic">About</label>
+        <select id="c-topic" name="topic">
+          <option>An artwork</option>
+          <option>A commission</option>
+          <option>A collaboration or exhibition</option>
+          <option>Something else</option>
+        </select>
+      </div>
+      <div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" rows="7" required></textarea></div>
+      <div class="field"><label><input type="checkbox" name="newsletter" value="yes" /> Also send me letters from the Enkiverse (a few a year)</label></div>
+      <button class="btn" type="submit">Send</button>
+    </form>
+    <div>
+      <p class="eyebrow">Email</p>
+      <p><a href="mailto:ari@arized.art">ari@arized.art</a></p>
+      <p class="eyebrow">Studio</p>
+      <p>Hamilton Hill, Western Australia</p>
+      <p class="eyebrow">Follow</p>
+      <p>
+        <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a> ·
+        <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a> ·
+        <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a> ·
+        <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
+      </p>
+    </div>
+  </div>
+</Base>

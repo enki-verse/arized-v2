@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://arized.art/sitemap-index.xml

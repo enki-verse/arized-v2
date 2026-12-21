@@ -1,0 +1,164 @@
+{
+ "paintings": [
+  {
+   "id": "welcome-to-forever",
+   "title": "Welcome to forever",
+   "year": 2021,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 25
+  },
+  {
+   "id": "we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world",
+   "title": "Cloud Spaceship",
+   "year": 2018,
+   "medium": "Oil on canvas",
+   "widthCm": 23,
+   "heightCm": 31
+  },
+  {
+   "id": "brainforrest",
+   "title": "Brainforrest",
+   "year": 2020,
+   "medium": "Oil on canvas",
+   "widthCm": 41,
+   "heightCm": 50
+  },
+  {
+   "id": "rotas-opera",
+   "title": "ROTAS OPERA",
+   "year": 2024,
+   "medium": "Oil on canvas",
+   "widthCm": 50,
+   "heightCm": 60
+  },
+  {
+   "id": "dreamer-6",
+   "title": "Dreamer #6",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  },
+  {
+   "id": "dreamer-7",
+   "title": "Dreamer #7",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  },
+  {
+   "id": "dreamer-5",
+   "title": "Dreamer #5",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  },
+  {
+   "id": "dreamer-4",
+   "title": "Dreamer #4",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  },
+  {
+   "id": "the-fertile-ascent",
+   "title": "the fertile ascent",
+   "year": 2024,
+   "medium": "Oil on canvas",
+   "widthCm": 76,
+   "heightCm": 102
+  },
+  {
+   "id": "golden-dawn",
+   "title": "Golden Dawn",
+   "year": 2021,
+   "medium": "Oil on canvas",
+   "widthCm": 107,
+   "heightCm": 107
+  },
+  {
+   "id": "wanderer",
+   "title": "Wanderer",
+   "year": 2024,
+   "medium": "Oil on canvas",
+   "widthCm": 90,
+   "heightCm": 122
+  },
+  {
+   "id": "uberchu",
+   "title": "Uberchu",
+   "year": 2021,
+   "medium": "Oil on canvas",
+   "widthCm": 61,
+   "heightCm": 76
+  },
+  {
+   "id": "that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sai",
+   "title": "That Other Time We Were All Hanging Out On That Cloud, And You Said We Should Sail West And Watch The Sun Set On The Whipped Cream Palace",
+   "year": 2018,
+   "medium": "Oil on canvas",
+   "widthCm": 40,
+   "heightCm": 51
+  },
+  {
+   "id": "the-sorcerers-apprentice",
+   "title": "The Sorcerers Apprentice",
+   "year": 2025,
+   "medium": "Oil on canvas",
+   "widthCm": 90,
+   "heightCm": 140
+  },
+  {
+   "id": "cloud-spaceships-on-life-world",
+   "title": "Cloud Spaceships On Life World",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 40,
+   "heightCm": 51
+  },
+  {
+   "id": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future",
+   "title": "The Solar Wind Is The Voice Of Eros Calling Us Towards The Future",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 40,
+   "heightCm": 51
+  },
+  {
+   "id": "watcher",
+   "title": "Watcher",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 60,
+   "heightCm": 50
+  },
+  {
+   "id": "dreamer-3",
+   "title": "Dreamer #3",
+   "year": 2026,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  },
+  {
+   "id": "red-wanderer",
+   "title": "Red Wanderer",
+   "year": 2021,
+   "medium": "Oil on canvas",
+   "widthCm": 41,
+   "heightCm": 51
+  },
+  {
+   "id": "dreamer-8",
+   "title": "Dreamer #8",
+   "year": 2025,
+   "medium": "Oil on canvas",
+   "widthCm": 25,
+   "heightCm": 30
+  }
+ ]
+}

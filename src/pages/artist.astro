@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import body from "../content-html/artist.html?raw";
+---
+<Base title="The Fertile Ascent" description="Ari Zed's vision: the Fertile Ascent, living the work, and an invitation.">
+  <header class="page-head">
+    <p class="eyebrow">Vision</p>
+    <h1>The Fertile Ascent</h1>
+    
+  </header>
+  <div class="prose" set:html={body} />
+</Base>

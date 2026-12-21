@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import body from "../content-html/about.html?raw";
+---
+<Base title="About" description="About Ari Zed, visionary painter based in Western Australia.">
+  <header class="page-head">
+    <p class="eyebrow">Ari Zed</p>
+    <h1>About</h1>
+    <p class="lede">Reality creation artist, consciousness explorer, visionary. Twenty years painting.</p>
+  </header>
+  <div class="prose" set:html={body} />
+</Base>

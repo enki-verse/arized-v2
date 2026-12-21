@@ -1,0 +1,97 @@
+---
+import "../styles/site.css";
+import Newsletter from "../components/Newsletter.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  wide?: boolean;
+}
+const { title, description = "Ari Zed paints visionary worlds: figurative oil paintings of myth, imagination and the Enkiverse.", image, wide = false } = Astro.props;
+const fullTitle = title === "Ari Zed" ? "Ari Zed · Visionary artist" : `${title} · Ari Zed`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = image ? new URL(image, Astro.site).toString() : undefined;
+const path = Astro.url.pathname;
+
+const nav = [
+  { href: "/artworks", label: "Artworks" },
+  { href: "/exhibitions", label: "Exhibitions" },
+  { href: "/worlds", label: "Worlds" },
+  { href: "/philosophy", label: "Philosophy" },
+  { href: "/process", label: "Process" },
+  { href: "/about", label: "About" },
+  { href: "/cv", label: "CV" },
+  { href: "/contact", label: "Contact" },
+];
+const isActive = (href: string) => path === href || path.startsWith(href + "/");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ari Zed" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Ari Zed home">
+        <img src="/logo.png" alt="" width="32" height="32" />
+        <span>Ari Zed</span>
+      </a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <span></span><span></span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        {nav.map((n) => (
+          <a href={n.href} aria-current={isActive(n.href) ? "page" : undefined}>{n.label}</a>
+        ))}
+      </nav>
+    </header>
+
+    <main id="main" class:list={["main", { wide }]}>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <Newsletter />
+        <div class="footer-links">
+          <p class="eyebrow">Elsewhere</p>
+          <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a>
+          <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a>
+          <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a>
+          <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
+          <a href="/magicians-castle/magicians-castle.html">The Magician's Castle</a>
+          <a href="/auction">Imagined Worlds auction</a>
+        </div>
+      </div>
+      <p class="copyright">© {new Date().getFullYear()} Ari Zed · Hamilton Hill, Western Australia</p>
+    </footer>
+
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>(".nav-toggle");
+      const nav = document.getElementById("site-nav");
+      toggle?.addEventListener("click", () => {
+        const open = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", String(!open));
+        nav?.classList.toggle("open", !open);
+      });
+    </script>
+  </body>
+</html>

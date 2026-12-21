@@ -1,0 +1,74 @@
+---
+import Base from "../../layouts/Base.astro";
+import ArtCard from "../../components/ArtCard.astro";
+import { artworksSorted, exhibitions, status } from "../../lib/data";
+
+const counts = {
+  all: artworksSorted.length,
+  available: artworksSorted.filter((a) => status(a) === "available").length,
+  sold: artworksSorted.filter((a) => status(a) === "sold").length,
+};
+---
+<Base title="Artworks" description={`${counts.all} paintings and drawings by Ari Zed, ${counts.available} available.`}>
+  <header class="page-head">
+    <p class="eyebrow">Catalogue</p>
+    <h1>Artworks</h1>
+    <p class="lede">Paintings and drawings from 2009 to now. Click any work for details, sizes and enquiries.</p>
+  </header>
+
+  <div class="filters" role="group" aria-label="Filter artworks">
+    <button type="button" data-status="all" aria-pressed="true">All</button>
+    <button type="button" data-status="available" aria-pressed="false">Available ({counts.available})</button>
+    <button type="button" data-status="sold" aria-pressed="false">Sold</button>
+    <label class="sr-only" for="ex-filter">Exhibition</label>
+    <select id="ex-filter">
+      <option value="">All exhibitions</option>
+      {exhibitions.map((e) => <option value={e.id}>{e.name} ({e.year})</option>)}
+    </select>
+    <label class="sr-only" for="q">Search titles</label>
+    <input id="q" type="search" placeholder="Search titles" />
+    <span class="count" id="count">{counts.all} works</span>
+  </div>
+
+  <div class="art-grid" id="grid">
+    {artworksSorted.map((a, i) => <ArtCard art={a} eager={i < 8} />)}
+  </div>
+  <p id="empty" hidden>No works match.</p>
+
+  <script>
+    const grid = document.getElementById("grid")!;
+    const cards = Array.from(grid.querySelectorAll<HTMLAnchorElement>(".art-card"));
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".filters button"));
+    const ex = document.getElementById("ex-filter") as HTMLSelectElement;
+    const q = document.getElementById("q") as HTMLInputElement;
+    const count = document.getElementById("count")!;
+    const empty = document.getElementById("empty")!;
+    const params = new URLSearchParams(location.search);
+    let st = params.get("status") || "all";
+    ex.value = params.get("exhibition") || "";
+
+    function apply() {
+      const term = q.value.trim().toLowerCase();
+      let shown = 0;
+      for (const c of cards) {
+        const ok =
+          (st === "all" || c.dataset.status === st) &&
+          (!ex.value || (c.dataset.ex || "").split(" ").includes(ex.value)) &&
+          (!term || (c.dataset.title || "").includes(term));
+        c.hidden = !ok;
+        if (ok) shown++;
+      }
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.status === st)));
+      count.textContent = `${shown} work${shown === 1 ? "" : "s"}`;
+      empty.hidden = shown > 0;
+      const p = new URLSearchParams();
+      if (st !== "all") p.set("status", st);
+      if (ex.value) p.set("exhibition", ex.value);
+      history.replaceState(null, "", p.size ? `?${p}` : location.pathname);
+    }
+    buttons.forEach((b) => b.addEventListener("click", () => { st = b.dataset.status || "all"; apply(); }));
+    ex.addEventListener("change", apply);
+    q.addEventListener("input", apply);
+    apply();
+  </script>
+</Base>

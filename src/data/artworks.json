@@ -1,0 +1,6655 @@
+{
+  "sale": {
+    "enabled": true,
+    "percentOff": 50
+  },
+  "artworks": [
+    {
+      "id": "the-fairy-raid-230cm-140cm",
+      "title": "The Fairy Raid",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "230 x 140 cm",
+      "price": 6700,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": true,
+      "featured": true,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-fairy-raid-230cm-140cm.jpg",
+        "medium": "images/artworks/medium/the-fairy-raid-230cm-140cm.jpg",
+        "large": "images/artworks/large/the-fairy-raid-230cm-140cm.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-11T03:17:54.606Z"
+    },
+    {
+      "id": "plenum-endgame",
+      "title": "Plenum Endgame",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "85 x 105 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "figures",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Bone and Boundary",
+        "The Universe Is Leaking"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/plenum-endgame.jpg",
+        "medium": "images/artworks/medium/plenum-endgame.jpg",
+        "large": "images/artworks/large/plenum-endgame.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-18T14:07:48.884Z"
+    },
+    {
+      "id": "rolling",
+      "title": "Rolling",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "105 x 85 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "figures",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking",
+        "Bone and Boundary"
+      ],
+      "available": true,
+      "featured": true,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/rolling.jpg",
+        "medium": "images/artworks/medium/rolling.jpg",
+        "large": "images/artworks/large/rolling.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-18T14:23:31.339Z",
+      "excludeFromSale": true
+    },
+    {
+      "id": "who-is-dreaming-who",
+      "title": "who is dreaming who",
+      "year": 2023,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1800,
+      "category": "paintings",
+      "subjects": [
+        "figures"
+      ],
+      "exhibitions": [
+        "Bone and Boundary"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/who-is-dreaming-who.jpg",
+        "medium": "images/artworks/medium/who-is-dreaming-who.jpg",
+        "large": "images/artworks/large/who-is-dreaming-who.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-18T14:27:59.187Z"
+    },
+    {
+      "id": "caverns-measureless-to-man",
+      "title": "caverns measureless to man",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 102 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/caverns-measureless-to-man.jpg",
+        "medium": "images/artworks/medium/caverns-measureless-to-man.jpg",
+        "large": "images/artworks/large/caverns-measureless-to-man.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:18:32.689Z"
+    },
+    {
+      "id": "dreamer-2",
+      "title": "Dreamer #2",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "figures"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-2.jpg",
+        "medium": "images/artworks/medium/dreamer-2.jpg",
+        "large": "images/artworks/large/dreamer-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:23:13.258Z"
+    },
+    {
+      "id": "monkey-magic",
+      "title": "Monkey magic",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/monkey-magic.jpg",
+        "medium": "images/artworks/medium/monkey-magic.jpg",
+        "large": "images/artworks/large/monkey-magic.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:25:22.768Z"
+    },
+    {
+      "id": "where-alph-the-sacred-river-ran",
+      "title": "Where Alph the sacred river ran",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/where-alph-the-sacred-river-ran.jpg",
+        "medium": "images/artworks/medium/where-alph-the-sacred-river-ran.jpg",
+        "large": "images/artworks/large/where-alph-the-sacred-river-ran.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:33:44.449Z"
+    },
+    {
+      "id": "the-fertile-ascent",
+      "title": "the fertile ascent",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 102 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "infinite being",
+        "figures"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-fertile-ascent.jpg",
+        "medium": "images/artworks/medium/the-fertile-ascent.jpg",
+        "large": "images/artworks/large/the-fertile-ascent.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:37:47.022Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "the-fertile-ascent"
+    },
+    {
+      "id": "arc",
+      "title": "Arc",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "landscape",
+        "figures"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/arc.jpg",
+        "medium": "images/artworks/medium/arc.jpg",
+        "large": "images/artworks/large/arc.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:41:33.776Z"
+    },
+    {
+      "id": "milk-of-paradise",
+      "title": "Milk of Paradise",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/milk-of-paradise.jpg",
+        "medium": "images/artworks/medium/milk-of-paradise.jpg",
+        "large": "images/artworks/large/milk-of-paradise.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:43:31.869Z",
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "milk-of-paradise"
+    },
+    {
+      "id": "pleasure-dome-decree",
+      "title": "Pleasure-dome decree",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "figures",
+        "infinite being",
+        "landscape"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/pleasure-dome-decree.jpg",
+        "medium": "images/artworks/medium/pleasure-dome-decree.jpg",
+        "large": "images/artworks/large/pleasure-dome-decree.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-23T11:50:08.661Z"
+    },
+    {
+      "id": "twice-five-miles-of-fertile-ground",
+      "title": "Twice five miles of fertile ground",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "landscape",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/twice-five-miles-of-fertile-ground.jpg",
+        "medium": "images/artworks/medium/twice-five-miles-of-fertile-ground.jpg",
+        "large": "images/artworks/large/twice-five-miles-of-fertile-ground.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T10:54:26.251Z"
+    },
+    {
+      "id": "earths-core",
+      "title": "Earths core",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/earths-core.jpg",
+        "medium": "images/artworks/medium/earths-core.jpg",
+        "large": "images/artworks/large/earths-core.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T11:07:48.567Z"
+    },
+    {
+      "id": "gateway",
+      "title": "Gateway",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/gateway.jpg",
+        "medium": "images/artworks/medium/gateway.jpg",
+        "large": "images/artworks/large/gateway.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:33:49.009Z"
+    },
+    {
+      "id": "growing-and-dying",
+      "title": "Growing and Dying",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "50 x 60 cm",
+      "price": 900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/growing-and-dying.jpg",
+        "medium": "images/artworks/medium/growing-and-dying.jpg",
+        "large": "images/artworks/large/growing-and-dying.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:36:31.873Z"
+    },
+    {
+      "id": "portal",
+      "title": "Portal",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/portal.jpg",
+        "medium": "images/artworks/medium/portal.jpg",
+        "large": "images/artworks/large/portal.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:37:44.784Z"
+    },
+    {
+      "id": "the-path-to-freedom",
+      "title": "the path to freedom",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-path-to-freedom.jpg",
+        "medium": "images/artworks/medium/the-path-to-freedom.jpg",
+        "large": "images/artworks/large/the-path-to-freedom.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:38:55.245Z"
+    },
+    {
+      "id": "cowboy-engulfed",
+      "title": "cowboy engulfed",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "117 x 96 cm",
+      "price": 2400,
+      "category": "paintings",
+      "subjects": [
+        "figures",
+        "infinite being",
+        "landscape"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/cowboy-engulfed.jpg",
+        "medium": "images/artworks/medium/cowboy-engulfed.jpg",
+        "large": "images/artworks/large/cowboy-engulfed.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:41:16.711Z"
+    },
+    {
+      "id": "golden-dawn",
+      "title": "Golden Dawn",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "107 x 107 cm",
+      "price": 2200,
+      "category": "paintings",
+      "subjects": [
+        "figures",
+        "landscape",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Bone and Boundary"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/golden-dawn.jpg",
+        "medium": "images/artworks/medium/golden-dawn.jpg",
+        "large": "images/artworks/large/golden-dawn.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:50:26.833Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 200,
+      "auctionId": "golden-dawn"
+    },
+    {
+      "id": "luna",
+      "title": "Luna",
+      "year": 2023,
+      "medium": "Oil on canvas",
+      "dimensions": "100 x 150 cm",
+      "price": 3300,
+      "category": "paintings",
+      "subjects": [
+        "figures",
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Bone and Boundary"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/luna.jpg",
+        "medium": "images/artworks/medium/luna.jpg",
+        "large": "images/artworks/large/luna.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T14:54:10.026Z"
+    },
+    {
+      "id": "sky-castle",
+      "title": "Sky Castle",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 50 cm",
+      "price": 900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/sky-castle.jpg",
+        "medium": "images/artworks/medium/sky-castle.jpg",
+        "large": "images/artworks/large/sky-castle.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:06:41.452Z"
+    },
+    {
+      "id": "fahrenheit-451",
+      "title": "Fahrenheit 451",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 1800,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Bone and Boundary"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/fahrenheit-451.jpg",
+        "medium": "images/artworks/medium/fahrenheit-451.jpg",
+        "large": "images/artworks/large/fahrenheit-451.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:09:34.364Z"
+    },
+    {
+      "id": "synonym-antonym",
+      "title": "synonym antonym",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Bone and Boundary"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/synonym-antonym.jpg",
+        "medium": "images/artworks/medium/synonym-antonym.jpg",
+        "large": "images/artworks/large/synonym-antonym.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:11:24.729Z",
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "synonym-antonym"
+    },
+    {
+      "id": "uberchu",
+      "title": "Uberchu",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking",
+        "Bone and Boundary"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/uberchu.jpg",
+        "medium": "images/artworks/medium/uberchu.jpg",
+        "large": "images/artworks/large/uberchu.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:12:44.788Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 100,
+      "auctionId": "uberchu"
+    },
+    {
+      "id": "timeless-watch",
+      "title": "Timeless watch",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "30 x 40 cm",
+      "price": 400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/timeless-watch.jpg",
+        "medium": "images/artworks/medium/timeless-watch.jpg",
+        "large": "images/artworks/large/timeless-watch.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:18:41.414Z"
+    },
+    {
+      "id": "orb-it",
+      "title": "Orb IT",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orb-it.jpg",
+        "medium": "images/artworks/medium/orb-it.jpg",
+        "large": "images/artworks/large/orb-it.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:30:13.649Z"
+    },
+    {
+      "id": "armchair-traveler",
+      "title": "Armchair Traveler",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "90 x 122 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/armchair-traveler.jpg",
+        "medium": "images/artworks/medium/armchair-traveler.jpg",
+        "large": "images/artworks/large/armchair-traveler.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:32:07.138Z"
+    },
+    {
+      "id": "rosy-fingers",
+      "title": "Rosy fingers",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/rosy-fingers.jpg",
+        "medium": "images/artworks/medium/rosy-fingers.jpg",
+        "large": "images/artworks/large/rosy-fingers.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:34:39.810Z"
+    },
+    {
+      "id": "through-caverns-measureless-to-man-down-to-a-sunless-sea",
+      "title": "Through caverns measureless to man down to a sunless sea",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/through-caverns-measureless-to-man-down-to-a-sunless-sea.jpg",
+        "medium": "images/artworks/medium/through-caverns-measureless-to-man-down-to-a-sunless-sea.jpg",
+        "large": "images/artworks/large/through-caverns-measureless-to-man-down-to-a-sunless-sea.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:36:11.140Z"
+    },
+    {
+      "id": "substance",
+      "title": "Substance",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/substance.jpg",
+        "medium": "images/artworks/medium/substance.jpg",
+        "large": "images/artworks/large/substance.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:38:14.716Z"
+    },
+    {
+      "id": "momento",
+      "title": "Momento",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/momento.jpg",
+        "medium": "images/artworks/medium/momento.jpg",
+        "large": "images/artworks/large/momento.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:41:17.800Z"
+    },
+    {
+      "id": "dreamer-1",
+      "title": "Dreamer #1",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-1.jpg",
+        "medium": "images/artworks/medium/dreamer-1.jpg",
+        "large": "images/artworks/large/dreamer-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:42:47.207Z"
+    },
+    {
+      "id": "escape-velocity",
+      "title": "Escape velocity",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/escape-velocity.jpg",
+        "medium": "images/artworks/medium/escape-velocity.jpg",
+        "large": "images/artworks/large/escape-velocity.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:44:10.547Z"
+    },
+    {
+      "id": "final-participation",
+      "title": "Final participation",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/final-participation.jpg",
+        "medium": "images/artworks/medium/final-participation.jpg",
+        "large": "images/artworks/large/final-participation.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:45:22.972Z"
+    },
+    {
+      "id": "rotas-opera",
+      "title": "ROTAS OPERA",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "50 x 60 cm",
+      "price": 900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/rotas-opera.jpg",
+        "medium": "images/artworks/medium/rotas-opera.jpg",
+        "large": "images/artworks/large/rotas-opera.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-25T15:47:07.153Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "rotas-opera"
+    },
+    {
+      "id": "nyx-and-the-fates-85x105cm-2021",
+      "title": "Nyx and the fates 85x105cm 2021",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "85 x 105 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nyx-and-the-fates-85x105cm-2021.jpg",
+        "medium": "images/artworks/medium/nyx-and-the-fates-85x105cm-2021.jpg",
+        "large": "images/artworks/large/nyx-and-the-fates-85x105cm-2021.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:13:44.353Z"
+    },
+    {
+      "id": "fete-of-the-dark-veiler",
+      "title": "Fete of the Dark Veiler",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 1800,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking",
+        "Bone and Boundary"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/fete-of-the-dark-veiler.jpg",
+        "medium": "images/artworks/medium/fete-of-the-dark-veiler.jpg",
+        "large": "images/artworks/large/fete-of-the-dark-veiler.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:16:19.407Z",
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "fete-of-the-dark-veiler"
+    },
+    {
+      "id": "dream",
+      "title": "Dream",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dream.jpg",
+        "medium": "images/artworks/medium/dream.jpg",
+        "large": "images/artworks/large/dream.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:17:22.595Z"
+    },
+    {
+      "id": "brainforrest",
+      "title": "Brainforrest",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "41 x 50 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/brainforrest.jpg",
+        "medium": "images/artworks/medium/brainforrest.jpg",
+        "large": "images/artworks/large/brainforrest.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:20:13.423Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "brainforrest"
+    },
+    {
+      "id": "embeded",
+      "title": "Embeded",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "98 x 72 cm",
+      "price": 2200,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures",
+        "landscape"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/embeded.jpg",
+        "medium": "images/artworks/medium/embeded.jpg",
+        "large": "images/artworks/large/embeded.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:23:00.060Z"
+    },
+    {
+      "id": "endymion-moon-lover-",
+      "title": "Endymion (moon lover)",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking",
+        "Bone and Boundary"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/endymion-moon-lover-.jpg",
+        "medium": "images/artworks/medium/endymion-moon-lover-.jpg",
+        "large": "images/artworks/large/endymion-moon-lover-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:24:20.946Z"
+    },
+    {
+      "id": "flowering",
+      "title": "flowering",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 30 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/flowering.jpg",
+        "medium": "images/artworks/medium/flowering.jpg",
+        "large": "images/artworks/large/flowering.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:25:36.983Z"
+    },
+    {
+      "id": "i-of-the-storm-120x160cm",
+      "title": "I of the storm 120x160cm",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 4500,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "landscape"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/i-of-the-storm-120x160cm.jpg",
+        "medium": "images/artworks/medium/i-of-the-storm-120x160cm.jpg",
+        "large": "images/artworks/large/i-of-the-storm-120x160cm.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:27:16.188Z"
+    },
+    {
+      "id": "red-wanderer",
+      "title": "Red Wanderer",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "41 x 51 cm",
+      "price": 600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/red-wanderer.jpg",
+        "medium": "images/artworks/medium/red-wanderer.jpg",
+        "large": "images/artworks/large/red-wanderer.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:28:58.875Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "red-wanderer"
+    },
+    {
+      "id": "the-universe-is-leaking",
+      "title": "the universe is leaking",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "85 x 105 cm",
+      "price": 5600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-universe-is-leaking.jpg",
+        "medium": "images/artworks/medium/the-universe-is-leaking.jpg",
+        "large": "images/artworks/large/the-universe-is-leaking.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:30:35.726Z"
+    },
+    {
+      "id": "thinking-allowed",
+      "title": "Thinking Allowed",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "85 x 105 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/thinking-allowed.jpg",
+        "medium": "images/artworks/medium/thinking-allowed.jpg",
+        "large": "images/artworks/large/thinking-allowed.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:32:29.108Z"
+    },
+    {
+      "id": "ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality",
+      "title": "Ulysses and the promethians Deriding Saturn and the fires of self consuming equality",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "150 x 190 cm",
+      "price": 5200,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality.jpg",
+        "medium": "images/artworks/medium/ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality.jpg",
+        "large": "images/artworks/large/ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:33:40.064Z"
+    },
+    {
+      "id": "unlocked",
+      "title": "unlocked",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "160 x 120 cm",
+      "price": 4800,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/unlocked.jpg",
+        "medium": "images/artworks/medium/unlocked.jpg",
+        "large": "images/artworks/large/unlocked.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:35:08.491Z"
+    },
+    {
+      "id": "welcome-to-forever",
+      "title": "Welcome to forever",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 25 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/welcome-to-forever.jpg",
+        "medium": "images/artworks/medium/welcome-to-forever.jpg",
+        "large": "images/artworks/large/welcome-to-forever.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:36:04.214Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "welcome-to-forever"
+    },
+    {
+      "id": "homunculus-crossing-the-alps-on-life-world",
+      "title": "Homunculus crossing the alps on Life-world",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "41 x 51 cm",
+      "price": 1600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/homunculus-crossing-the-alps-on-life-world.jpg",
+        "medium": "images/artworks/medium/homunculus-crossing-the-alps-on-life-world.jpg",
+        "large": "images/artworks/large/homunculus-crossing-the-alps-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-26T05:39:26.920Z"
+    },
+    {
+      "id": "the-fisher-king-esalan-institute",
+      "title": "The Fisher King - Esalan Institute",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "150 x 190 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures",
+        "landscape"
+      ],
+      "exhibitions": [
+        "Picnic at the end of time"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-fisher-king-esalan-institute.jpg",
+        "medium": "images/artworks/medium/the-fisher-king-esalan-institute.jpg",
+        "large": "images/artworks/large/the-fisher-king-esalan-institute.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T03:43:39.635Z"
+    },
+    {
+      "id": "flow",
+      "title": "Flow",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 25 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "The Universe Is Leaking"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/flow.jpg",
+        "medium": "images/artworks/medium/flow.jpg",
+        "large": "images/artworks/large/flow.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T03:46:54.669Z"
+    },
+    {
+      "id": "the-tempest-after-giorgione-",
+      "title": "The Tempest (after Giorgione)",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "150 x 190 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "landscape"
+      ],
+      "exhibitions": [
+        "Picnic at the end of time"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-tempest-after-giorgione-.jpg",
+        "medium": "images/artworks/medium/the-tempest-after-giorgione-.jpg",
+        "large": "images/artworks/large/the-tempest-after-giorgione-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T03:57:29.832Z"
+    },
+    {
+      "id": "as-the-hyperspheric-castle-inflows-and-outflows-tidal-waves-pass-it-one-after-the-other-over-eons",
+      "title": "As the hyperspheric castle inflows and outflows, tidal waves pass it, one after the other over eons",
+      "year": 2017,
+      "medium": "Oil on Board",
+      "dimensions": "50 x 50 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Picnic at the end of time"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/as-the-hyperspheric-castle-inflows-and-outflows-tidal-waves-pass-it-one-after-the-other-over-eons.jpg",
+        "medium": "images/artworks/medium/as-the-hyperspheric-castle-inflows-and-outflows-tidal-waves-pass-it-one-after-the-other-over-eons.jpg",
+        "large": "images/artworks/large/as-the-hyperspheric-castle-inflows-and-outflows-tidal-waves-pass-it-one-after-the-other-over-eons.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T04:00:59.701Z"
+    },
+    {
+      "id": "as-you-fall-deeper-the-horizon-bubble-emerges",
+      "title": "As you fall deeper the horizon bubble emerges",
+      "year": 2017,
+      "medium": "Oil on board",
+      "dimensions": "50 x 50 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Picnic at the end of time"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/as-you-fall-deeper-the-horizon-bubble-emerges.jpg",
+        "medium": "images/artworks/medium/as-you-fall-deeper-the-horizon-bubble-emerges.jpg",
+        "large": "images/artworks/large/as-you-fall-deeper-the-horizon-bubble-emerges.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T04:02:11.066Z"
+    },
+    {
+      "id": "a-moment-in-the-shade-before-returning-to-the-ship-",
+      "title": "A Moment In The Shade Before Returning To The Ship ",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/a-moment-in-the-shade-before-returning-to-the-ship-.jpg",
+        "medium": "images/artworks/medium/a-moment-in-the-shade-before-returning-to-the-ship-.jpg",
+        "large": "images/artworks/large/a-moment-in-the-shade-before-returning-to-the-ship-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:19:17.300Z"
+    },
+    {
+      "id": "adapa-lived-here-on-life-world",
+      "title": "Adapa Lived Here   On Life World",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/adapa-lived-here-on-life-world.jpg",
+        "medium": "images/artworks/medium/adapa-lived-here-on-life-world.jpg",
+        "large": "images/artworks/large/adapa-lived-here-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:19:28.433Z"
+    },
+    {
+      "id": "cloud-sinus-biosphere-layer-on-life-world",
+      "title": "Cloud Sinus Biosphere Layer On Life World",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/cloud-sinus-biosphere-layer-on-life-world.jpg",
+        "medium": "images/artworks/medium/cloud-sinus-biosphere-layer-on-life-world.jpg",
+        "large": "images/artworks/large/cloud-sinus-biosphere-layer-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:19:39.346Z"
+    },
+    {
+      "id": "engulfing-emerging-swelling-embodiments-after-gods-mind-was-fractured-and-the-universe-began-its-dispersive-sensitive-chaos-the-origin-rock-",
+      "title": "Engulfing Emerging Swelling Embodiments  - After Gods Mind Was Fractured And The Universe Began Its Dispersive Sensitive Chaos  - The Origin Rock ",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/engulfing-emerging-swelling-embodiments-after-gods-mind-was-fractured-and-the-universe-began-its-dispersive-sensitive-chaos-the-origin-rock-.jpg",
+        "medium": "images/artworks/medium/engulfing-emerging-swelling-embodiments-after-gods-mind-was-fractured-and-the-universe-began-its-dispersive-sensitive-chaos-the-origin-rock-.jpg",
+        "large": "images/artworks/large/engulfing-emerging-swelling-embodiments-after-gods-mind-was-fractured-and-the-universe-began-its-dispersive-sensitive-chaos-the-origin-rock-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:19:49.588Z"
+    },
+    {
+      "id": "frumblings-in-the-belly-o-matic-",
+      "title": "Frumblings In The Belly-O-Matic",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/frumblings-in-the-belly-o-matic-.jpg",
+        "medium": "images/artworks/medium/frumblings-in-the-belly-o-matic-.jpg",
+        "large": "images/artworks/large/frumblings-in-the-belly-o-matic-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:20:01.991Z"
+    },
+    {
+      "id": "giant-on-utopia",
+      "title": "Giant On Utopia",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/giant-on-utopia.jpg",
+        "medium": "images/artworks/medium/giant-on-utopia.jpg",
+        "large": "images/artworks/large/giant-on-utopia.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:20:16.408Z"
+    },
+    {
+      "id": "improv-dance-on-nyseion-76-x-61cm",
+      "title": "Improv Dance On Nyseion 76 X 61cm",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/improv-dance-on-nyseion-76-x-61cm.jpg",
+        "medium": "images/artworks/medium/improv-dance-on-nyseion-76-x-61cm.jpg",
+        "large": "images/artworks/large/improv-dance-on-nyseion-76-x-61cm.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:20:44.402Z"
+    },
+    {
+      "id": "iron-egg-mountains-near-the-entrance-to-yrya-s-cave-",
+      "title": "Iron Egg Mountains -  Near The Entrance To Yrya'S Cave ",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 31 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/iron-egg-mountains-near-the-entrance-to-yrya-s-cave-.jpg",
+        "medium": "images/artworks/medium/iron-egg-mountains-near-the-entrance-to-yrya-s-cave-.jpg",
+        "large": "images/artworks/large/iron-egg-mountains-near-the-entrance-to-yrya-s-cave-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:20:54.835Z"
+    },
+    {
+      "id": "keep-on-floating-on-outermost-layer-consisting-of-cloud-spaceships-on-life-world",
+      "title": "Keep On Floating On.... Outermost Layer Consisting Of Cloud Spaceships On Life World",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/keep-on-floating-on-outermost-layer-consisting-of-cloud-spaceships-on-life-world.jpg",
+        "medium": "images/artworks/medium/keep-on-floating-on-outermost-layer-consisting-of-cloud-spaceships-on-life-world.jpg",
+        "large": "images/artworks/large/keep-on-floating-on-outermost-layer-consisting-of-cloud-spaceships-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:05.376Z"
+    },
+    {
+      "id": "life-world",
+      "title": "Life World",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 31 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/life-world.jpg",
+        "medium": "images/artworks/medium/life-world.jpg",
+        "large": "images/artworks/large/life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:15.402Z"
+    },
+    {
+      "id": "life-world-wet-ware-mushroom-computer",
+      "title": "Life World Wet Ware. Mushroom Computer",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 31 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/life-world-wet-ware-mushroom-computer.jpg",
+        "medium": "images/artworks/medium/life-world-wet-ware-mushroom-computer.jpg",
+        "large": "images/artworks/large/life-world-wet-ware-mushroom-computer.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:23.853Z"
+    },
+    {
+      "id": "lost-utopians",
+      "title": "Lost Utopians",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/lost-utopians.jpg",
+        "medium": "images/artworks/medium/lost-utopians.jpg",
+        "large": "images/artworks/large/lost-utopians.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:33.515Z"
+    },
+    {
+      "id": "nyseion-1",
+      "title": "Nyseion 1",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nyseion-1.jpg",
+        "medium": "images/artworks/medium/nyseion-1.jpg",
+        "large": "images/artworks/large/nyseion-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:43.733Z"
+    },
+    {
+      "id": "nyseion-2",
+      "title": "Nyseion 2",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nyseion-2.jpg",
+        "medium": "images/artworks/medium/nyseion-2.jpg",
+        "large": "images/artworks/large/nyseion-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:21:54.785Z"
+    },
+    {
+      "id": "nyseion-3",
+      "title": "Nyseion 3",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nyseion-3.jpg",
+        "medium": "images/artworks/medium/nyseion-3.jpg",
+        "large": "images/artworks/large/nyseion-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:22:15.812Z"
+    },
+    {
+      "id": "ouranous",
+      "title": "Ouranous",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ouranous.jpg",
+        "medium": "images/artworks/medium/ouranous.jpg",
+        "large": "images/artworks/large/ouranous.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:22:31.100Z"
+    },
+    {
+      "id": "snakes-and-ladders-",
+      "title": "Snakes And Ladders ",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "66 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/snakes-and-ladders-.jpg",
+        "medium": "images/artworks/medium/snakes-and-ladders-.jpg",
+        "large": "images/artworks/large/snakes-and-ladders-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:22:42.118Z"
+    },
+    {
+      "id": "that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace",
+      "title": "That Other Time We Were All Hanging Out On That Cloud, And You Said We Should Sail West And Watch The Sun Set On The Whipped Cream Palace",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace.jpg",
+        "medium": "images/artworks/medium/that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace.jpg",
+        "large": "images/artworks/large/that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:22:54.625Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "that-other-time-we-were-all-hanging-out-on-that-cloud-and-you-said-we-should-sail-west-and-watch-the-sun-set-on-the-whipped-cream-palace"
+    },
+    {
+      "id": "the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy",
+      "title": "The Dangers Of Finally Finding Yourself, On A Plane Of Unknowing. A Melting Jelly. The Giants That Helped Construct Utopia And Roam On Life World Are Born From Eggs That Are Scattered Through The Galaxy",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "61 x 76 cm",
+      "price": 1400,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy.jpg",
+        "medium": "images/artworks/medium/the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy.jpg",
+        "large": "images/artworks/large/the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:23:06.740Z"
+    },
+    {
+      "id": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-",
+      "title": "The Solar Wind Is The Voice Of Eros Calling Us Towards The Future",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg",
+        "medium": "images/artworks/medium/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg",
+        "large": "images/artworks/large/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:23:20.431Z",
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-"
+    },
+    {
+      "id": "thoughts-blinding-on-mountain-plane-robes-of-felt-andfat-",
+      "title": "Thoughts Blinding On Mountain Plane. Robes Of Felt andFat ",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "30 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/thoughts-blinding-on-mountain-plane-robes-of-felt-andfat-.jpg",
+        "medium": "images/artworks/medium/thoughts-blinding-on-mountain-plane-robes-of-felt-andfat-.jpg",
+        "large": "images/artworks/large/thoughts-blinding-on-mountain-plane-robes-of-felt-andfat-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:23:32.550Z"
+    },
+    {
+      "id": "transportal-geometric-on-the-road-to-olympus",
+      "title": "Transportal Geometric On The Road To Olympus",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/transportal-geometric-on-the-road-to-olympus.jpg",
+        "medium": "images/artworks/medium/transportal-geometric-on-the-road-to-olympus.jpg",
+        "large": "images/artworks/large/transportal-geometric-on-the-road-to-olympus.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:23:43.396Z"
+    },
+    {
+      "id": "wanderer-in-the-mist",
+      "title": "Wanderer In The Mist",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/wanderer-in-the-mist.jpg",
+        "medium": "images/artworks/medium/wanderer-in-the-mist.jpg",
+        "large": "images/artworks/large/wanderer-in-the-mist.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:23:57.202Z"
+    },
+    {
+      "id": "wanderer-in-the-ouranous-gardens",
+      "title": "Wanderer In The Ouranous Gardens",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "66 x 76 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/wanderer-in-the-ouranous-gardens.jpg",
+        "medium": "images/artworks/medium/wanderer-in-the-ouranous-gardens.jpg",
+        "large": "images/artworks/large/wanderer-in-the-ouranous-gardens.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:24:09.898Z"
+    },
+    {
+      "id": "we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world",
+      "title": "Cloud Spaceship",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "23 x 31 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world.jpg",
+        "medium": "images/artworks/medium/we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world.jpg",
+        "large": "images/artworks/large/we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:24:21.288Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world"
+    },
+    {
+      "id": "i-dream-of-genesis",
+      "title": "I dream of Genesis",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "91 x 84 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/i-dream-of-genesis.jpg",
+        "medium": "images/artworks/medium/i-dream-of-genesis.jpg",
+        "large": "images/artworks/large/i-dream-of-genesis.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:29:17.046Z"
+    },
+    {
+      "id": "elstir-on-a-sojourn-through-the-dark-rocky-caverns",
+      "title": "Elstir on a sojourn through the dark rocky caverns",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/elstir-on-a-sojourn-through-the-dark-rocky-caverns.jpg",
+        "medium": "images/artworks/medium/elstir-on-a-sojourn-through-the-dark-rocky-caverns.jpg",
+        "large": "images/artworks/large/elstir-on-a-sojourn-through-the-dark-rocky-caverns.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T05:31:43.953Z"
+    },
+    {
+      "id": "floating-castle",
+      "title": "Floating Castle",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Life world"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/floating-castle.jpg",
+        "medium": "images/artworks/medium/floating-castle.jpg",
+        "large": "images/artworks/large/floating-castle.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-07-28T06:22:15.956Z"
+    },
+    {
+      "id": "anima-entering-platos-cave",
+      "title": "Anima entering platos cave",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/anima-entering-platos-cave.jpg",
+        "medium": "images/artworks/medium/anima-entering-platos-cave.jpg",
+        "large": "images/artworks/large/anima-entering-platos-cave.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-14T08:12:27.570Z"
+    },
+    {
+      "id": "yellow-brick-road",
+      "title": "Yellow brick road",
+      "year": 2022,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 1900,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/yellow-brick-road.jpg",
+        "medium": "images/artworks/medium/yellow-brick-road.jpg",
+        "large": "images/artworks/large/yellow-brick-road.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-14T08:14:31.183Z"
+    },
+    {
+      "id": "floating-castle-2",
+      "title": "Floating castle 2",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "100 x 100 cm",
+      "price": 2000,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/floating-castle-2.jpg",
+        "medium": "images/artworks/medium/floating-castle-2.jpg",
+        "large": "images/artworks/large/floating-castle-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-14T08:17:45.122Z"
+    },
+    {
+      "id": "xanadu",
+      "title": "Xanadu",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "76 x 61 cm",
+      "price": 2500,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/xanadu.jpg",
+        "medium": "images/artworks/medium/xanadu.jpg",
+        "large": "images/artworks/large/xanadu.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-14T08:36:57.424Z"
+    },
+    {
+      "id": "wanderer",
+      "title": "Wanderer",
+      "year": 2024,
+      "medium": "Oil on canvas",
+      "dimensions": "90 x 122 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [
+        "infinite being",
+        "figures",
+        "landscape"
+      ],
+      "exhibitions": [
+        "ODD I SEE"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/wanderer.jpg",
+        "medium": "images/artworks/medium/wanderer.jpg",
+        "large": "images/artworks/large/wanderer.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-22T13:21:27.568Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 200,
+      "auctionId": "wanderer"
+    },
+    {
+      "id": "wanderer-in-arcadia",
+      "title": "Wanderer in Arcadia",
+      "year": 2018,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 50 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/wanderer-in-arcadia.jpg",
+        "medium": "images/artworks/medium/wanderer-in-arcadia.jpg",
+        "large": "images/artworks/large/wanderer-in-arcadia.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T03:58:06.801Z"
+    },
+    {
+      "id": "archean-eon-",
+      "title": "Archean Eon ",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/archean-eon-.jpg",
+        "medium": "images/artworks/medium/archean-eon-.jpg",
+        "large": "images/artworks/large/archean-eon-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:31:55.203Z"
+    },
+    {
+      "id": "hunting-for-yrya-in-the-iron-egg-mountains",
+      "title": "Hunting for Yrya in The Iron Egg Mountains",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 100 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/hunting-for-yrya-in-the-iron-egg-mountains.jpg",
+        "medium": "images/artworks/medium/hunting-for-yrya-in-the-iron-egg-mountains.jpg",
+        "large": "images/artworks/large/hunting-for-yrya-in-the-iron-egg-mountains.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:32:04.434Z"
+    },
+    {
+      "id": "the-catullus-agent-is-the-dream-that-qualifies-the-quantity-we-swim",
+      "title": "The Catullus agent is the dream that qualifies the quantity we swim",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-catullus-agent-is-the-dream-that-qualifies-the-quantity-we-swim.jpg",
+        "medium": "images/artworks/medium/the-catullus-agent-is-the-dream-that-qualifies-the-quantity-we-swim.jpg",
+        "large": "images/artworks/large/the-catullus-agent-is-the-dream-that-qualifies-the-quantity-we-swim.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:32:13.587Z"
+    },
+    {
+      "id": "blueshifted",
+      "title": "Blueshifted",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "46 x 61 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/blueshifted.jpg",
+        "medium": "images/artworks/medium/blueshifted.jpg",
+        "large": "images/artworks/large/blueshifted.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:32:23.226Z"
+    },
+    {
+      "id": "an-egg-sits-in-its-throne-enmeshed-in-a-network-of-limbs-and-organs-shivering-with-all-the-lost-moments-yet-to-be",
+      "title": "An egg sits in its throne enmeshed in a network of limbs and organs, shivering with all the lost moments yet to be",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/an-egg-sits-in-its-throne-enmeshed-in-a-network-of-limbs-and-organs-shivering-with-all-the-lost-moments-yet-to-be.jpg",
+        "medium": "images/artworks/medium/an-egg-sits-in-its-throne-enmeshed-in-a-network-of-limbs-and-organs-shivering-with-all-the-lost-moments-yet-to-be.jpg",
+        "large": "images/artworks/large/an-egg-sits-in-its-throne-enmeshed-in-a-network-of-limbs-and-organs-shivering-with-all-the-lost-moments-yet-to-be.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:32:32.582Z"
+    },
+    {
+      "id": "the-coronation-of-the-emperor-eolian",
+      "title": "The Coronation of the Emperor Eolian",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-coronation-of-the-emperor-eolian.jpg",
+        "medium": "images/artworks/medium/the-coronation-of-the-emperor-eolian.jpg",
+        "large": "images/artworks/large/the-coronation-of-the-emperor-eolian.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:32:43.663Z"
+    },
+    {
+      "id": "space-slug-",
+      "title": "Space Slug ",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "35 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/space-slug-.jpg",
+        "medium": "images/artworks/medium/space-slug-.jpg",
+        "large": "images/artworks/large/space-slug-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:33:06.652Z"
+    },
+    {
+      "id": "retroactive-force-rhinoceros-",
+      "title": "Retroactive Force Rhinoceros ",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "35 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/retroactive-force-rhinoceros-.jpg",
+        "medium": "images/artworks/medium/retroactive-force-rhinoceros-.jpg",
+        "large": "images/artworks/large/retroactive-force-rhinoceros-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:33:17.068Z"
+    },
+    {
+      "id": "nimbless-numinance-limbless-exuberance",
+      "title": "Nimbless Numinance Limbless Exuberance",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "35 x 40 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nimbless-numinance-limbless-exuberance.jpg",
+        "medium": "images/artworks/medium/nimbless-numinance-limbless-exuberance.jpg",
+        "large": "images/artworks/large/nimbless-numinance-limbless-exuberance.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:33:26.343Z"
+    },
+    {
+      "id": "the-task-of-flowers",
+      "title": "The Task Of Flowers",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-task-of-flowers.jpg",
+        "medium": "images/artworks/medium/the-task-of-flowers.jpg",
+        "large": "images/artworks/large/the-task-of-flowers.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:33:35.286Z"
+    },
+    {
+      "id": "post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history",
+      "title": "Post history magic - infinitely more complex as it contains the accumulative sonic boom of history",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history.jpg",
+        "medium": "images/artworks/medium/post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history.jpg",
+        "large": "images/artworks/large/post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:33:54.200Z"
+    },
+    {
+      "id": "thought-embodied-stones-",
+      "title": "Thought Embodied Stones ",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/thought-embodied-stones-.jpg",
+        "medium": "images/artworks/medium/thought-embodied-stones-.jpg",
+        "large": "images/artworks/large/thought-embodied-stones-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:34:08.464Z"
+    },
+    {
+      "id": "forever-through-this-mist-of-desire",
+      "title": "Forever Through This Mist Of Desire",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "120 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/forever-through-this-mist-of-desire.jpg",
+        "medium": "images/artworks/medium/forever-through-this-mist-of-desire.jpg",
+        "large": "images/artworks/large/forever-through-this-mist-of-desire.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:34:22.098Z"
+    },
+    {
+      "id": "nagual-morphology",
+      "title": "Nagual Morphology",
+      "year": 2017,
+      "medium": "Oil on canvas",
+      "dimensions": "46 x 61 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Walpurgis Nebulah"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nagual-morphology.jpg",
+        "medium": "images/artworks/medium/nagual-morphology.jpg",
+        "large": "images/artworks/large/nagual-morphology.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T04:51:42.916Z"
+    },
+    {
+      "id": "the-mystic-and-the-alchemist-met-in-the-desert",
+      "title": "The Mystic And The Alchemist Met In The Desert",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "80 x 60 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-mystic-and-the-alchemist-met-in-the-desert.jpg",
+        "medium": "images/artworks/medium/the-mystic-and-the-alchemist-met-in-the-desert.jpg",
+        "large": "images/artworks/large/the-mystic-and-the-alchemist-met-in-the-desert.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:07:48.018Z"
+    },
+    {
+      "id": "hannibal-crossing-the-alps",
+      "title": "Hannibal Crossing The Alps",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "80 x 60 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/hannibal-crossing-the-alps.jpg",
+        "medium": "images/artworks/medium/hannibal-crossing-the-alps.jpg",
+        "large": "images/artworks/large/hannibal-crossing-the-alps.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:07:58.862Z"
+    },
+    {
+      "id": "mordory",
+      "title": "Mordory",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "240 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/mordory.jpg",
+        "medium": "images/artworks/medium/mordory.jpg",
+        "large": "images/artworks/large/mordory.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:08:07.229Z"
+    },
+    {
+      "id": "ulysses",
+      "title": "Ulysses",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "80 x 60 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ulysses.jpg",
+        "medium": "images/artworks/medium/ulysses.jpg",
+        "large": "images/artworks/large/ulysses.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:08:20.230Z"
+    },
+    {
+      "id": "general-relativity",
+      "title": "General relativity",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "80 x 60 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/general-relativity.jpg",
+        "medium": "images/artworks/medium/general-relativity.jpg",
+        "large": "images/artworks/large/general-relativity.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:08:32.714Z"
+    },
+    {
+      "id": "ice-cream-apocalypse",
+      "title": "Ice Cream Apocalypse",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "80 x 60 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ice-cream-apocalypse.jpg",
+        "medium": "images/artworks/medium/ice-cream-apocalypse.jpg",
+        "large": "images/artworks/large/ice-cream-apocalypse.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:08:44.855Z"
+    },
+    {
+      "id": "the-wild-west",
+      "title": "The Wild West",
+      "year": 2016,
+      "medium": "Oil on Board",
+      "dimensions": "80 x 60 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-wild-west.jpg",
+        "medium": "images/artworks/medium/the-wild-west.jpg",
+        "large": "images/artworks/large/the-wild-west.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:08:56.401Z"
+    },
+    {
+      "id": "reckoning-of-the-crystal-mud-fragment",
+      "title": "Reckoning Of The Crystal Mud Fragment",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "240 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/reckoning-of-the-crystal-mud-fragment.jpg",
+        "medium": "images/artworks/medium/reckoning-of-the-crystal-mud-fragment.jpg",
+        "large": "images/artworks/large/reckoning-of-the-crystal-mud-fragment.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:09:07.893Z"
+    },
+    {
+      "id": "gods-light-and-the-drone",
+      "title": "Gods light and the drone",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "240 x 160 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/gods-light-and-the-drone.jpg",
+        "medium": "images/artworks/medium/gods-light-and-the-drone.jpg",
+        "large": "images/artworks/large/gods-light-and-the-drone.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-26T05:15:13.484Z"
+    },
+    {
+      "id": "everything-merges-with-the-night",
+      "title": "everything merges with the night",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/everything-merges-with-the-night.jpg",
+        "medium": "images/artworks/medium/everything-merges-with-the-night.jpg",
+        "large": "images/artworks/large/everything-merges-with-the-night.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:43:44.627Z"
+    },
+    {
+      "id": "untitled-1",
+      "title": "Untitled 1",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-1.jpg",
+        "medium": "images/artworks/medium/untitled-1.jpg",
+        "large": "images/artworks/large/untitled-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:43:55.079Z"
+    },
+    {
+      "id": "untitled-2",
+      "title": "Untitled 2",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-2.jpg",
+        "medium": "images/artworks/medium/untitled-2.jpg",
+        "large": "images/artworks/large/untitled-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:44:05.844Z"
+    },
+    {
+      "id": "artschool-1",
+      "title": "artschool 1",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-1.jpg",
+        "medium": "images/artworks/medium/artschool-1.jpg",
+        "large": "images/artworks/large/artschool-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:44:15.809Z"
+    },
+    {
+      "id": "artschool-2",
+      "title": "artschool 2",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-2.jpg",
+        "medium": "images/artworks/medium/artschool-2.jpg",
+        "large": "images/artworks/large/artschool-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:44:26.475Z"
+    },
+    {
+      "id": "artschool-3",
+      "title": "artschool 3",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-3.jpg",
+        "medium": "images/artworks/medium/artschool-3.jpg",
+        "large": "images/artworks/large/artschool-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:44:39.140Z"
+    },
+    {
+      "id": "artschool-4",
+      "title": "artschool 4",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-4.jpg",
+        "medium": "images/artworks/medium/artschool-4.jpg",
+        "large": "images/artworks/large/artschool-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:44:52.424Z"
+    },
+    {
+      "id": "untitled-3",
+      "title": "Untitled 3",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-3.jpg",
+        "medium": "images/artworks/medium/untitled-3.jpg",
+        "large": "images/artworks/large/untitled-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:45:03.609Z"
+    },
+    {
+      "id": "artschool-5",
+      "title": "artschool 5",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-5.jpg",
+        "medium": "images/artworks/medium/artschool-5.jpg",
+        "large": "images/artworks/large/artschool-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:45:14.442Z"
+    },
+    {
+      "id": "artschool-6",
+      "title": "artschool 6",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-6.jpg",
+        "medium": "images/artworks/medium/artschool-6.jpg",
+        "large": "images/artworks/large/artschool-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:45:36.748Z"
+    },
+    {
+      "id": "artschool-7",
+      "title": "artschool 7",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-7.jpg",
+        "medium": "images/artworks/medium/artschool-7.jpg",
+        "large": "images/artworks/large/artschool-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:45:48.044Z"
+    },
+    {
+      "id": "artschool-8",
+      "title": "artschool 8",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-8.jpg",
+        "medium": "images/artworks/medium/artschool-8.jpg",
+        "large": "images/artworks/large/artschool-8.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:45:59.429Z"
+    },
+    {
+      "id": "artschool-9",
+      "title": "artschool 9",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-9.jpg",
+        "medium": "images/artworks/medium/artschool-9.jpg",
+        "large": "images/artworks/large/artschool-9.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:46:09.883Z"
+    },
+    {
+      "id": "artschool-10",
+      "title": "artschool 10",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-10.jpg",
+        "medium": "images/artworks/medium/artschool-10.jpg",
+        "large": "images/artworks/large/artschool-10.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:46:21.503Z"
+    },
+    {
+      "id": "untitled-4",
+      "title": "untitled 4",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-4.jpg",
+        "medium": "images/artworks/medium/untitled-4.jpg",
+        "large": "images/artworks/large/untitled-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:46:32.793Z"
+    },
+    {
+      "id": "untitled-5",
+      "title": "untitled 5",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-5.jpg",
+        "medium": "images/artworks/medium/untitled-5.jpg",
+        "large": "images/artworks/large/untitled-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:46:45.106Z"
+    },
+    {
+      "id": "artschool-11",
+      "title": "artschool 11",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-11.jpg",
+        "medium": "images/artworks/medium/artschool-11.jpg",
+        "large": "images/artworks/large/artschool-11.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:46:57.140Z"
+    },
+    {
+      "id": "artschool-8-in-studio",
+      "title": "artschool 8 in studio",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-8-in-studio.jpg",
+        "medium": "images/artworks/medium/artschool-8-in-studio.jpg",
+        "large": "images/artworks/large/artschool-8-in-studio.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:47:09.256Z"
+    },
+    {
+      "id": "untitled-6",
+      "title": "untitled 6",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-6.jpg",
+        "medium": "images/artworks/medium/untitled-6.jpg",
+        "large": "images/artworks/large/untitled-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:47:21.004Z"
+    },
+    {
+      "id": "untitled-7",
+      "title": "untitled 7",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-7.jpg",
+        "medium": "images/artworks/medium/untitled-7.jpg",
+        "large": "images/artworks/large/untitled-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:47:32.675Z"
+    },
+    {
+      "id": "untitled-8",
+      "title": "untitled 8",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-8.jpg",
+        "medium": "images/artworks/medium/untitled-8.jpg",
+        "large": "images/artworks/large/untitled-8.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:47:44.635Z"
+    },
+    {
+      "id": "untitled-9",
+      "title": "untitled 9",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-9.jpg",
+        "medium": "images/artworks/medium/untitled-9.jpg",
+        "large": "images/artworks/large/untitled-9.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:47:57.806Z"
+    },
+    {
+      "id": "artschool-12",
+      "title": "artschool 12",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-12.jpg",
+        "medium": "images/artworks/medium/artschool-12.jpg",
+        "large": "images/artworks/large/artschool-12.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:48:07.854Z"
+    },
+    {
+      "id": "artschool-13",
+      "title": "artschool 13",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-13.jpg",
+        "medium": "images/artworks/medium/artschool-13.jpg",
+        "large": "images/artworks/large/artschool-13.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:48:18.063Z"
+    },
+    {
+      "id": "untitled-11",
+      "title": "untitled 11",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-11.jpg",
+        "medium": "images/artworks/medium/untitled-11.jpg",
+        "large": "images/artworks/large/untitled-11.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:48:38.416Z"
+    },
+    {
+      "id": "artschool-14",
+      "title": "artschool 14",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-14.jpg",
+        "medium": "images/artworks/medium/artschool-14.jpg",
+        "large": "images/artworks/large/artschool-14.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:48:49.460Z"
+    },
+    {
+      "id": "untitled-12",
+      "title": "untitled 12",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-12.jpg",
+        "medium": "images/artworks/medium/untitled-12.jpg",
+        "large": "images/artworks/large/untitled-12.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:02.381Z"
+    },
+    {
+      "id": "untitled-13",
+      "title": "untitled 13",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-13.jpg",
+        "medium": "images/artworks/medium/untitled-13.jpg",
+        "large": "images/artworks/large/untitled-13.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:11.895Z"
+    },
+    {
+      "id": "untitled-14",
+      "title": "untitled 14",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-14.jpg",
+        "medium": "images/artworks/medium/untitled-14.jpg",
+        "large": "images/artworks/large/untitled-14.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:21.891Z"
+    },
+    {
+      "id": "artschool-15",
+      "title": "artschool 15",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-15.jpg",
+        "medium": "images/artworks/medium/artschool-15.jpg",
+        "large": "images/artworks/large/artschool-15.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:30.099Z"
+    },
+    {
+      "id": "ganesha-and-parvati",
+      "title": "Ganesha And Parvati",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ganesha-and-parvati.jpg",
+        "medium": "images/artworks/medium/ganesha-and-parvati.jpg",
+        "large": "images/artworks/large/ganesha-and-parvati.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:40.341Z"
+    },
+    {
+      "id": "artschool-16",
+      "title": "artschool 16",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/artschool-16.jpg",
+        "medium": "images/artworks/medium/artschool-16.jpg",
+        "large": "images/artworks/large/artschool-16.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T04:49:51.459Z"
+    },
+    {
+      "id": "ablution-2016",
+      "title": "Ablution 2016",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "66 x 55 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Worlding"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ablution-2016.jpg",
+        "medium": "images/artworks/medium/ablution-2016.jpg",
+        "large": "images/artworks/large/ablution-2016.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:14:07.934Z"
+    },
+    {
+      "id": "blood-void-",
+      "title": "Blood Void ",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "66 x 55 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Constructing becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/blood-void-.jpg",
+        "medium": "images/artworks/medium/blood-void-.jpg",
+        "large": "images/artworks/large/blood-void-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:14:20.089Z"
+    },
+    {
+      "id": "chess-game",
+      "title": "Chess Game",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "65 x 95 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Worlding"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/chess-game.jpg",
+        "medium": "images/artworks/medium/chess-game.jpg",
+        "large": "images/artworks/large/chess-game.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:14:32.738Z"
+    },
+    {
+      "id": "enigma-66x55cm-2016",
+      "title": "Enigma 66x55cm 2016",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "66 x 55 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Worlding"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/enigma-66x55cm-2016.jpg",
+        "medium": "images/artworks/medium/enigma-66x55cm-2016.jpg",
+        "large": "images/artworks/large/enigma-66x55cm-2016.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:14:45.226Z"
+    },
+    {
+      "id": "girl-reading-a-letter-66x55cm-2016",
+      "title": "Girl Reading A Letter 66x55cm 2016",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "66 x 55 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Worlding"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/girl-reading-a-letter-66x55cm-2016.jpg",
+        "medium": "images/artworks/medium/girl-reading-a-letter-66x55cm-2016.jpg",
+        "large": "images/artworks/large/girl-reading-a-letter-66x55cm-2016.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:14:59.397Z"
+    },
+    {
+      "id": "yield-66x55cm-2016",
+      "title": "Yield 66x55cm 2016",
+      "year": 2016,
+      "medium": "Oil on board",
+      "dimensions": "66 x 55 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Worlding"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/yield-66x55cm-2016.jpg",
+        "medium": "images/artworks/medium/yield-66x55cm-2016.jpg",
+        "large": "images/artworks/large/yield-66x55cm-2016.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:15:11.648Z"
+    },
+    {
+      "id": "1618172-786029921475530-6719327431408975023-o",
+      "title": "Liam",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/1618172-786029921475530-6719327431408975023-o.jpg",
+        "medium": "images/artworks/medium/1618172-786029921475530-6719327431408975023-o.jpg",
+        "large": "images/artworks/large/1618172-786029921475530-6719327431408975023-o.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:48:18.615Z"
+    },
+    {
+      "id": "11018638-786029891475533-1777629726010054958-o",
+      "title": "Sarah",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/11018638-786029891475533-1777629726010054958-o.jpg",
+        "medium": "images/artworks/medium/11018638-786029891475533-1777629726010054958-o.jpg",
+        "large": "images/artworks/large/11018638-786029891475533-1777629726010054958-o.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:48:29.154Z"
+    },
+    {
+      "id": "11034367-786029668142222-8773015173626684234-o",
+      "title": "Kat",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/11034367-786029668142222-8773015173626684234-o.jpg",
+        "medium": "images/artworks/medium/11034367-786029668142222-8773015173626684234-o.jpg",
+        "large": "images/artworks/large/11034367-786029668142222-8773015173626684234-o.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:48:39.385Z"
+    },
+    {
+      "id": "dsc-2894",
+      "title": "Bruce (dad)",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2894.jpg",
+        "medium": "images/artworks/medium/dsc-2894.jpg",
+        "large": "images/artworks/large/dsc-2894.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:48:49.505Z"
+    },
+    {
+      "id": "dsc-2898",
+      "title": "Kristian",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2898.jpg",
+        "medium": "images/artworks/medium/dsc-2898.jpg",
+        "large": "images/artworks/large/dsc-2898.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:49:01.803Z"
+    },
+    {
+      "id": "dsc-2900",
+      "title": "Richard",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2900.jpg",
+        "medium": "images/artworks/medium/dsc-2900.jpg",
+        "large": "images/artworks/large/dsc-2900.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:49:13.570Z"
+    },
+    {
+      "id": "dsc-2904",
+      "title": "Kate",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2904.jpg",
+        "medium": "images/artworks/medium/dsc-2904.jpg",
+        "large": "images/artworks/large/dsc-2904.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:49:28.639Z"
+    },
+    {
+      "id": "dsc-2908",
+      "title": "Micheal",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2908.jpg",
+        "medium": "images/artworks/medium/dsc-2908.jpg",
+        "large": "images/artworks/large/dsc-2908.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:49:40.402Z"
+    },
+    {
+      "id": "dsc-2913",
+      "title": "Bryce",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2913.jpg",
+        "medium": "images/artworks/medium/dsc-2913.jpg",
+        "large": "images/artworks/large/dsc-2913.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:49:54.121Z"
+    },
+    {
+      "id": "dsc-2920",
+      "title": "Maddi",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2920.jpg",
+        "medium": "images/artworks/medium/dsc-2920.jpg",
+        "large": "images/artworks/large/dsc-2920.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:50:08.561Z"
+    },
+    {
+      "id": "dsc-2924",
+      "title": "Paul",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2924.jpg",
+        "medium": "images/artworks/medium/dsc-2924.jpg",
+        "large": "images/artworks/large/dsc-2924.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:50:21.425Z"
+    },
+    {
+      "id": "dsc-2936",
+      "title": "Beau",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2936.jpg",
+        "medium": "images/artworks/medium/dsc-2936.jpg",
+        "large": "images/artworks/large/dsc-2936.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:50:39.382Z"
+    },
+    {
+      "id": "dsc-2940",
+      "title": "Xan",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2940.jpg",
+        "medium": "images/artworks/medium/dsc-2940.jpg",
+        "large": "images/artworks/large/dsc-2940.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:50:52.779Z"
+    },
+    {
+      "id": "dsc-2948",
+      "title": "Nathan",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2948.jpg",
+        "medium": "images/artworks/medium/dsc-2948.jpg",
+        "large": "images/artworks/large/dsc-2948.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:51:06.943Z"
+    },
+    {
+      "id": "dsc-2950",
+      "title": "Monique",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2950.jpg",
+        "medium": "images/artworks/medium/dsc-2950.jpg",
+        "large": "images/artworks/large/dsc-2950.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:51:19.867Z"
+    },
+    {
+      "id": "dsc-2952",
+      "title": "Ashley",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2952.jpg",
+        "medium": "images/artworks/medium/dsc-2952.jpg",
+        "large": "images/artworks/large/dsc-2952.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:51:29.650Z"
+    },
+    {
+      "id": "dsc-2955",
+      "title": "Alice",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2955.jpg",
+        "medium": "images/artworks/medium/dsc-2955.jpg",
+        "large": "images/artworks/large/dsc-2955.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:51:40.457Z"
+    },
+    {
+      "id": "dsc-2967",
+      "title": "Ben",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dsc-2967.jpg",
+        "medium": "images/artworks/medium/dsc-2967.jpg",
+        "large": "images/artworks/large/dsc-2967.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:51:50.331Z"
+    },
+    {
+      "id": "drawing-1",
+      "title": "drawing 1",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-1.jpg",
+        "medium": "images/artworks/medium/drawing-1.jpg",
+        "large": "images/artworks/large/drawing-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:55:02.473Z"
+    },
+    {
+      "id": "drawing-2",
+      "title": "drawing 2",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-2.jpg",
+        "medium": "images/artworks/medium/drawing-2.jpg",
+        "large": "images/artworks/large/drawing-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:55:13.719Z"
+    },
+    {
+      "id": "drawing-3",
+      "title": "drawing 3",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-3.jpg",
+        "medium": "images/artworks/medium/drawing-3.jpg",
+        "large": "images/artworks/large/drawing-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:55:24.870Z"
+    },
+    {
+      "id": "drawing-4",
+      "title": "drawing 4",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-4.jpg",
+        "medium": "images/artworks/medium/drawing-4.jpg",
+        "large": "images/artworks/large/drawing-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:55:37.691Z"
+    },
+    {
+      "id": "drawing-5",
+      "title": "drawing 5",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-5.jpg",
+        "medium": "images/artworks/medium/drawing-5.jpg",
+        "large": "images/artworks/large/drawing-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:55:53.545Z"
+    },
+    {
+      "id": "drawing-6",
+      "title": "drawing 6",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-6.jpg",
+        "medium": "images/artworks/medium/drawing-6.jpg",
+        "large": "images/artworks/large/drawing-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:56:06.284Z"
+    },
+    {
+      "id": "drawing-7",
+      "title": "drawing 7",
+      "year": 2012,
+      "medium": "Charcoal on paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Peripheral Luminousity"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drawing-7.jpg",
+        "medium": "images/artworks/medium/drawing-7.jpg",
+        "large": "images/artworks/large/drawing-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T05:56:18.516Z"
+    },
+    {
+      "id": "orange-crush-1",
+      "title": "Orange crush 1",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-1.jpg",
+        "medium": "images/artworks/medium/orange-crush-1.jpg",
+        "large": "images/artworks/large/orange-crush-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:43:19.691Z"
+    },
+    {
+      "id": "orange-crush-2",
+      "title": "Orange crush 2",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-2.jpg",
+        "medium": "images/artworks/medium/orange-crush-2.jpg",
+        "large": "images/artworks/large/orange-crush-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:43:31.101Z"
+    },
+    {
+      "id": "orange-crush-3",
+      "title": "Orange crush 3",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-3.jpg",
+        "medium": "images/artworks/medium/orange-crush-3.jpg",
+        "large": "images/artworks/large/orange-crush-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:43:41.389Z"
+    },
+    {
+      "id": "orange-crush-4",
+      "title": "Orange crush 4",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-4.jpg",
+        "medium": "images/artworks/medium/orange-crush-4.jpg",
+        "large": "images/artworks/large/orange-crush-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:43:50.321Z"
+    },
+    {
+      "id": "orange-crush-5",
+      "title": "Orange crush 5",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-5.jpg",
+        "medium": "images/artworks/medium/orange-crush-5.jpg",
+        "large": "images/artworks/large/orange-crush-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:44:01.593Z"
+    },
+    {
+      "id": "orange-crush-6",
+      "title": "Orange crush 6",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-6.jpg",
+        "medium": "images/artworks/medium/orange-crush-6.jpg",
+        "large": "images/artworks/large/orange-crush-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:44:13.692Z"
+    },
+    {
+      "id": "orange-crush-7",
+      "title": "Orange crush 7",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-7.jpg",
+        "medium": "images/artworks/medium/orange-crush-7.jpg",
+        "large": "images/artworks/large/orange-crush-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T06:44:26.155Z"
+    },
+    {
+      "id": "eudeamonia",
+      "title": "Eudeamonia",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/eudeamonia.jpg",
+        "medium": "images/artworks/medium/eudeamonia.jpg",
+        "large": "images/artworks/large/eudeamonia.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:04:55.436Z"
+    },
+    {
+      "id": "782982-orig",
+      "title": "782982 Orig",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/782982-orig.jpg",
+        "medium": "images/artworks/medium/782982-orig.jpg",
+        "large": "images/artworks/large/782982-orig.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:05.554Z"
+    },
+    {
+      "id": "arethusa",
+      "title": "Arethusa",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/arethusa.jpg",
+        "medium": "images/artworks/medium/arethusa.jpg",
+        "large": "images/artworks/large/arethusa.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:15.053Z"
+    },
+    {
+      "id": "eurynome",
+      "title": "Eurynome",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/eurynome.jpg",
+        "medium": "images/artworks/medium/eurynome.jpg",
+        "large": "images/artworks/large/eurynome.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:24.289Z"
+    },
+    {
+      "id": "euphoria",
+      "title": "Euphoria",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/euphoria.jpg",
+        "medium": "images/artworks/medium/euphoria.jpg",
+        "large": "images/artworks/large/euphoria.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:32.863Z"
+    },
+    {
+      "id": "ambrosia",
+      "title": "Ambrosia",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ambrosia.jpg",
+        "medium": "images/artworks/medium/ambrosia.jpg",
+        "large": "images/artworks/large/ambrosia.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:44.833Z"
+    },
+    {
+      "id": "nyx",
+      "title": "Nyx",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nyx.jpg",
+        "medium": "images/artworks/medium/nyx.jpg",
+        "large": "images/artworks/large/nyx.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:05:56.707Z"
+    },
+    {
+      "id": "aurae",
+      "title": "Aurae",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/aurae.jpg",
+        "medium": "images/artworks/medium/aurae.jpg",
+        "large": "images/artworks/large/aurae.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:06:08.111Z"
+    },
+    {
+      "id": "aether",
+      "title": "Aether",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/aether.jpg",
+        "medium": "images/artworks/medium/aether.jpg",
+        "large": "images/artworks/large/aether.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:06:19.356Z"
+    },
+    {
+      "id": "mnemosyne",
+      "title": "Mnemosyne",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/mnemosyne.jpg",
+        "medium": "images/artworks/medium/mnemosyne.jpg",
+        "large": "images/artworks/large/mnemosyne.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:06:32.029Z"
+    },
+    {
+      "id": "eros",
+      "title": "Eros",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/eros.jpg",
+        "medium": "images/artworks/medium/eros.jpg",
+        "large": "images/artworks/large/eros.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:06:44.255Z"
+    },
+    {
+      "id": "aginippe",
+      "title": "Aginippe",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/aginippe.jpg",
+        "medium": "images/artworks/medium/aginippe.jpg",
+        "large": "images/artworks/large/aginippe.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:06:56.543Z"
+    },
+    {
+      "id": "arcadia",
+      "title": "Arcadia",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/arcadia.jpg",
+        "medium": "images/artworks/medium/arcadia.jpg",
+        "large": "images/artworks/large/arcadia.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:07:08.132Z"
+    },
+    {
+      "id": "arche",
+      "title": "Arche",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/arche.jpg",
+        "medium": "images/artworks/medium/arche.jpg",
+        "large": "images/artworks/large/arche.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:07:20.290Z"
+    },
+    {
+      "id": "made-in-our-image",
+      "title": "Made in our image",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/made-in-our-image.jpg",
+        "medium": "images/artworks/medium/made-in-our-image.jpg",
+        "large": "images/artworks/large/made-in-our-image.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:07:32.531Z"
+    },
+    {
+      "id": "aegle",
+      "title": "Aegle",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/aegle.jpg",
+        "medium": "images/artworks/medium/aegle.jpg",
+        "large": "images/artworks/large/aegle.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:07:48.714Z"
+    },
+    {
+      "id": "alsea",
+      "title": "Alsea",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/alsea.jpg",
+        "medium": "images/artworks/medium/alsea.jpg",
+        "large": "images/artworks/large/alsea.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:08:02.467Z"
+    },
+    {
+      "id": "caduceus",
+      "title": "Caduceus",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Allegory of space"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/caduceus.jpg",
+        "medium": "images/artworks/medium/caduceus.jpg",
+        "large": "images/artworks/large/caduceus.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-27T07:08:16.472Z"
+    },
+    {
+      "id": "blue-wanderer",
+      "title": "Blue wanderer",
+      "year": 2019,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/blue-wanderer.jpg",
+        "medium": "images/artworks/medium/blue-wanderer.jpg",
+        "large": "images/artworks/large/blue-wanderer.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T01:46:22.730Z"
+    },
+    {
+      "id": "vatels-chamber",
+      "title": "Vatels Chamber",
+      "year": 2019,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being, life world"
+      ],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/vatels-chamber.jpg",
+        "medium": "images/artworks/medium/vatels-chamber.jpg",
+        "large": "images/artworks/large/vatels-chamber.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T01:49:35.404Z"
+    },
+    {
+      "id": "glow-5",
+      "title": "Glow 5",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-5.jpg",
+        "medium": "images/artworks/medium/glow-5.jpg",
+        "large": "images/artworks/large/glow-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:46:25.916Z"
+    },
+    {
+      "id": "glow-4",
+      "title": "Glow 4",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-4.jpg",
+        "medium": "images/artworks/medium/glow-4.jpg",
+        "large": "images/artworks/large/glow-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:46:35.103Z"
+    },
+    {
+      "id": "glow-3",
+      "title": "Glow 3",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-3.jpg",
+        "medium": "images/artworks/medium/glow-3.jpg",
+        "large": "images/artworks/large/glow-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:46:44.393Z"
+    },
+    {
+      "id": "glow-6",
+      "title": "Glow 6",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-6.jpg",
+        "medium": "images/artworks/medium/glow-6.jpg",
+        "large": "images/artworks/large/glow-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:46:55.650Z"
+    },
+    {
+      "id": "glow-7",
+      "title": "Glow 7",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-7.jpg",
+        "medium": "images/artworks/medium/glow-7.jpg",
+        "large": "images/artworks/large/glow-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:47:07.479Z"
+    },
+    {
+      "id": "glow-8",
+      "title": "Glow 8",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-8.jpg",
+        "medium": "images/artworks/medium/glow-8.jpg",
+        "large": "images/artworks/large/glow-8.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:47:18.771Z"
+    },
+    {
+      "id": "glow-9",
+      "title": "Glow 9",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-9.jpg",
+        "medium": "images/artworks/medium/glow-9.jpg",
+        "large": "images/artworks/large/glow-9.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:47:30.085Z"
+    },
+    {
+      "id": "glow-2",
+      "title": "Glow 2",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-2.jpg",
+        "medium": "images/artworks/medium/glow-2.jpg",
+        "large": "images/artworks/large/glow-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:47:41.678Z"
+    },
+    {
+      "id": "glow-1",
+      "title": "Glow 1",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-1.jpg",
+        "medium": "images/artworks/medium/glow-1.jpg",
+        "large": "images/artworks/large/glow-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T03:47:52.671Z"
+    },
+    {
+      "id": "lucas",
+      "title": "Lucas",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "portrait"
+      ],
+      "exhibitions": [
+        "Febuary portraits project",
+        "February Portraits Project"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/lucas.jpg",
+        "medium": "images/artworks/medium/lucas.jpg",
+        "large": "images/artworks/large/lucas.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:32:28.072Z"
+    },
+    {
+      "id": "orange-crush-8",
+      "title": "Orange crush 8",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Orange crush",
+        "Orange Crush"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/orange-crush-8.jpg",
+        "medium": "images/artworks/medium/orange-crush-8.jpg",
+        "large": "images/artworks/large/orange-crush-8.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:35:28.734Z"
+    },
+    {
+      "id": "dreamings-on-generative-layer-1",
+      "title": "Dreamings on generative layer 1",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "51 x 41 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [
+        "infinite being"
+      ],
+      "exhibitions": [
+        "Life world",
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamings-on-generative-layer-1.jpg",
+        "medium": "images/artworks/medium/dreamings-on-generative-layer-1.jpg",
+        "large": "images/artworks/large/dreamings-on-generative-layer-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:38:37.452Z"
+    },
+    {
+      "id": "untitled-15",
+      "title": "Untitled 15",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Constructing becoming",
+        "Constructiong Becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-15.jpg",
+        "medium": "images/artworks/medium/untitled-15.jpg",
+        "large": "images/artworks/large/untitled-15.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:44:29.212Z"
+    },
+    {
+      "id": "untitled-16",
+      "title": "Untitled 16",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Constructing becoming",
+        "Constructiong Becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-16.jpg",
+        "medium": "images/artworks/medium/untitled-16.jpg",
+        "large": "images/artworks/large/untitled-16.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:44:38.840Z"
+    },
+    {
+      "id": "untitled-17",
+      "title": "Untitled 17",
+      "year": 2015,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Constructing becoming",
+        "Constructiong Becoming"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/untitled-17.jpg",
+        "medium": "images/artworks/medium/untitled-17.jpg",
+        "large": "images/artworks/large/untitled-17.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:44:48.012Z"
+    },
+    {
+      "id": "1",
+      "title": "1",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/1.jpg",
+        "medium": "images/artworks/medium/1.jpg",
+        "large": "images/artworks/large/1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:52:57.329Z"
+    },
+    {
+      "id": "2",
+      "title": "2",
+      "year": 2021,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/2.jpg",
+        "medium": "images/artworks/medium/2.jpg",
+        "large": "images/artworks/large/2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:53:18.159Z"
+    },
+    {
+      "id": "the-ring",
+      "title": "The Ring",
+      "year": 2019,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-ring.jpg",
+        "medium": "images/artworks/medium/the-ring.jpg",
+        "large": "images/artworks/large/the-ring.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:53:41.702Z"
+    },
+    {
+      "id": "vision",
+      "title": "vision",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/vision.jpg",
+        "medium": "images/artworks/medium/vision.jpg",
+        "large": "images/artworks/large/vision.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:53:55.823Z"
+    },
+    {
+      "id": "thinking-allowed",
+      "title": "Thinking allowed",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/thinking-allowed.jpg",
+        "medium": "images/artworks/medium/thinking-allowed.jpg",
+        "large": "images/artworks/large/thinking-allowed.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:54:08.761Z"
+    },
+    {
+      "id": "obscure-transcendence",
+      "title": "Obscure Transcendence",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/obscure-transcendence.jpg",
+        "medium": "images/artworks/medium/obscure-transcendence.jpg",
+        "large": "images/artworks/large/obscure-transcendence.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:54:23.909Z"
+    },
+    {
+      "id": "ouranous-view",
+      "title": "ouranous view",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/ouranous-view.jpg",
+        "medium": "images/artworks/medium/ouranous-view.jpg",
+        "large": "images/artworks/large/ouranous-view.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:54:35.669Z"
+    },
+    {
+      "id": "self-portrait",
+      "title": "Self Portrait",
+      "year": 2019,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/self-portrait.jpg",
+        "medium": "images/artworks/medium/self-portrait.jpg",
+        "large": "images/artworks/large/self-portrait.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:55:04.054Z"
+    },
+    {
+      "id": "mountain-castle",
+      "title": "mountain castle",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/mountain-castle.jpg",
+        "medium": "images/artworks/medium/mountain-castle.jpg",
+        "large": "images/artworks/large/mountain-castle.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:55:30.015Z"
+    },
+    {
+      "id": "the-beggining",
+      "title": "The beggining",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-beggining.jpg",
+        "medium": "images/artworks/medium/the-beggining.jpg",
+        "large": "images/artworks/large/the-beggining.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:56:31.575Z"
+    },
+    {
+      "id": "life-world-4",
+      "title": "life world 4",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Foundation stones",
+        "Foundation Stones"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/life-world-4.jpg",
+        "medium": "images/artworks/medium/life-world-4.jpg",
+        "large": "images/artworks/large/life-world-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:06:03.890Z"
+    },
+    {
+      "id": "cellar-door",
+      "title": "Cellar Door",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/cellar-door.jpg",
+        "medium": "images/artworks/medium/cellar-door.jpg",
+        "large": "images/artworks/large/cellar-door.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:15:35.381Z"
+    },
+    {
+      "id": "white-on-white-1",
+      "title": "White on white 1",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/white-on-white-1.jpg",
+        "medium": "images/artworks/medium/white-on-white-1.jpg",
+        "large": "images/artworks/large/white-on-white-1.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:15:44.079Z"
+    },
+    {
+      "id": "garden-path",
+      "title": "Garden Path",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/garden-path.jpg",
+        "medium": "images/artworks/medium/garden-path.jpg",
+        "large": "images/artworks/large/garden-path.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:15:52.336Z"
+    },
+    {
+      "id": "bamboo-path",
+      "title": "bamboo path",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/bamboo-path.jpg",
+        "medium": "images/artworks/medium/bamboo-path.jpg",
+        "large": "images/artworks/large/bamboo-path.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:03.377Z"
+    },
+    {
+      "id": "self-portrait-2010",
+      "title": "self portrait 2010",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/self-portrait-2010.jpg",
+        "medium": "images/artworks/medium/self-portrait-2010.jpg",
+        "large": "images/artworks/large/self-portrait-2010.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:14.238Z"
+    },
+    {
+      "id": "spare-room",
+      "title": "Spare room",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/spare-room.jpg",
+        "medium": "images/artworks/medium/spare-room.jpg",
+        "large": "images/artworks/large/spare-room.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:24.894Z"
+    },
+    {
+      "id": "nude",
+      "title": "Nude",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/nude.jpg",
+        "medium": "images/artworks/medium/nude.jpg",
+        "large": "images/artworks/large/nude.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:36.279Z"
+    },
+    {
+      "id": "bathroom",
+      "title": "Bathroom",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/bathroom.jpg",
+        "medium": "images/artworks/medium/bathroom.jpg",
+        "large": "images/artworks/large/bathroom.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:46.883Z"
+    },
+    {
+      "id": "entrance",
+      "title": "Entrance",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/entrance.jpg",
+        "medium": "images/artworks/medium/entrance.jpg",
+        "large": "images/artworks/large/entrance.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:16:58.901Z"
+    },
+    {
+      "id": "library",
+      "title": "Library",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/library.jpg",
+        "medium": "images/artworks/medium/library.jpg",
+        "large": "images/artworks/large/library.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:17:09.428Z"
+    },
+    {
+      "id": "fish-pond",
+      "title": "Fish Pond",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/fish-pond.jpg",
+        "medium": "images/artworks/medium/fish-pond.jpg",
+        "large": "images/artworks/large/fish-pond.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:17:20.810Z"
+    },
+    {
+      "id": "blocks",
+      "title": "blocks",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/blocks.jpg",
+        "medium": "images/artworks/medium/blocks.jpg",
+        "large": "images/artworks/large/blocks.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:17:31.823Z"
+    },
+    {
+      "id": "self-portrait-2009",
+      "title": "Self Portrait 2009",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/self-portrait-2009.jpg",
+        "medium": "images/artworks/medium/self-portrait-2009.jpg",
+        "large": "images/artworks/large/self-portrait-2009.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:17:42.591Z"
+    },
+    {
+      "id": "white-on-white-2",
+      "title": "White on white 2",
+      "year": 2009,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "older work"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/white-on-white-2.jpg",
+        "medium": "images/artworks/medium/white-on-white-2.jpg",
+        "large": "images/artworks/large/white-on-white-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:17:53.849Z"
+    },
+    {
+      "id": "drapery",
+      "title": "Drapery",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/drapery.jpg",
+        "medium": "images/artworks/medium/drapery.jpg",
+        "large": "images/artworks/large/drapery.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:26:57.025Z"
+    },
+    {
+      "id": "fabricate",
+      "title": "Fabricate",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/fabricate.jpg",
+        "medium": "images/artworks/medium/fabricate.jpg",
+        "large": "images/artworks/large/fabricate.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:27:06.065Z"
+    },
+    {
+      "id": "pumpkin",
+      "title": "Pumpkin",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/pumpkin.jpg",
+        "medium": "images/artworks/medium/pumpkin.jpg",
+        "large": "images/artworks/large/pumpkin.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:27:15.537Z"
+    },
+    {
+      "id": "sp",
+      "title": "sp",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/sp.jpg",
+        "medium": "images/artworks/medium/sp.jpg",
+        "large": "images/artworks/large/sp.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:27:25.953Z"
+    },
+    {
+      "id": "celler-door",
+      "title": "Celler Door",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/celler-door.jpg",
+        "medium": "images/artworks/medium/celler-door.jpg",
+        "large": "images/artworks/large/celler-door.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:27:38.071Z"
+    },
+    {
+      "id": "bedrrom",
+      "title": "Bedrrom",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/bedrrom.jpg",
+        "medium": "images/artworks/medium/bedrrom.jpg",
+        "large": "images/artworks/large/bedrrom.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:27:49.190Z"
+    },
+    {
+      "id": "bundle",
+      "title": "Bundle",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/bundle.jpg",
+        "medium": "images/artworks/medium/bundle.jpg",
+        "large": "images/artworks/large/bundle.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:28:00.291Z"
+    },
+    {
+      "id": "lounge",
+      "title": "Lounge",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/lounge.jpg",
+        "medium": "images/artworks/medium/lounge.jpg",
+        "large": "images/artworks/large/lounge.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:28:12.114Z"
+    },
+    {
+      "id": "lounge-2",
+      "title": "Lounge 2",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/lounge-2.jpg",
+        "medium": "images/artworks/medium/lounge-2.jpg",
+        "large": "images/artworks/large/lounge-2.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:28:24.818Z"
+    },
+    {
+      "id": "park",
+      "title": "Park",
+      "year": 2011,
+      "medium": "Paper",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Drawings and prints"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/park.jpg",
+        "medium": "images/artworks/medium/park.jpg",
+        "large": "images/artworks/large/park.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:28:37.464Z"
+    },
+    {
+      "id": "monkeys-egg",
+      "title": "Monkeys egg",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/monkeys-egg.jpg",
+        "medium": "images/artworks/medium/monkeys-egg.jpg",
+        "large": "images/artworks/large/monkeys-egg.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:33:07.446Z"
+    },
+    {
+      "id": "dragon-ball",
+      "title": "Dragon ball",
+      "year": 2016,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Icecream apocalypse"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dragon-ball.jpg",
+        "medium": "images/artworks/medium/dragon-ball.jpg",
+        "large": "images/artworks/large/dragon-ball.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T06:33:40.454Z"
+    },
+    {
+      "id": "glow-11",
+      "title": "Glow 11",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-11.jpg",
+        "medium": "images/artworks/medium/glow-11.jpg",
+        "large": "images/artworks/large/glow-11.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:51:51.106Z"
+    },
+    {
+      "id": "glow-16",
+      "title": "Glow 16",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-16.jpg",
+        "medium": "images/artworks/medium/glow-16.jpg",
+        "large": "images/artworks/large/glow-16.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:52:00.562Z"
+    },
+    {
+      "id": "glow-14",
+      "title": "Glow 14",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-14.jpg",
+        "medium": "images/artworks/medium/glow-14.jpg",
+        "large": "images/artworks/large/glow-14.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:52:08.916Z"
+    },
+    {
+      "id": "glow-10",
+      "title": "Glow 10",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-10.jpg",
+        "medium": "images/artworks/medium/glow-10.jpg",
+        "large": "images/artworks/large/glow-10.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:52:20.357Z"
+    },
+    {
+      "id": "glow-15",
+      "title": "Glow 15",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-15.jpg",
+        "medium": "images/artworks/medium/glow-15.jpg",
+        "large": "images/artworks/large/glow-15.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:52:32.068Z"
+    },
+    {
+      "id": "glow-13",
+      "title": "Glow 13",
+      "year": 2014,
+      "medium": "Oil on canvas",
+      "dimensions": "",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Glow"
+      ],
+      "available": false,
+      "featured": false,
+      "forSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/glow-13.jpg",
+        "medium": "images/artworks/medium/glow-13.jpg",
+        "large": "images/artworks/large/glow-13.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-29T07:52:43.235Z"
+    },
+    {
+      "id": "red-wanderer",
+      "title": "Red Wanderer",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "41 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/red-wanderer.jpg",
+        "medium": "images/artworks/medium/red-wanderer.jpg",
+        "large": "images/artworks/large/red-wanderer.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:30:05.399Z"
+    },
+    {
+      "id": "wellspring",
+      "title": "Wellspring",
+      "year": 2021,
+      "medium": "Oil on board",
+      "dimensions": "40 x 50 cm",
+      "price": 300,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/wellspring.jpg",
+        "medium": "images/artworks/medium/wellspring.jpg",
+        "large": "images/artworks/large/wellspring.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:30:24.018Z",
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "wellspring"
+    },
+    {
+      "id": "dreamer-6",
+      "title": "Dreamer #6",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-6.jpg",
+        "medium": "images/artworks/medium/dreamer-6.jpg",
+        "large": "images/artworks/large/dreamer-6.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:30:48.563Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "dreamer-6"
+    },
+    {
+      "id": "dreamer-5",
+      "title": "Dreamer #5",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-5.jpg",
+        "medium": "images/artworks/medium/dreamer-5.jpg",
+        "large": "images/artworks/large/dreamer-5.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:31:09.785Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "dreamer-5"
+    },
+    {
+      "id": "dreamer-7",
+      "title": "Dreamer #7",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-7.jpg",
+        "medium": "images/artworks/medium/dreamer-7.jpg",
+        "large": "images/artworks/large/dreamer-7.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:31:26.166Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "dreamer-7"
+    },
+    {
+      "id": "dreamer-4",
+      "title": "Dreamer #4",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-4.jpg",
+        "medium": "images/artworks/medium/dreamer-4.jpg",
+        "large": "images/artworks/large/dreamer-4.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:31:42.904Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 0,
+      "auctionId": "dreamer-4"
+    },
+    {
+      "id": "dreamer-3",
+      "title": "Dreamer #3",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-3.jpg",
+        "medium": "images/artworks/medium/dreamer-3.jpg",
+        "large": "images/artworks/large/dreamer-3.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:32:02.166Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "dreamer-3"
+    },
+    {
+      "id": "watcher",
+      "title": "Watcher",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "60 x 50 cm",
+      "price": 900,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/watcher.jpg",
+        "medium": "images/artworks/medium/watcher.jpg",
+        "large": "images/artworks/large/watcher.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:32:23.611Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 100,
+      "auctionId": "watcher"
+    },
+    {
+      "id": "the-sorcerers-apprentice",
+      "title": "The Sorcerers Apprentice",
+      "year": 2025,
+      "medium": "Oil on canvas",
+      "dimensions": "90 x 140 cm",
+      "price": 2600,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-sorcerers-apprentice.jpg",
+        "medium": "images/artworks/medium/the-sorcerers-apprentice.jpg",
+        "large": "images/artworks/large/the-sorcerers-apprentice.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-08-28T01:32:51.219Z",
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 200,
+      "auctionId": "the-sorcerers-apprentice"
+    },
+    {
+      "id": "cloud-spaceships-on-life-world",
+      "title": "Cloud Spaceships On Life World",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 100,
+      "auctionId": "cloud-spaceships-on-life-world",
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/cloud-spaceships-on-life-world.jpg",
+        "medium": "images/artworks/medium/cloud-spaceships-on-life-world.jpg",
+        "large": "images/artworks/large/cloud-spaceships-on-life-world.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-09-02T09:41:42.798Z"
+    },
+    {
+      "id": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future",
+      "title": "The Solar Wind Is The Voice Of Eros Calling Us Towards The Future",
+      "year": 2026,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [
+        "."
+      ],
+      "exhibitions": [
+        "Imagined Worlds"
+      ],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "excludeFromSale": false,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future.jpg",
+        "medium": "images/artworks/medium/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future.jpg",
+        "large": "images/artworks/large/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future.jpg"
+      },
+      "description": ".",
+      "dateAdded": "2026-09-02T09:43:05.127Z",
+      "inAuction": true,
+      "startingBid": 100,
+      "auctionId": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future"
+    },
+    {
+      "id": "dreamer-8",
+      "title": "Dreamer #8",
+      "year": 2025,
+      "medium": "Oil on canvas",
+      "dimensions": "25 x 30 cm",
+      "price": 200,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "excludeFromSale": false,
+      "inAuction": true,
+      "startingBid": 50,
+      "auctionId": "dreamer-8",
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/dreamer-8.jpg",
+        "medium": "images/artworks/medium/dreamer-8.jpg",
+        "large": "images/artworks/large/dreamer-8.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-09-03T14:41:48.398Z"
+    },
+    {
+      "id": "temple",
+      "title": "Temple",
+      "year": 2025,
+      "medium": "Oil on canvas",
+      "dimensions": "230 x 140 cm",
+      "price": 6700,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "excludeFromSale": false,
+      "inAuction": false,
+      "startingBid": 0,
+      "auctionId": "temple",
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/temple.jpg",
+        "medium": "images/artworks/medium/temple.jpg",
+        "large": "images/artworks/large/temple.jpg"
+      },
+      "description": "",
+      "dateAdded": "2026-09-04T12:19:05.388Z"
+    }
+  ]
+}
