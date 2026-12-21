@@ -1194,6 +1194,58 @@ function makeClouds(scene: THREE.Scene) {
   };
 }
 
+/* ---------- swifts wheeling over the island ---------- */
+function makeBirds(scene: THREE.Scene) {
+  // a body and two swept wings; the wings beat in the vertex shader, each bird in its own time
+  const v = new Float32Array([
+    0, 0, 0.35, -0.05, 0, -0.3, 0.05, 0, -0.3, // body
+    0, 0, 0.1, -0.75, 0, -0.25, 0, 0, -0.15, // left wing
+    0, 0, 0.1, 0, 0, -0.15, 0.75, 0, -0.25, // right wing
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(v, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({ color: 0x2c2a30, side: THREE.DoubleSide, fog: true });
+  const uT = { value: 0 };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = uT;
+    sh.vertexShader = "uniform float uT;\n" + sh.vertexShader.replace("#include <begin_vertex>", `
+      vec3 transformed = vec3(position);
+      float ph = float(gl_InstanceID) * 1.7;
+      float beat = sin(uT * 9.0 + ph) * step(0.0, sin(uT * 0.8 + ph)); // flap, then glide
+      transformed.y += beat * abs(position.x) * 0.7;`);
+  };
+  const flocks = [
+    { r: 38, y: 26, sp: 0.09, n: 7, ph: 0 },
+    { r: 55, y: 34, sp: -0.06, n: 9, ph: 2 },
+    { r: 28, y: 20, sp: 0.12, n: 5, ph: 4 },
+  ];
+  const total = flocks.reduce((a, f) => a + f.n, 0);
+  const im = new THREE.InstancedMesh(geo, mat, total);
+  im.frustumCulled = false;
+  scene.add(im);
+  const offs = flocks.flatMap((f) => Array.from({ length: f.n }, () => new THREE.Vector3((rand() - 0.5) * 8, (rand() - 0.5) * 3, (rand() - 0.5) * 6)));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(1.4, 1.4, 1.4);
+  return (t: number) => {
+    uT.value = t;
+    let k = 0;
+    for (const f of flocks) {
+      for (let i = 0; i < f.n; i++, k++) {
+        const o = offs[k];
+        const a = t * f.sp + f.ph + o.x * 0.01;
+        const r = f.r + o.z + 6 * Math.sin(t * 0.05 + f.ph);
+        p.set(Math.cos(a) * r, f.y + o.y + 3 * Math.sin(t * 0.3 + i), Math.sin(a) * r);
+        // face along the circle, banking into the turn
+        e.set(0, -a + (f.sp > 0 ? Math.PI : 0), (f.sp > 0 ? -1 : 1) * 0.35, "YXZ");
+        q.setFromEuler(e);
+        m.compose(p, q, sc);
+        im.setMatrixAt(k, m);
+      }
+    }
+    im.instanceMatrix.needsUpdate = true;
+  };
+}
+
 /* ---------- the great glowing worm ---------- */
 /** A hand-built mouth: a flared glowing lip, rings of inward-pointing teeth, and a throat that glows from deep inside. Local +z faces forward. */
 function makeMouth(bodyR: number, bodyMat: THREE.Material) {
@@ -1452,6 +1504,7 @@ export function start() {
   makeGrass(scene, fancy ? 16000 : 7000);
   const rocks = makeRocks(scene);
   const clouds = makeClouds(scene);
+  const birds = makeBirds(scene);
   const worm = makeWorm(scene);
 
   // paintings
@@ -1712,6 +1765,7 @@ export function start() {
     w.setFeeding(clouds(w.head, w.headDir, w.tail));
     fountain(t);
     rocks(t);
+    birds(t);
   };
 
   const resize = () => {
