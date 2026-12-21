@@ -65,9 +65,9 @@ const puffTex = () => canvasTex(256, (g, s) => {
 });
 // Soft drop shadow behind each painting, after Ari's lightbox shadow.
 const shadowTex = () => canvasTex(256, (g, s) => {
-  g.filter = "blur(18px)";
-  g.fillStyle = "rgba(0,0,0,0.85)";
-  g.fillRect(s * 0.17, s * 0.15, s * 0.66, s * 0.7);
+  g.filter = "blur(26px)";
+  g.fillStyle = "rgba(0,0,0,0.7)";
+  g.fillRect(s * 0.22, s * 0.2, s * 0.56, s * 0.6);
 });
 
 /* ---------- sky: a cocoon of moving cloud ---------- */
@@ -826,39 +826,109 @@ function makeRocks(scene: THREE.Scene) {
 /* ---------- clouds the creature grazes on ---------- */
 function makeClouds(scene: THREE.Scene) {
   const tex = puffTex();
-  const sprites: { s: THREE.Sprite; base: number; eaten: number }[] = [];
-  const place = (s: THREE.Sprite) => {
-    const a = rand() * Math.PI * 2;
-    const r = 130 + rand() * 260;
-    const y = -90 + rand() * 140;
-    s.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
+  type Puff = { s: THREE.Sprite; base: number; size: number; v: THREE.Vector3 };
+  const puffs: Puff[] = [];
+  const place = (p: Puff, bank: boolean) => {
+    if (bank) {
+      // banks along the creature's orbit, for it to swim through
+      const a = rand() * Math.PI * 2, r = 150 + 28 * Math.sin(a * 3 + 0.5) + (rand() - 0.5) * 40;
+      p.s.position.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + (rand() - 0.5) * 30, Math.sin(a) * r);
+    } else {
+      const a = rand() * Math.PI * 2, r = 130 + rand() * 260;
+      p.s.position.set(Math.sin(a) * r, -90 + rand() * 140, Math.cos(a) * r);
+    }
+    p.v.set(0, 0, 0);
   };
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 190; i++) {
     const tint = new THREE.Color().setHSL(0.6 + rand() * 0.1, 0.25, 0.86 + rand() * 0.12);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: tint, transparent: true, opacity: 0.85, depthWrite: false, fog: true }));
-    place(s);
-    const base = 80 + rand() * 150;
+    const base = i < 70 ? 45 + rand() * 60 : 80 + rand() * 150;
+    const p: Puff = { s, base, size: 1, v: new THREE.Vector3() };
+    place(p, i < 70);
     s.scale.set(base, base * 0.62, 1);
     scene.add(s);
-    sprites.push({ s, base, eaten: 1 });
+    puffs.push(p);
   }
-  return (head: THREE.Vector3, lightDir: THREE.Vector3) => {
-    for (const c of sprites) {
-      const d = c.s.position.distanceTo(head);
-      if (d < 40) c.eaten = Math.max(0, c.eaten - 0.02);
-      else if (c.eaten < 1) c.eaten = Math.min(1, c.eaten + 0.002);
-      if (c.eaten <= 0.01) { place(c.s); c.eaten = 0.02; }
-      const k = c.base * c.eaten;
-      c.s.scale.set(k, k * 0.62, 1);
-      // warm the side of the cloud bank nearest the creature
-      const near = Math.max(0, 1 - d / 260);
-      (c.s.material as THREE.SpriteMaterial).opacity = 0.55 + near * 0.35;
+  const to = new THREE.Vector3();
+  return (head: THREE.Vector3, dir: THREE.Vector3, tail: THREE.Vector3) => {
+    let feeding = 0;
+    for (const p of puffs) {
+      to.subVectors(head, p.s.position);
+      const d = to.length();
+      const ahead = -to.dot(dir) / Math.max(d, 1e-3); // > 0 when the cloud is in front of the mouth
+      if (d < 70 && ahead > -0.3) {
+        // drawn into the mouth, shrinking as it is swallowed
+        p.s.position.addScaledVector(to, 0.012 * (1 - d / 70) + 0.004);
+        p.size = Math.max(0, p.size - 0.012);
+        feeding = Math.max(feeding, 1 - d / 70);
+        if (p.size <= 0.02) {
+          // ...and puffed out again behind the tail
+          p.s.position.copy(tail).add(new THREE.Vector3((rand() - 0.5) * 6, (rand() - 0.5) * 6, (rand() - 0.5) * 6));
+          p.v.set((rand() - 0.5) * 0.06, 0.02 + rand() * 0.03, (rand() - 0.5) * 0.06).addScaledVector(dir, -0.04);
+          p.size = 0.08;
+        }
+      } else if (p.size < 1) {
+        p.size = Math.min(1, p.size + 0.0016);
+      }
+      p.s.position.add(p.v);
+      p.v.multiplyScalar(0.995);
+      const k = p.base * p.size;
+      p.s.scale.set(k, k * 0.62, 1);
+      (p.s.material as THREE.SpriteMaterial).opacity = 0.6 + Math.max(0, 1 - d / 260) * 0.3;
     }
-    void lightDir;
+    return feeding;
   };
 }
 
 /* ---------- the great glowing worm ---------- */
+/** A hand-built mouth: a flared glowing lip, rings of inward-pointing teeth, and a throat that glows from deep inside. Local +z faces forward. */
+function makeMouth(bodyR: number) {
+  const g = new THREE.Group();
+  const R = bodyR * 1.18;
+  const axisToZ = (geo: THREE.BufferGeometry) => geo.rotateX(Math.PI / 2); // lathe axis (y) to z
+  // flared lip: a bell from the body out to a rolled rim
+  const bell = axisToZ(new THREE.LatheGeometry([
+    new THREE.Vector2(bodyR * 0.98, -4), new THREE.Vector2(bodyR * 1.02, -2), new THREE.Vector2(R * 0.98, -0.4), new THREE.Vector2(R * 1.06, 0.3),
+  ], 48));
+  const lipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.5, 0.24), fog: false, side: THREE.DoubleSide });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, R * 0.09, 12, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 0.68, 0.38), fog: false }));
+  rim.position.z = 0.3;
+  // throat: dark rose at the lip, brightening to a hot core far inside
+  const prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(R * (0.97 - 0.85 * t ** 0.8) + 0.05, 0.2 - t * 12)); }
+  const throat = axisToZ(new THREE.LatheGeometry(prof, 40));
+  const tp = throat.attributes.position as THREE.BufferAttribute;
+  const tc = new Float32Array(tp.count * 3);
+  for (let i = 0; i < tp.count; i++) {
+    const d = Math.min(1, Math.max(0, -tp.getZ(i) / 12));
+    const c = new THREE.Color(0.22, 0.05, 0.1).lerp(new THREE.Color(0.55, 0.12, 0.12), smooth(0, 0.5, d)).lerp(new THREE.Color(1.6, 0.95, 0.45), smooth(0.6, 1, d));
+    tc.set([c.r, c.g, c.b], i * 3);
+  }
+  throat.setAttribute("color", new THREE.BufferAttribute(tc, 3));
+  const throatMesh = new THREE.Mesh(throat, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+  // three rings of teeth, angled in toward the throat
+  const toothGeo = new THREE.ConeGeometry(0.42, 1.9, 7).translate(0, 0.95, 0);
+  const rings = [{ n: 30, r: R * 0.95, z: 0.1, s: 1.3 }, { n: 24, r: R * 0.8, z: -1.6, s: 1.05 }, { n: 18, r: R * 0.62, z: -3.4, s: 0.85 }];
+  const total = rings.reduce((a, b) => a + b.n, 0);
+  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.86, 0.78, 0.66), fog: false }), total);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  let k = 0;
+  rings.forEach((ring, ri) => {
+    for (let i = 0; i < ring.n; i++) {
+      const a = ((i + (ri % 2) * 0.5) / ring.n) * Math.PI * 2;
+      // point toward the axis, leaning back into the mouth
+      e.set(-0.55, 0, a + Math.PI / 2, "ZXY");
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(Math.cos(a) * ring.r, Math.sin(a) * ring.r, ring.z), q, new THREE.Vector3(ring.s, ring.s, ring.s));
+      teeth.setMatrixAt(k++, m);
+    }
+  });
+  teeth.frustumCulled = false;
+  g.add(new THREE.Mesh(bell, lipMat), rim, throatMesh, teeth);
+  g.traverse((o) => (o.frustumCulled = false));
+  return g;
+}
+
 function makeWorm(scene: THREE.Scene) {
   const N = 160, M = 20; // rings along the body, vertices around each ring
   const geo = new THREE.BufferGeometry();
@@ -889,7 +959,7 @@ function makeWorm(scene: THREE.Scene) {
       void main(){
         float facing = clamp(dot(normalize(vN), normalize(vView)), 0.0, 1.0);
         float rings = 0.5 + 0.5 * sin(vAlong * 260.0);
-        float pulse = 0.5 + 0.5 * sin(vAlong * 18.0 - uTime * 1.4);
+        float pulse = 0.5 + 0.5 * sin(vAlong * 18.0 - uTime * 0.7);
         vec3 core = vec3(1.0, 0.80, 0.52);
         vec3 body = mix(vec3(0.95, 0.55, 0.22), vec3(0.45, 0.70, 0.92), smoothstep(0.15, 1.0, vAlong));
         vec3 col = body * (0.7 + 0.3 * rings);
@@ -905,25 +975,27 @@ function makeWorm(scene: THREE.Scene) {
   scene.add(body);
   const glow = glowTex();
   const halos: THREE.Sprite[] = [];
-  for (let i = 0; i < N; i += 8) {
+  for (let i = 16; i < N; i += 8) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffdcaa, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     s.userData.i = i;
     scene.add(s);
     halos.push(s);
   }
-  const PERIOD = 300; // seconds per orbit
+  const PERIOD = 600; // seconds per orbit
   const SPACING = 0.0105;
   const path = (a: number, out: THREE.Vector3) => {
     const r = 150 + 28 * Math.sin(a * 3 + 0.5);
     return out.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + 8 * Math.sin(a * 7), Math.sin(a) * r);
   };
-  const radius = (t: number) => {
-    const headCap = Math.min(1, t * 14 + 0.25);
-    return (1.4 + 6.8 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.04)), 0.6)) * Math.sqrt(headCap);
-  };
+  // widest just behind the mouth, tapering to a fine tail
+  const radius = (t: number) => 1.3 + 7.2 * Math.pow(1 - t, 0.75) * (0.9 + 0.1 * Math.min(1, t * 20));
   const P = Array.from({ length: N }, () => new THREE.Vector3());
   const T = new THREE.Vector3(), Nn = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
-  const head = new THREE.Vector3(), mid = new THREE.Vector3();
+  const head = new THREE.Vector3(), mid = new THREE.Vector3(), tail = new THREE.Vector3(), headDir = new THREE.Vector3(), sunPath = new THREE.Vector3();
+  const Z = new THREE.Vector3(0, 0, 1);
+  let feeding = 0;
+  const mouth = makeMouth(radius(0));
+  scene.add(mouth);
   return (time: number) => {
     const a0 = (time / PERIOD) * Math.PI * 2 + 0.6;
     for (let i = 0; i < N; i++) path(a0 - i * SPACING, P[i]);
@@ -932,7 +1004,7 @@ function makeWorm(scene: THREE.Scene) {
       Nn.crossVectors(T, up).normalize();
       B.crossVectors(Nn, T).normalize();
       const t = i / (N - 1);
-      const r = radius(t) * (1 + 0.07 * Math.sin(time * 2 - i * 0.3));
+      const r = radius(t) * (1 + 0.06 * Math.sin(time * 1.0 - i * 0.3));
       for (let j = 0; j < M; j++) {
         const th = (j / M) * Math.PI * 2;
         tmp.copy(Nn).multiplyScalar(Math.cos(th)).addScaledVector(B, Math.sin(th));
@@ -943,7 +1015,8 @@ function makeWorm(scene: THREE.Scene) {
     }
     // rounded nose and tail tip
     T.subVectors(P[0], P[1]).normalize();
-    pos.set([P[0].x + T.x * 1.8, P[0].y + T.y * 1.8, P[0].z + T.z * 1.8], HEAD * 3); nor.set([T.x, T.y, T.z], HEAD * 3);
+    pos.set([P[0].x - T.x * 9, P[0].y - T.y * 9, P[0].z - T.z * 9], HEAD * 3); nor.set([T.x, T.y, T.z], HEAD * 3);
+    headDir.copy(T);
     T.subVectors(P[N - 1], P[N - 2]).normalize();
     pos.set([P[N - 1].x + T.x * 1.2, P[N - 1].y + T.y * 1.2, P[N - 1].z + T.z * 1.2], TAIL * 3); nor.set([T.x, T.y, T.z], TAIL * 3);
     geo.attributes.position.needsUpdate = true;
@@ -955,8 +1028,17 @@ function makeWorm(scene: THREE.Scene) {
       const r = radius(i / (N - 1)) * 7;
       s.scale.set(r, r, 1);
     }
-    head.copy(P[0]); mid.copy(P[Math.floor(N / 3)]);
-    return { head, mid };
+    head.copy(P[0]); mid.copy(P[Math.floor(N / 3)]); tail.copy(P[N - 1]);
+    // the mouth rides on the head, opening and closing slowly, its teeth turning
+    mouth.position.copy(P[0]);
+    mouth.quaternion.setFromUnitVectors(Z, headDir);
+    mouth.rotateZ(time * 0.05);
+    const open = 1 + 0.1 * Math.sin(time * 0.35) + feeding * 0.15;
+    mouth.scale.set(open, open, 1);
+    // light path for the sun: the same orbit without the wiggles, so shadows move smoothly
+    const am = a0 - Math.floor(N / 3) * SPACING;
+    sunPath.set(Math.cos(am) * 150, 78 + 20 * Math.sin(am * 2 + 1), Math.sin(am) * 150);
+    return { head, mid, tail, headDir, sunPath, setFeeding: (f: number) => { feeding = f; } };
   };
 }
 
@@ -976,8 +1058,8 @@ function makePainting(w: Work, loader: THREE.TextureLoader, maxAniso: number, on
     mat.needsUpdate = true;
     onLoad();
   }, undefined, () => onLoad());
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(w.w * 1.5 + 0.5, w.h * 1.45 + 0.6), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  sh.position.set(0, -0.16 - w.h * 0.04, 0.006);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(w.w * 1.6 + 0.5, w.h * 1.6 + 0.5), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  sh.position.set(0, -0.05 - w.h * 0.02, 0.006);
   g.add(sh, edge, face);
   edge.castShadow = true;
   return { group: g, face };
@@ -1018,8 +1100,8 @@ export function start() {
   scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.5));
   const sun = new THREE.DirectionalLight(0xffdaa8, 3.0);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(fancy ? 4096 : 1024, fancy ? 4096 : 1024);
-  sun.shadow.radius = fancy ? 3 : 2;
+  sun.shadow.mapSize.set(fancy ? 4096 : 2048, fancy ? 4096 : 2048);
+  sun.shadow.radius = fancy ? 4 : 3;
   Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 460 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
@@ -1282,16 +1364,19 @@ export function start() {
     pos.y = walkH(pos.x, pos.z) + EYE + Math.sin(bob) * 0.035 * Math.min(1, Math.hypot(f, s));
   };
 
-  const lightDir = new THREE.Vector3();
+  const lightDir = new THREE.Vector3(), sunDir = new THREE.Vector3();
+  let sunInit = false;
   const place = (t: number) => {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
-    const { head, mid } = worm(t);
-    sun.position.copy(mid).setLength(200);
-    lightDir.copy(mid).normalize();
-    sky.mat.uniforms.uWorm.value.copy(head).normalize();
+    const w = worm(t);
+    // ease the light toward the creature's smoothed path; jumps would make the shadows crawl
+    lightDir.copy(w.sunPath).normalize();
+    if (sunInit) sunDir.lerp(lightDir, 0.02).normalize(); else { sunDir.copy(lightDir); sunInit = true; }
+    sun.position.copy(sunDir).multiplyScalar(200);
+    sky.mat.uniforms.uWorm.value.copy(w.mid).normalize();
     sky.mat.uniforms.uTime.value = t;
-    clouds(head, lightDir);
+    w.setFeeding(clouds(w.head, w.headDir, w.tail));
     fountain(t);
     rocks(t);
   };
@@ -1309,13 +1394,23 @@ export function start() {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
       ready,
-      render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean }) {
+      render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean }) {
         pos.set(o.x ?? pos.x, 0, o.z ?? pos.z); pos.y = walkH(pos.x, pos.z) + (o.y ?? EYE);
         yaw = o.yaw ?? yaw; pitch = o.pitch ?? pitch;
         // Run the cloud grazing a little so the scene is in a settled state.
+        if (o.fov) { camera.fov = o.fov; camera.updateProjectionMatrix(); }
         place(o.t ?? 40);
         bakeEnv();
-        if (o.lookWorm) { const h = worm(o.t ?? 40).mid; const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
+        scene.traverse((ob) => { if ((ob as THREE.Sprite).isSprite && (ob as THREE.Sprite).material.blending !== THREE.AdditiveBlending) ob.visible = !o.noClouds; });
+        if (o.near) {
+          // test view: hover beside the creature's head, looking back at the mouth
+          const wv = worm(o.t ?? 40);
+          const off = new THREE.Vector3(...(o.near as [number, number, number]));
+          pos.copy(wv.head).addScaledVector(wv.headDir, off.z).add(new THREE.Vector3(off.x, off.y, 0));
+          const d = wv.head.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+          place(o.t ?? 40); camera.position.copy(pos);
+        }
+        if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
         draw();
       },
     };
