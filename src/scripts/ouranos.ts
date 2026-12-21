@@ -23,9 +23,11 @@ const ROT_R = 9; // rotunda inner apothem
 const ROT_H = 5.6;
 const COL_R = ROT_R + 3.2; // outer colonnade
 const ROT_SIDES = 16;
-const HALL_X = COL_R + 7; // gallery halls start here, on both sides
+const HALL_X = 15; // gallery hall doors, facing each other across the fountain court
+const HALL_Z = 27; // the court's centre line, south of the rotunda
 const HALL_L = 30, HALL_W = 9.5, HALL_H = 6;
 const CHAPEL = { x: 0, z: -57, h: 4.2 };
+const THOLOS = { x: 57, z: -15, h: [3.6, 3.2] }; // h for the west and east knolls // belvedere temples at (±x, z), on a levelled knoll
 
 const rand = mulberry32(7);
 function mulberry32(a: number) {
@@ -163,12 +165,12 @@ function makeSky() {
 
 /* ---------- the island ---------- */
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const inHall = (x: number, z: number, pad = 0) => Math.abs(z) < HALL_W / 2 + 1.5 + pad && Math.abs(x) > HALL_X - 6 - pad && Math.abs(x) < HALL_X + HALL_L + 1.5 + pad;
+const inHall = (x: number, z: number, pad = 0) => Math.abs(z - HALL_Z) < HALL_W / 2 + 1.5 + pad && Math.abs(x) > HALL_X - 6.5 - pad && Math.abs(x) < HALL_X + HALL_L + 1.5 + pad;
 /** Floor height inside a hall and its portico (steps ramp up at the entrance), or -1 outside. */
 function hallFloor(x: number, z: number) {
   const lz = Math.abs(x) - HALL_X;
-  if (Math.abs(z) > HALL_W / 2 + 0.75 || lz < -5 || lz > HALL_L + 0.7) return -1;
-  return 0.32 * Math.min(1, Math.max(0, (lz + 5) / 1.2));
+  if (Math.abs(z - HALL_Z) > HALL_W / 2 + 0.75 || lz < -6.2 || lz > HALL_L + 0.7) return -1;
+  return 0.32 * Math.min(1, Math.max(0, (lz + 6.2) / 1.3));
 }
 /** Where the walker stands: the ground, or a hall floor. */
 function walkH(x: number, z: number) {
@@ -180,20 +182,28 @@ function groundH(x: number, z: number) {
   const r = Math.hypot(x, z), a = Math.atan2(x, z);
   let h = smooth(44, 63, r) * (3.2 + 2.2 * Math.sin(3 * a + 1) + 1.4 * Math.sin(7 * a + 2) + 0.7 * Math.sin(13 * a));
   h += 0.45 * Math.sin(x * 0.13) * Math.cos(z * 0.11) * smooth(18, 34, r);
-  const flat = Math.max(smooth(51, 56, Math.abs(x)), smooth(9.5, 13, Math.abs(z))); // halls
+  const flat = Math.max(smooth(HALL_X + HALL_L + 2, HALL_X + HALL_L + 7, Math.abs(x)), smooth(HALL_W / 2 + 2.5, HALL_W / 2 + 7, Math.abs(z - HALL_Z))); // halls and court
   h *= Math.max(flat, 0) * smooth(COL_R + 4, COL_R + 9, r);
   const dc = Math.hypot(x - CHAPEL.x, z - CHAPEL.z);
-  h = h + (CHAPEL.h - h) * (1 - smooth(8, 14, dc));
+  h = h + (CHAPEL.h - h) * (1 - smooth(8, 19, dc));
   h = h + (-2 - h) * smooth(ISLAND_R - 4, ISLAND_R, r);
+  // level platforms for the two belvedere temples
+  for (const sx of [-1, 1]) {
+    const dt = Math.hypot(x - sx * THOLOS.x, z - THOLOS.z);
+    if (dt < 18) h = h + (THOLOS.h[(sx + 1) / 2] - h) * (1 - smooth(5.5, 18, dt));
+  }
   return h;
 }
 function isPath(x: number, z: number) {
-  const r = Math.hypot(x, z);
+  const r = Math.hypot(x, z), ax = Math.abs(x);
   if (r < COL_R + 2.2) return true; // plaza around the rotunda
-  if (r > 32 && r < 35.2) return true; // ring walk
-  if (Math.hypot(x, z - 22) < 5.4) return true; // fountain court
-  if (Math.abs(x) < 1.9 || Math.abs(z) < 1.9) return r < 60; // four radial walks
-  if (inHall(x, z, -1.2)) return true; // hall forecourts and floors
+  if (ax < HALL_X - 4 && z > COL_R && z < HALL_Z + 12) return true; // fountain court between the halls
+  if (ax < 1.9 && z >= HALL_Z + 12 && z < 60) return true; // the approach from the south
+  if (inHall(x, z, -1.2)) return true; // hall porticoes and floors
+  if (z < -COL_R + 1 && z > -52 && Math.abs(x - 3.5 * Math.sin(z * 0.15)) < 1.7) return true; // winding walk to the chapel
+  // walks out to two belvederes overlooking the sky
+  if (ax > COL_R && ax < THOLOS.x - 2 && Math.abs(z - (-2 + (THOLOS.z + 2) * smooth(COL_R, THOLOS.x - 4, ax))) < 1.6) return true;
+  if (Math.hypot(ax - THOLOS.x, z - THOLOS.z) < 5.2) return true;
   return Math.hypot(x - CHAPEL.x, z - CHAPEL.z) < 7; // chapel ledge
 }
 function makeGround() {
@@ -478,7 +488,7 @@ function makeRotunda(scene: THREE.Scene) {
 
 function makeFountain(scene: THREE.Scene) {
   const g = new THREE.Group();
-  g.position.set(0, 0, 22);
+  g.position.set(0, 0, HALL_Z);
   blobAt(g.position, 9.5);
   // basin: a moulded rim around sunken water
   const basin = new THREE.Mesh(new THREE.LatheGeometry([
@@ -495,7 +505,7 @@ function makeFountain(scene: THREE.Scene) {
   g.add(basin, water, stem, bowl, bowlWater);
   scene.add(shadowed(g));
   water.castShadow = bowlWater.castShadow = false;
-  circs.push({ x: 0, z: 22, r: 3.9 });
+  circs.push({ x: 0, z: HALL_Z, r: 3.9 });
   // the bowl overflows in a thin curtain that curls down into the basin
   const fall = fallTex();
   const curtainMat = new THREE.MeshStandardMaterial({ color: 0xdfeefa, roughness: 0.15, transparent: true, opacity: 0.55, alphaMap: fall, depthWrite: false, side: THREE.DoubleSide });
@@ -549,6 +559,70 @@ function makeFountain(scene: THREE.Scene) {
     }
     geo.attributes.position.needsUpdate = true;
   };
+}
+
+/** The fountain court: clipped bay trees in terracotta pots and benches facing the water. */
+function makeCourt(scene: THREE.Scene) {
+  const g = new THREE.Group();
+  const terracotta = new THREE.MeshStandardMaterial({ color: 0xb5603c, roughness: 0.85 });
+  const potGeo = new THREE.LatheGeometry([[0.01, 0], [0.42, 0], [0.5, 0.1], [0.62, 0.75], [0.7, 0.82], [0.7, 0.9], [0.6, 0.9], [0.01, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
+  const leafBump = canvasTex(128, (c2, S) => {
+    const nz = tileNoise(55, 64); const img = c2.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const v = 120 + 135 * nz(i / S, j / S, 16, 3); const k = (j * S + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255; }
+    c2.putImageData(img, 0, 0);
+  });
+  leafBump.wrapS = leafBump.wrapT = THREE.RepeatWrapping; leafBump.repeat.set(3, 3);
+  const clipped = new THREE.MeshStandardMaterial({ color: 0x4f7535, roughness: 0.95, map: leafBump, bumpMap: leafBump, bumpScale: 4 });
+  const trunk = new THREE.MeshStandardMaterial({ color: 0x6b5341, roughness: 1 });
+  const spots: [number, number][] = [];
+  for (const sx of [-1, 1]) for (const z of [HALL_Z - 9.5, HALL_Z + 9.5, HALL_Z + 12.5]) spots.push([sx * 7.5, z]);
+  for (const [x, z] of spots) {
+    const pot = new THREE.Mesh(potGeo, terracotta); pot.position.set(x, 0, z);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.4, 6), trunk); stem.position.set(x, 1.5, z);
+    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 3), clipped); ball.position.set(x, 2.55, z);
+    const ball2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 3), clipped); ball2.position.set(x, 3.55, z);
+    g.add(pot, stem, ball, ball2);
+    circs.push({ x, z, r: 0.75 });
+  }
+  // benches on the court's long sides, facing the fountain
+  for (const sx of [-1, 1]) for (const dz of [-4.5, 4.5]) {
+    const x = sx * 8.2, z = HALL_Z + dz;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 2.2), marble); seat.position.set(x, 0.46, z);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.25), stone); l1.position.set(x, 0.21, z - 0.8);
+    const l2 = l1.clone(); l2.position.z = z + 0.8;
+    g.add(seat, l1, l2);
+    segs.push({ ax: x, az: z - 1.1, bx: x, bz: z + 1.1, r: 0.45 });
+  }
+  scene.add(shadowed(g));
+}
+/** A little round temple at the end of a walk, looking out over the sky. */
+function makeTholos(scene: THREE.Scene, x: number, z: number) {
+  const g = new THREE.Group();
+  g.position.set(x, groundH(x, z), z);
+  const R = 2.8, N = 8, CH = 3.0;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.9, R + 1.1, 0.5, 40), marble); base.position.y = 0.05;
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.4, R + 1.6, 0.25, 40), marble); step.position.y = -0.1;
+  g.add(base, step);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const c = column(CH, 0.24); c.position.set(Math.cos(a) * R, 0.3, Math.sin(a) * R); g.add(c);
+    circs.push({ x: x + Math.cos(a) * R, z: z + Math.sin(a) * R, r: 0.35 });
+  }
+  const top = 0.3 + CH + 0.62;
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.45, R + 0.45, 0.55, 40, 1, true), marble); ring.position.y = top + 0.27;
+  const ringIn = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.3, R - 0.3, 0.55, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xefe7d8, roughness: 0.55, side: THREE.BackSide })); ringIn.position.y = top + 0.27;
+  const cap = new THREE.Mesh(new THREE.RingGeometry(R - 0.3, R + 0.45, 40), marble); cap.rotation.x = -Math.PI / 2; cap.position.y = top + 0.55;
+  const cornice = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.65, R + 0.6, 0.18, 40), marble); cornice.position.y = top + 0.62;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(R + 0.3, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.55, side: THREE.DoubleSide })); dome.position.y = top + 0.7;
+  const fin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 10), gold); fin.position.y = top + 0.7 + R + 0.45;
+  // a bench looking out to the sky
+  const out = Math.sign(x);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 2.2), marble); seat.position.set(out * 0.9, 0.76, 0);
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.25), stone); l1.position.set(out * 0.9, 0.51, -0.8);
+  const l2 = l1.clone(); l2.position.z = 0.8;
+  g.add(ring, ringIn, cap, cornice, dome, fin, seat, l1, l2);
+  scene.add(shadowed(g));
+  blobAt(new THREE.Vector3(x, groundH(x, z), z), 9);
 }
 
 const whitewash = new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.95 });
@@ -609,9 +683,9 @@ function hallFloorMat(w: number, l: number) {
 }
 type Hang = (w: Work, parent: THREE.Object3D, x: number, y: number, z: number, rotY: number) => void;
 function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
-  const L = HALL_L, W = HALL_W, H = HALL_H, T = 0.5, DOOR = 3.4, DOORH = 4.4;
+  const L = HALL_L, W = HALL_W, H = HALL_H, T = 0.5, DOOR = 3.8, DOORH = 4.5;
   const g = new THREE.Group();
-  g.position.set(side * HALL_X, 0, 0);
+  g.position.set(side * HALL_X, 0, HALL_Z);
   g.rotation.y = side * Math.PI / 2; // local +z points away from the rotunda
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m;
@@ -649,7 +723,7 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   add(new THREE.BoxGeometry(0.12, 0.2, L), stone, -(W / 2 - 0.06), 0.1, L / 2); // skirting
   add(new THREE.BoxGeometry(0.12, 0.2, L), stone, W / 2 - 0.06, 0.1, L / 2);
   // gabled roof over hall and portico
-  const PORCH = 4.2;
+  const PORCH = 4.8;
   const RL = L + PORCH + 0.8, rz = (L - PORCH + 0.4) / 2;
   const eave = W / 2 + T + 0.7, rise = 2.3;
   const slope = Math.hypot(eave, rise);
@@ -659,28 +733,74 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   const r2 = add(new THREE.BoxGeometry(slope, 0.25, RL), roofMat, eave / 2, H + 0.45 + rise / 2, rz); r2.rotation.z = -ang;
   add(new THREE.BoxGeometry(1.0, 0.7, RL), marble, -(W / 2 + T), H + 0.2, rz); // entablature along each side
   add(new THREE.BoxGeometry(1.0, 0.7, RL), marble, W / 2 + T, H + 0.2, rz);
-  add(new THREE.BoxGeometry(W + 2 * T + 1.0, 0.7, 1.0), marble, 0, H + 0.2, -PORCH + 0.1); // over the portico
   add(new THREE.BoxGeometry(W + 2 * T + 1.0, 0.7, 1.0), marble, 0, H + 0.2, L + 0.3);
   // pilasters along the outside walls
   for (let z = 2; z < L; z += 4) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.25, H - 0.2, 0.7), marble, sx * (W / 2 + T + 0.12), (H - 0.2) / 2, z);
   // a dado rail and darker lower wall inside
   for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.9, L), new THREE.MeshStandardMaterial({ color: 0xd9c9b0, roughness: 0.9 }), sx * (W / 2 - 0.02), 0.32 + 0.45, L / 2);
-  // pediment
-  const tri = new THREE.Shape();
-  tri.moveTo(-eave, 0); tri.lineTo(eave, 0); tri.lineTo(0, rise); tri.lineTo(-eave, 0);
-  const ped = add(new THREE.ExtrudeGeometry(tri, { depth: 0.5, bevelEnabled: false }), marble, 0, H + 0.5, -PORCH - 0.4);
-  void ped;
-  const back = add(new THREE.ExtrudeGeometry(tri, { depth: 0.5, bevelEnabled: false }), marble, 0, H + 0.5, L + 0.2);
-  void back;
-  // portico columns and steps
+  // ---- the entrance: a temple front on a podium, columns between two antae ----
+  const FW = W + 2 * T + 0.6; // front width
+  const FZ = -PORCH; // front of the podium
+  const podium = add(new THREE.BoxGeometry(FW, 0.32, PORCH + 0.3), marble, 0, 0.16, FZ / 2 + 0.15);
+  podium.receiveShadow = true;
+  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(FW + 0.9 - i * 0.3, 0.107, 0.42), marble, 0, 0.0535 + i * 0.107, FZ - 1.05 + i * 0.35);
+  // antae: the side walls run forward to frame the porch
+  for (const sx of [-1, 1]) {
+    add(new THREE.BoxGeometry(T, H - 1.27, PORCH - 0.7), wallMat, sx * (W + T) / 2, 0.32 + (H - 1.27) / 2, -(PORCH - 0.7) / 2);
+    add(new THREE.BoxGeometry(T + 0.16, H - 1.27, 0.5), marble, sx * (W + T) / 2, 0.32 + (H - 1.27) / 2, -(PORCH - 0.7) + 0.2);
+  }
+  // six columns on the podium
   const cols = 6;
+  const colX = (i: number) => -FW / 2 + 0.55 + (i / (cols - 1)) * (FW - 1.1);
   for (let i = 0; i < cols; i++) {
-    const x = -W / 2 - 0.2 + (i / (cols - 1)) * (W + 0.4);
-    const c = column(H - 0.95, 0.36);
-    c.position.set(x, 0, -PORCH + 0.6);
+    const c = column(H - 0.95 - 0.32 - 0.62, 0.34);
+    c.position.set(colX(i), 0.32, FZ + 0.55);
     g.add(c);
   }
-  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(W + 2.4 - i * 0.4, 0.12, 1.2 - i * 0.3), marble, 0, 0.06 + i * 0.12, -PORCH - 0.2 + i * 0.3);
+  // entablature: architrave, a frieze with a meander band, and a projecting cornice
+  const key = canvasTex(256, (c2, S) => {
+    c2.fillStyle = "#efe7d8"; c2.fillRect(0, 0, S, S);
+    c2.strokeStyle = "#a89a80"; c2.lineWidth = 7; c2.lineCap = "square";
+    const u = S / 4, y0 = S * 0.3, hh = S * 0.4;
+    for (let k = 0; k < 4; k++) {
+      const x = k * u;
+      c2.beginPath();
+      c2.moveTo(x, y0 + hh); c2.lineTo(x + u * 0.75, y0 + hh); c2.lineTo(x + u * 0.75, y0); c2.lineTo(x + u * 0.2, y0);
+      c2.lineTo(x + u * 0.2, y0 + hh * 0.65); c2.lineTo(x + u * 0.5, y0 + hh * 0.65); c2.lineTo(x + u * 0.5, y0 + hh * 0.35);
+      c2.stroke();
+      c2.beginPath(); c2.moveTo(x + u * 0.75, y0 + hh); c2.lineTo(x + u, y0 + hh); c2.stroke();
+    }
+    c2.fillStyle = "#a89a80"; c2.fillRect(0, S * 0.12, S, 5); c2.fillRect(0, S * 0.84, S, 5);
+  });
+  key.wrapS = THREE.RepeatWrapping; key.repeat.set(FW / 2.2, 1);
+  const friezeMat = new THREE.MeshStandardMaterial({ map: key, roughness: 0.6 });
+  const parts: [number, number, number, THREE.Material][] = [
+    [H - 0.95, 0.45, 0.9, marble], // architrave
+    [H - 0.5, 0.55, 0.8, friezeMat], // frieze
+    [H + 0.05, 0.12, 1.1, marble], // bed moulding
+    [H + 0.17, 0.3, 1.3, marble], // cornice
+  ];
+  for (const [y0, hgt, dep, m] of parts) add(new THREE.BoxGeometry(FW + 0.2 + (dep - 0.8), hgt, dep), m, 0, y0 + hgt / 2, FZ + 0.55);
+  // coffered porch ceiling, so no roof timbers show from below
+  add(new THREE.BoxGeometry(FW - 0.2, 0.18, PORCH - 0.2), marble, 0, H - 0.95 + 0.1, FZ / 2 + 0.1);
+  for (let z = FZ + 1.2; z < -0.4; z += 1.1) add(new THREE.BoxGeometry(FW - 0.3, 0.16, 0.14), stone, 0, H - 0.95 - 0.06, z);
+  // pediment: a recessed tympanum framed by raking cornices
+  const tri = new THREE.Shape();
+  tri.moveTo(-eave, 0); tri.lineTo(eave, 0); tri.lineTo(0, rise); tri.lineTo(-eave, 0);
+  add(new THREE.ExtrudeGeometry(tri, { depth: 0.6, bevelEnabled: false }), marble, 0, H + 0.47, FZ + 0.4);
+  const back = add(new THREE.ExtrudeGeometry(tri, { depth: 0.5, bevelEnabled: false }), marble, 0, H + 0.5, L + 0.2);
+  void back;
+  for (const sx of [-1, 1]) {
+    const rk = add(new THREE.BoxGeometry(slope + 0.6, 0.26, 0.6), marble, sx * eave / 2, H + 0.5 + rise / 2 + 0.1, FZ + 0.3);
+    rk.rotation.z = -sx * ang;
+  }
+  const disc = add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 32), gold, 0, H + 0.5 + rise * 0.36, FZ + 0.38);
+  disc.rotation.x = Math.PI / 2;
+  // the doorway: moulded jambs and lintel under a projecting hood on consoles
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.4, DOORH - 0.32, 0.22), marble, sx * (DOOR / 2 + 0.2), 0.32 + (DOORH - 0.32) / 2, -T - 0.05);
+  add(new THREE.BoxGeometry(DOOR + 0.8, 0.4, 0.24), marble, 0, DOORH + 0.2, -T - 0.05);
+  add(new THREE.BoxGeometry(DOOR + 1.3, 0.16, 0.5), marble, 0, DOORH + 0.48, -T - 0.12);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.22, 0.5, 0.36), marble, sx * (DOOR / 2 + 0.45), DOORH + 0.12, -T - 0.12);
   add(new THREE.BoxGeometry(W + 2 * T + 0.5, 0.3, L + 0.9), marble, 0, 0.15, L / 2 + 0.2).material = stone; // plinth course outside the walls
   scene.add(shadowed(g));
   glass.castShadow = false;
@@ -711,14 +831,14 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
     const A = wp(ax, az), B = wp(bx, bz);
     segs.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z, r });
   };
-  seg(-(W + T) / 2, -T, -(W + T) / 2, L + T);
-  seg((W + T) / 2, -T, (W + T) / 2, L + T);
+  seg(-(W + T) / 2, -(PORCH - 0.5), -(W + T) / 2, L + T);
+  seg((W + T) / 2, -(PORCH - 0.5), (W + T) / 2, L + T);
   seg(-(W + T) / 2, L + T / 2, (W + T) / 2, L + T / 2);
   seg(-(W + T) / 2, -T / 2, -DOOR / 2, -T / 2);
   seg(DOOR / 2, -T / 2, (W + T) / 2, -T / 2);
   for (const bz of [L * 0.36, L * 0.68]) seg(0, bz - 1.2, 0, bz + 1.2, 0.5);
   for (let i = 0; i < cols; i++) {
-    const c = wp(-W / 2 - 0.2 + (i / (cols - 1)) * (W + 0.4), -PORCH + 0.6);
+    const c = wp(colX(i), FZ + 0.55);
     circs.push({ x: c.x, z: c.z, r: 0.45 });
   }
 }
@@ -807,7 +927,7 @@ function cragGeometry(h: number, rb: number, seed: number, stalactite = false) {
 }
 function makeCrags(scene: THREE.Scene) {
   // clusters around the rim, leaving the four walks and the view to the front open
-  const arcs: [number, number, number][] = [[0.45, 1.2, 4], [1.95, 2.75, 4], [2.85, 3.0, 2], [3.28, 3.43, 2], [3.55, 4.35, 4], [5.05, 5.85, 4]];
+  const arcs: [number, number, number][] = [[0.2, 0.6, 2], [1.5, 1.62, 1], [2.05, 2.75, 4], [2.85, 3.0, 2], [3.28, 3.43, 2], [3.55, 4.25, 4], [4.66, 4.78, 1], [5.7, 6.05, 2]];
   let seed = 100;
   for (const [a0, a1, n] of arcs) {
     for (let i = 0; i < n; i++) {
@@ -943,7 +1063,7 @@ function makePaving(scene: THREE.Scene) {
   for (let z = -ISLAND_R; z < ISLAND_R; z += SD, row++) {
     for (let x = -ISLAND_R + (row % 2) * SW * 0.5; x < ISLAND_R; x += SW) {
       const r = Math.hypot(x, z);
-      if (r < COL_R + 1.25 || r > ISLAND_R - 4 || !isPath(x, z) || inHall(x, z, 0.4)) continue;
+      if (r < COL_R + 1.25 || r > ISLAND_R - 4 || !isPath(x, z) || inHall(x, z, 0.4) || Math.hypot(Math.abs(x) - THOLOS.x, z - THOLOS.z) < 4.6) continue;
       const w = SW * (0.93 + rand() * 0.05), d = SD * (0.92 + rand() * 0.05);
       const e = 0.3;
       nrm.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize();
@@ -1013,7 +1133,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     circs.push({ x, z, r: 0.6 * s });
   }
   // cypress rows along the radial walks
-  for (let d = 40; d <= 58; d += 4.5) for (const side of [-1, 1]) for (const ang of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
+  for (let d = HALL_Z + 15; d <= 58; d += 4) for (const side of [-1, 1]) for (const ang of [0]) {
     const [sx, sz] = dirOf(ang);
     const x = sx * d + sz * side * 3.6, z = sz * d - sx * side * 3.6;
     if (inHall(x, z, 2)) continue;
@@ -1270,7 +1390,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const tc = new Float32Array(tp.count * 3);
   for (let i = 0; i < tp.count; i++) {
     const d = Math.min(1, Math.max(0, -tp.getZ(i) / 12));
-    const c = new THREE.Color(0.62, 0.36, 0.18).lerp(new THREE.Color(0.30, 0.15, 0.08), smooth(0, 0.45, d)).lerp(new THREE.Color(0.95, 0.6, 0.3), smooth(0.65, 1, d));
+    const c = new THREE.Color(0.9, 0.6, 0.33).lerp(new THREE.Color(0.78, 0.5, 0.27), smooth(0, 0.5, d)).lerp(new THREE.Color(0.98, 0.7, 0.4), smooth(0.6, 1, d));
     tc.set([c.r, c.g, c.b], i * 3);
   }
   throat.setAttribute("color", new THREE.BufferAttribute(tc, 3));
@@ -1279,7 +1399,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const toothGeo = new THREE.ConeGeometry(0.3, 1.1, 6).translate(0, 0.55, 0);
   const rings = [{ n: 26, r: R * 0.9, z: -0.2, s: 1 }, { n: 20, r: R * 0.74, z: -1.8, s: 0.8 }];
   const total = rings.reduce((a, b) => a + b.n, 0);
-  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.62, 0.38), fog: false }), total);
+  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.72, 0.46), fog: false }), total);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let k = 0;
   rings.forEach((ring, ri) => {
@@ -1496,6 +1616,8 @@ export function start() {
   scene.add(island);
   makeRotunda(scene);
   const fountain = makeFountain(scene);
+  makeCourt(scene);
+  for (const sx of [-1, 1] as const) makeTholos(scene, sx * THOLOS.x, THOLOS.z);
   makeChapel(scene);
   makeCrags(scene);
   makeBoulders(scene);
@@ -1589,8 +1711,8 @@ export function start() {
   const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
 
   /* player */
-  const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos") || "null"); } catch { return null; } })();
-  const pos = new THREE.Vector3(saved?.x ?? 0, EYE, saved?.z ?? 30);
+  const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos2") || "null"); } catch { return null; } })();
+  const pos = new THREE.Vector3(saved?.x ?? 0, EYE, saved?.z ?? 56);
   pos.y = groundH(pos.x, pos.z) + EYE;
   let yaw = saved?.yaw ?? 0, pitch = saved?.pitch ?? 0.02;
   const input: Input = { fwd: 0, side: 0, run: false };
@@ -1690,7 +1812,7 @@ export function start() {
     pinned = !!w;
     showLabel(w);
   };
-  const savePos = () => sessionStorage.setItem("ouranos-pos", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
+  const savePos = () => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
   const openWork = (w: Work) => { savePos(); document.exitPointerLock?.(); location.href = `/artworks/${w.id}`; };
   lLink.addEventListener("click", savePos);
   addEventListener("pagehide", savePos);
@@ -1781,6 +1903,7 @@ export function start() {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
       ready,
+      h: walkH,
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean }) {
         pos.set(o.x ?? pos.x, 0, o.z ?? pos.z); pos.y = walkH(pos.x, pos.z) + (o.y ?? EYE);
         yaw = o.yaw ?? yaw; pitch = o.pitch ?? pitch;
