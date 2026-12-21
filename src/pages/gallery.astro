@@ -1,0 +1,135 @@
+---
+import {
+  artworksSorted, imageUrl, status, parseSize, formatMoney, onSale, salePrice,
+} from "../lib/data";
+
+/*
+ * Ouranos: a walkable 3D gallery. The classic site stays the default;
+ * this is an optional way in. Works are hung at true scale (1 cm = 1 cm).
+ * Available works go in the rotunda first, then the largest and most
+ * recent works fill the garden stelae.
+ */
+const sized = artworksSorted
+  .map((a) => ({ a, size: parseSize(a.dimensions) }))
+  .filter((x) => x.size && x.size.w > 0 && x.size.h > 0 && x.a.images?.medium);
+
+const area = (x: (typeof sized)[number]) => x.size!.w * x.size!.h;
+// Rotunda: the fifteen largest works, which hold the room. Garden: every
+// available work, then the next largest.
+const rotunda = [...sized].sort((p, q) => area(q) - area(p)).slice(0, 15);
+const inRot = new Set(rotunda.map((x) => x.a.id));
+const avail = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) === "available");
+const more = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) !== "available").sort((p, q) => area(q) - area(p));
+const garden = [...avail, ...more].slice(0, 24);
+
+const pack = (x: (typeof sized)[number]) => {
+  const st = status(x.a);
+  const price = st === "available" && x.a.price
+    ? onSale(x.a) ? formatMoney(salePrice(x.a)!) : formatMoney(x.a.price)
+    : null;
+  return {
+    id: x.a.id,
+    title: x.a.title,
+    year: String(x.a.year),
+    dims: x.a.dimensions,
+    medium: x.a.medium,
+    w: x.size!.w / 100,
+    h: x.size!.h / 100,
+    img: imageUrl(x.a.images.medium, 1024),
+    status: st,
+    price,
+  };
+};
+const data = { rotunda: rotunda.map(pack), garden: garden.map(pack) };
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ouranos · a gallery above the clouds · Ari Zed</title>
+    <meta name="description" content="Walk through Ari Zed's paintings at true scale, in a gallery on a floating island above the clouds." />
+    <link rel="canonical" href={new URL("/gallery", Astro.site)} />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <meta property="og:title" content="Ouranos · a gallery above the clouds" />
+    <meta property="og:description" content="Walk through Ari Zed's paintings at true scale." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+    <style is:global>
+      :root { --gold: #DAA520; --brown: #8B4513; --cream: #FDFCF8; --ink: #2C1810; }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; overflow: hidden; background: #1a1230; color: #fff; font-family: Inter, system-ui, sans-serif; }
+      #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+      .hud-link { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 16px; z-index: 10; font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.85); text-decoration: none; padding: 10px 14px; border-radius: 999px; background: rgba(20, 12, 40, 0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); }
+      .hud-link:hover { background: rgba(20, 12, 40, 0.7); }
+      .crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.8); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); z-index: 5; pointer-events: none; opacity: 0; transition: opacity .3s; }
+      body.locked .crosshair { opacity: 1; }
+      .intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at center, rgba(30, 18, 60, 0.35), rgba(12, 8, 26, 0.75)); transition: opacity .6s ease, visibility .6s; }
+      .intro.hidden { opacity: 0; visibility: hidden; }
+      .intro-card { max-width: 520px; text-align: center; }
+      .intro-kicker { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
+      .intro h1 { font: 400 clamp(3rem, 9vw, 5.5rem)/1 "Playfair Display", serif; letter-spacing: -0.01em; text-shadow: 0 4px 30px rgba(0,0,0,0.4); }
+      .intro p { margin: 18px auto 0; max-width: 420px; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,0.82); }
+      .intro .keys { margin-top: 22px; font: 400 0.78rem "Space Grotesk", sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.6); }
+      .intro .actions { margin-top: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+      .btn-gold { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 30px; border-radius: 999px; border: 0; cursor: pointer; color: #fff; background: linear-gradient(135deg, #DAA520, #B8860B); box-shadow: 0 10px 30px rgba(218,165,32,0.35); text-decoration: none; }
+      .btn-gold:disabled { opacity: 0.6; cursor: progress; }
+      .btn-ghost { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 26px; border-radius: 999px; color: #fff; border: 1px solid rgba(255,255,255,0.35); text-decoration: none; background: rgba(255,255,255,0.06); }
+      .progress { margin: 26px auto 0; width: 200px; height: 2px; background: rgba(255,255,255,0.15); border-radius: 2px; overflow: hidden; }
+      .progress span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s ease; }
+      .label { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 8; min-width: 260px; max-width: min(420px, calc(100vw - 32px)); background: #fff; color: #333; border-radius: 8px; padding: 14px 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); opacity: 0; visibility: hidden; transition: opacity .25s ease, transform .25s ease, visibility .25s; }
+      .label.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+      .label h2 { font: 400 1.1rem/1.3 "Playfair Display", serif; color: #333; }
+      .label .meta { margin-top: 4px; font-size: 0.85rem; color: #666; }
+      .label .row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .label .price { font: 600 0.95rem "Space Grotesk", sans-serif; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+      .label .price .dot { width: 6px; height: 6px; border-radius: 50%; background: #4CAF50; }
+      .label .price.sold { color: #888; font-weight: 400; }
+      .label .price.sold .dot { background: #f44336; }
+      .label a { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; background: var(--gold); padding: 8px 14px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
+      .label .hint { font-size: 0.72rem; color: #999; margin-top: 6px; }
+      .joy { position: fixed; left: 24px; bottom: max(28px, env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; z-index: 9; border: 1px solid rgba(255,255,255,0.35); background: rgba(20,12,40,0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; touch-action: none; }
+      .joy span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,0.75); }
+      body.touch .joy { display: block; }
+      body.touch .label { bottom: max(170px, calc(env(safe-area-inset-bottom) + 150px)); }
+      .nowebgl { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 30; background: #1a1230; }
+      .nowebgl.show { display: flex; }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <a class="hud-link" href="/artworks">← Classic gallery</a>
+    <div class="crosshair"></div>
+
+    <div class="intro" id="intro">
+      <div class="intro-card">
+        <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
+        <h1>Ouranos</h1>
+        <p>An island adrift in a sea of cloud, lit by a great creature that grazes the sky. The paintings hang at their true size.</p>
+        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to open it</div>
+        <div class="progress"><span id="progress"></span></div>
+        <div class="actions">
+          <button class="btn-gold" id="enter" disabled>Gathering paintings…</button>
+          <a class="btn-ghost" href="/artworks">Classic gallery</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="label" id="label" aria-live="polite">
+      <h2 id="lTitle"></h2>
+      <div class="meta" id="lMeta"></div>
+      <div class="row"><span class="price" id="lPrice"></span><a id="lLink" href="#">View painting</a></div>
+      <div class="hint" id="lHint">Click to open</div>
+    </div>
+
+    <div class="joy" id="joy"><span></span></div>
+    <div class="nowebgl" id="nowebgl"><div><h1 style="font:400 2rem 'Playfair Display',serif">Ouranos needs WebGL</h1><p style="margin:12px 0 24px;color:#ccc">Your browser can't show the 3D gallery. The classic gallery has every painting.</p><a class="btn-gold" href="/artworks">Classic gallery</a></div></div>
+
+    <script type="application/json" id="works" set:html={JSON.stringify(data)}></script>
+    <script>
+      import { start } from "../scripts/ouranos";
+      start();
+    </script>
+  </body>
+</html>
