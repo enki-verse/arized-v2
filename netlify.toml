@@ -64,8 +64,12 @@
   to = "/auction"
   status = 301
 [[redirects]]
-  from = "/auction/*"
-  to = "/auction"
+  from = "/auction/account"
+  to = "/auction/"
+  status = 301
+[[redirects]]
+  from = "/auction/cards"
+  to = "/auction/"
   status = 301
 [[redirects]]
   from = "/auction-cards*"

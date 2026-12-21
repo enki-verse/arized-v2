@@ -90,11 +90,11 @@ p { margin: 0 0 1.1em; }
 .prose .cv-content h2 { font: 500 14px var(--label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); margin: 40px 0 12px; }
 .prose .cv-content p { margin-bottom: 6px; }
 
-/* Art grid: masonry columns keep each painting's true proportions */
-.art-grid { columns: 4 260px; column-gap: 24px; }
-.art-card { display: block; break-inside: avoid; margin: 0 0 28px; text-decoration: none; }
-.art-thumb { background: #e9e2d6; border-radius: 2px; overflow: hidden; min-height: 120px; }
-.art-thumb img { width: 100%; transition: transform 0.4s ease, opacity 0.3s ease; }
+/* Art grid: reads left to right, newest first; each painting shown whole */
+.art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 36px 28px; }
+.art-card { display: block; text-decoration: none; }
+.art-thumb { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: #efe8dc; border-radius: 2px; overflow: hidden; padding: 14px; }
+.art-thumb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; box-shadow: 0 6px 18px rgba(0,0,0,0.18); transition: transform 0.4s ease; }
 .art-card:hover .art-thumb img { transform: scale(1.02); }
 .art-meta { padding: 10px 2px 0; }
 .art-meta h3 { font-size: 1.05rem; margin: 0 0 2px; }
