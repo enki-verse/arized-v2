@@ -171,7 +171,7 @@ const navExhibitions = exhibitions.slice(0, 8);
       }
 
       // Gentle reveal for content cards, as on the original pages.
-      const cards = document.querySelectorAll(".reveal, .prose [class$=\"-section\"]");
+      const cards = document.querySelectorAll(".reveal, .prose [class*=\"-section\"]");
       if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const io = new IntersectionObserver((entries) => {
           for (const e of entries) if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); }
