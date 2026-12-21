@@ -550,6 +550,28 @@ function makeChapel(scene: THREE.Scene) {
 }
 
 /* ---------- gallery halls: colonnaded, gabled, top-lit ---------- */
+/** Polished stone floor: large pale slabs with fine joints and faint veining. */
+function hallFloorMat(w: number, l: number) {
+  const t = canvasTex(512, (g, S) => {
+    const nz = tileNoise(31, 64);
+    const img = g.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const u = i / S, v = j / S;
+      const vein = Math.abs(Math.sin((u * 2 + v + nz(u, v, 2, 4) * 2.5) * Math.PI * 2));
+      let l2 = 0.86 + 0.06 * (nz(u, v, 8, 3) - 0.5) - 0.035 * Math.max(0, 1 - vein / 0.025);
+      const slab = Math.floor(u * 2) + Math.floor(v * 2) * 2;
+      l2 += [0, 0.025, -0.02, 0.012][slab];
+      if (i % (S / 2) < 2 || j % (S / 2) < 2) l2 = 0.68;
+      const k = (j * S + i) * 4;
+      img.data[k] = 255 * l2; img.data[k + 1] = 240 * l2; img.data[k + 2] = 215 * l2; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(w / 3, l / 3);
+  t.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, envMapIntensity: 0.45 });
+}
 type Hang = (w: Work, parent: THREE.Object3D, x: number, y: number, z: number, rotY: number) => void;
 function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   const L = HALL_L, W = HALL_W, H = HALL_H, T = 0.5, DOOR = 3.4, DOORH = 4.4;
@@ -560,7 +582,7 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m;
   };
   // floor, walls, ceiling
-  const floor = add(new THREE.PlaneGeometry(W, L + 0.5), new THREE.MeshStandardMaterial({ color: 0xcdb89a, roughness: 0.3 }), 0, 0.32, L / 2);
+  const floor = add(new THREE.PlaneGeometry(W, L + 0.5), hallFloorMat(W, L + 0.5), 0, 0.32, L / 2);
   floor.rotation.x = -Math.PI / 2;
   add(new THREE.BoxGeometry(T, H, L + T), wallMat, -(W + T) / 2, H / 2, L / 2);
   add(new THREE.BoxGeometry(T, H, L + T), wallMat, (W + T) / 2, H / 2, L / 2);
@@ -577,6 +599,18 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   const glass = add(new THREE.PlaneGeometry(sky, L), new THREE.MeshBasicMaterial({ color: 0xf2f6ff }), 0, H + 0.6, L / 2);
   glass.rotation.x = Math.PI / 2;
   for (let z = 2; z < L; z += 4) add(new THREE.BoxGeometry(sky, 0.5, 0.18), marble, 0, H + 0.35, z); // skylight beams
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.75, L), wallMat, sx * (sky / 2 + 0.06), H + 0.3, L / 2); // skylight well
+  // a moulded cornice where walls meet the ceiling
+  for (const sx of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.22, 0.18, L), marble, sx * (W / 2 - 0.11), H - 0.24, L / 2);
+    add(new THREE.BoxGeometry(0.12, 0.1, L), marble, sx * (W / 2 - 0.06), H - 0.4, L / 2);
+  }
+  add(new THREE.BoxGeometry(W, 0.18, 0.22), marble, 0, H - 0.24, L - 0.11);
+  // two marble benches down the middle
+  for (const bz of [L * 0.36, L * 0.68]) {
+    add(new THREE.BoxGeometry(0.75, 0.1, 2.4), marble, 0, 0.32 + 0.46, bz);
+    for (const e of [-0.9, 0.9]) add(new THREE.BoxGeometry(0.55, 0.42, 0.3), stone, 0, 0.32 + 0.21, bz + e);
+  }
   add(new THREE.BoxGeometry(0.12, 0.2, L), stone, -(W / 2 - 0.06), 0.1, L / 2); // skirting
   add(new THREE.BoxGeometry(0.12, 0.2, L), stone, W / 2 - 0.06, 0.1, L / 2);
   // gabled roof over hall and portico
@@ -647,6 +681,7 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   seg(-(W + T) / 2, L + T / 2, (W + T) / 2, L + T / 2);
   seg(-(W + T) / 2, -T / 2, -DOOR / 2, -T / 2);
   seg(DOOR / 2, -T / 2, (W + T) / 2, -T / 2);
+  for (const bz of [L * 0.36, L * 0.68]) seg(0, bz - 1.2, 0, bz + 1.2, 0.5);
   for (let i = 0; i < cols; i++) {
     const c = wp(-W / 2 - 0.2 + (i / (cols - 1)) * (W + 0.4), -PORCH + 0.6);
     circs.push({ x: c.x, z: c.z, r: 0.45 });
@@ -1163,20 +1198,33 @@ function makeWorm(scene: THREE.Scene) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
-      attribute float along; varying float vAlong; varying vec3 vN; varying vec3 vView;
+      attribute float along; varying float vAlong; varying vec3 vN; varying vec3 vView; varying vec3 vWN; varying vec3 vWP;
       void main(){ vAlong = along; vec4 mv = modelViewMatrix * vec4(position,1.0);
+        vWN = normalize(mat3(modelMatrix) * normal); vWP = (modelMatrix * vec4(position,1.0)).xyz;
         vN = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
-      varying float vAlong; varying vec3 vN; varying vec3 vView; uniform float uTime;
+      varying float vAlong; varying vec3 vN; varying vec3 vView; varying vec3 vWN; varying vec3 vWP; uniform float uTime;
       void main(){
+        vec3 n = normalize(vWN);
         float facing = clamp(dot(normalize(vN), normalize(vView)), 0.0, 1.0);
-        float rings = 0.5 + 0.5 * sin(vAlong * 260.0);
+        // segments: soft ridges with darker grooves between them
+        float seg = fract(vAlong * 40.0);
+        float groove = smoothstep(0.0, 0.18, seg) * smoothstep(1.0, 0.8, seg);
+        // a darker, mottled back and a pale glowing belly
+        float back = smoothstep(-0.35, 0.7, n.y);
+        float mott = 0.5 + 0.5 * sin(vWP.x * 0.9 + sin(vWP.z * 0.7) * 2.0) * sin(vWP.y * 1.1 + vWP.z * 0.5);
+        vec3 belly = vec3(0.92, 0.6, 0.32);
+        vec3 hide = mix(vec3(0.62, 0.38, 0.2), vec3(0.5, 0.3, 0.17), mott);
+        vec3 col = mix(belly, hide, back);
+        // light from the open sky above, wrapped softly
+        float lam = 0.5 + 0.5 * dot(n, normalize(vec3(0.3, 1.0, 0.2)));
+        col *= (0.55 + 0.55 * lam) * (0.72 + 0.28 * groove);
+        // slow waves of light travelling down the body, strongest on the belly
         float pulse = 0.5 + 0.5 * sin(vAlong * 18.0 - uTime * 0.7);
-        vec3 core = vec3(1.0, 0.80, 0.52);
-        vec3 body = mix(vec3(0.95, 0.55, 0.22), vec3(0.45, 0.70, 0.92), smoothstep(0.15, 1.0, vAlong));
-        vec3 col = body * (0.7 + 0.3 * rings);
-        col += core * pow(facing, 3.0) * (0.35 + 0.45 * pulse);
-        col += vec3(1.0, 0.7, 0.4) * pow(1.0 - facing, 2.0) * 0.35;
+        col += vec3(1.0, 0.72, 0.42) * (1.0 - back) * (0.15 + 0.35 * pulse) * groove;
+        col += vec3(1.0, 0.75, 0.5) * pow(1.0 - facing, 3.0) * 0.28;
+        // the tail cools into a softer, bluer light
+        col = mix(col, vec3(0.62, 0.72, 0.95) * (0.7 + 0.4 * lam), smoothstep(0.55, 1.0, vAlong) * 0.55);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1188,7 +1236,7 @@ function makeWorm(scene: THREE.Scene) {
   const glow = glowTex();
   const halos: THREE.Sprite[] = [];
   for (let i = 16; i < N; i += 8) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffdcaa, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffdcaa, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     s.userData.i = i;
     scene.add(s);
     halos.push(s);
@@ -1219,7 +1267,8 @@ function makeWorm(scene: THREE.Scene) {
       Nn.crossVectors(T, up).normalize();
       B.crossVectors(Nn, T).normalize();
       const t = i / (N - 1);
-      const r = radius(t) * (1 + 0.06 * Math.sin(time * 1.0 - i * 0.3));
+      const ridge = Math.pow(0.5 + 0.5 * Math.cos(((i + 2) / 4) * Math.PI * 2), 4);
+      const r = radius(t) * (1 + 0.06 * Math.sin(time * 1.0 - i * 0.3)) * (1 + 0.045 * ridge);
       for (let j = 0; j < M; j++) {
         const th = (j / M) * Math.PI * 2;
         tmp.copy(Nn).multiplyScalar(Math.cos(th)).addScaledVector(B, Math.sin(th));
