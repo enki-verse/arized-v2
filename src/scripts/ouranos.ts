@@ -583,7 +583,9 @@ function makeChapel(scene: THREE.Scene) {
 
 /* ---------- gallery halls: colonnaded, gabled, top-lit ---------- */
 /** Polished stone floor: large pale slabs with fine joints and faint veining. */
+let hallFloorCache: THREE.MeshStandardMaterial | null = null;
 function hallFloorMat(w: number, l: number) {
+  if (hallFloorCache) return hallFloorCache;
   const t = canvasTex(512, (g, S) => {
     const nz = tileNoise(31, 64);
     const img = g.createImageData(S, S);
@@ -602,7 +604,8 @@ function hallFloorMat(w: number, l: number) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(w / 3, l / 3);
   t.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, envMapIntensity: 0.45 });
+  hallFloorCache = new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, envMapIntensity: 0.45 });
+  return hallFloorCache;
 }
 type Hang = (w: Work, parent: THREE.Object3D, x: number, y: number, z: number, rotY: number) => void;
 function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
