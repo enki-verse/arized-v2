@@ -4,7 +4,7 @@
  * Plain three.js, no physics engine: collisions are circles and segments.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -208,7 +208,12 @@ function makeGround() {
     const hh = groundH(x, z);
     if (r < ROT_R) c.setRGB(0.93, 0.89, 0.82); // marble floor
     else if (isPath(x, z)) c.setRGB(0.84 + n * 0.03, 0.74 + n * 0.03, 0.58 + n * 0.02);
-    else c.setRGB(0.34 + n * 0.04 + hh * 0.012, 0.42 + n * 0.05, 0.17 + n * 0.03);
+    else {
+      // meadow: lush green in the hollows, drier and warmer up on the slopes, in soft patches
+      const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05);
+      const dry = Math.min(1, Math.max(0, hh * 0.08 + patch * 0.45 - 0.1));
+      c.setRGB(0.19 + dry * 0.16 + n * 0.03, 0.33 + dry * 0.07 + n * 0.04, 0.09 + dry * 0.05 + n * 0.02);
+    }
     pos.setY(i, groundH(x, z));
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -252,7 +257,8 @@ function makeUnderside() {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+  const tx = rockTex().clone(); tx.repeat.set(10, 4);
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: tx, bumpMap: tx, bumpScale: 3 }));
 }
 
 /* ---------- water ---------- */
@@ -648,10 +654,59 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
 }
 
 /* ---------- golden sandstone crags, boulders, floating peaks ---------- */
-const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+/** Tileable fractal value noise on the unit square (period 1). */
+function tileNoise(seed: number, G = 32) {
+  const rr = mulberry32(seed);
+  const grid = new Float32Array(G * G).map(() => rr());
+  const vn = (x: number, y: number, P: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const at = (i: number, j: number) => grid[(((j % P) + P) % P) * G + (((i % P) + P) % P)];
+    return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+  };
+  return (x: number, y: number, f0 = 4, oct = 4) => {
+    let f = 0, a = 0.5, fr = f0;
+    for (let o = 0; o < oct && fr <= G; o++) { f += a * vn(x * fr, y * fr, fr); fr *= 2; a *= 0.5; }
+    return f;
+  };
+}
+/** Sandstone: wavy strata, grain and a few weathering cracks. Grey so vertex colours tint it. */
+let rockTexCache: THREE.Texture | null = null;
+function rockTex() {
+  if (rockTexCache) return rockTexCache;
+  const S = 256, nz = tileNoise(77, 64), nz2 = tileNoise(78, 64);
+  const c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = i / S, v = j / S;
+    const warp = nz(u, v, 2, 3);
+    const strata = Math.sin((v * 4 + warp * 1.2) * Math.PI * 2) * 0.7 + Math.sin((v * 13 + warp * 2.5) * Math.PI * 2) * 0.3;
+    const grain = nz2(u, v, 16, 3);
+    const crack = Math.abs(nz(u, v * 0.5 + 0.3, 4, 3) - 0.5) < 0.01 ? 0.8 : 1;
+    let l = (0.8 + 0.08 * strata + 0.3 * (grain - 0.5)) * crack;
+    l = Math.min(1, Math.max(0.35, l));
+    const k = (j * S + i) * 4;
+    img.data[k] = 255 * l; img.data[k + 1] = 250 * l; img.data[k + 2] = 240 * l; img.data[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  rockTexCache = t;
+  return t;
+}
+const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const initRockMat = () => {
+  if (rockMat.map) return;
+  const m = rockTex().clone(); m.repeat.set(3, 2);
+  rockMat.map = m; rockMat.bumpMap = m; rockMat.bumpScale = 1.4; rockMat.needsUpdate = true;
+};
 function cragGeometry(h: number, rb: number, seed: number, stalactite = false) {
   const rr = mulberry32(seed);
-  const g = new THREE.CylinderGeometry(rb * (0.25 + rr() * 0.2), rb, h, 11, 14);
+  initRockMat();
+  const g = new THREE.CylinderGeometry(rb * (0.25 + rr() * 0.2), rb, h, 22, 30);
   g.translate(0, h / 2, 0);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const col = new Float32Array(pos.count * 3);
@@ -659,7 +714,8 @@ function cragGeometry(h: number, rb: number, seed: number, stalactite = false) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const t = y / h, a = Math.atan2(z, x);
-    const k = 1 + 0.22 * Math.sin(a * 3 + ph + t * 5) + 0.12 * Math.sin(a * 7 - t * 9 + ph) + 0.1 * Math.sin(t * 24 + ph);
+    const k = 1 + 0.22 * Math.sin(a * 3 + ph + t * 5) + 0.12 * Math.sin(a * 7 - t * 9 + ph) + 0.1 * Math.sin(t * 24 + ph)
+      + 0.05 * Math.sin(a * 13 + t * 41 + ph) + 0.035 * Math.sin(t * 70 + a * 2) + 0.03 * Math.sin(a * 23 - t * 17);
     pos.setXYZ(i, x * k + lean * t * t, y, z * k);
     const band = 0.5 + 0.5 * Math.sin(y * 1.3 + Math.sin(a * 4 + ph) * 1.5);
     const top = smooth(0.55, 1, t);
@@ -671,9 +727,8 @@ function cragGeometry(h: number, rb: number, seed: number, stalactite = false) {
     const uc = new Float32Array(under.attributes.position.count * 3);
     for (let i = 0; i < under.attributes.position.count; i++) uc.set([0.5, 0.34, 0.24], i * 3);
     under.setAttribute("color", new THREE.BufferAttribute(uc, 3));
-    under.deleteAttribute("uv"); g.deleteAttribute("uv");
     under.deleteAttribute("normal"); g.deleteAttribute("normal");
-    const m = mergeGeometries([g.toNonIndexed(), under.toNonIndexed()])!;
+    const m = mergeVertices(mergeGeometries([g.toNonIndexed(), under.toNonIndexed()])!, 1e-3);
     m.computeVertexNormals();
     return m;
   }
@@ -700,14 +755,17 @@ function makeCrags(scene: THREE.Scene) {
   }
 }
 function makeBoulders(scene: THREE.Scene) {
-  const base = new THREE.IcosahedronGeometry(1, 2);
+  let base: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
+  base.deleteAttribute("normal");
+  base = mergeVertices(base);
   const pp = base.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pp.count; i++) {
     const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i);
-    const k = 1 + 0.12 * Math.sin(x * 3 + y * 2) + 0.08 * Math.sin(z * 5);
+    const k = 1 + 0.12 * Math.sin(x * 3 + y * 2) + 0.08 * Math.sin(z * 5) + 0.04 * Math.sin(x * 9 - z * 7) + 0.03 * Math.sin(y * 13 + x * 5);
     pp.setXYZ(i, x * k, y * k, z * k);
   }
   base.computeVertexNormals();
+  const btx = rockTex().clone(); btx.repeat.set(2, 1);
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
   for (let i = 0; i < 4000 && ms.length < 140; i++) {
     const a = rand() * Math.PI * 2, r = 20 + rand() * 46;
@@ -719,7 +777,7 @@ function makeBoulders(scene: THREE.Scene) {
     cs.push(new THREE.Color().setHSL(0.08 + rand() * 0.03, 0.38, 0.52 + rand() * 0.12));
     if (big) { circs.push({ x, z, r: s * 1.1 }); blobAt(new THREE.Vector3(x, y, z), s * 3.4); }
   }
-  const im = new THREE.InstancedMesh(base, new THREE.MeshStandardMaterial({ roughness: 0.9 }), ms.length);
+  const im = new THREE.InstancedMesh(base, new THREE.MeshStandardMaterial({ roughness: 0.9, map: btx, bumpMap: btx, bumpScale: 1.5 }), ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.castShadow = true; im.receiveShadow = true;
   scene.add(im);
@@ -860,10 +918,10 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     circs.push({ x, z, r: 0.55 });
   }
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 2.2, 8).translate(0, 1.1, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e3a2c, roughness: 1 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x75604c, roughness: 1 });
   const leafTex = leafTexture();
   const leafMat = foliageMaterial(leafTex);
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0x3a5a2e, roughness: 1 });
+  const coreMat = new THREE.MeshStandardMaterial({ color: 0x4f7038, roughness: 1, emissive: 0x1e2e14 });
   // Round trees: leaf cards scattered over a cluster of spheres, normals pointing out.
   const blobs: [number, number, number, number][] = [[0, 3.6, 0, 2.0], [1.3, 3.1, 0.4, 1.5], [-1.2, 3.2, -0.6, 1.4], [0.2, 4.7, -0.3, 1.3], [-0.4, 3.0, 1.2, 1.3]];
   const roundLeaves = cardCloud(190, () => {
@@ -897,13 +955,13 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   ])!;
   const crown = (cx: number, cy: number, cz: number, rx: number, ry: number) => () => {
     const d = randomDir();
-    d.y = Math.abs(d.y) * 0.9 - 0.15;
+    d.y = (rand() < 0.3 ? -Math.abs(d.y) * 0.55 : Math.abs(d.y) * 0.9) - 0.05;
     const v = new THREE.Vector3(d.x * rx * (0.6 + rand() * 0.45), d.y * ry, d.z * rx * (0.6 + rand() * 0.45));
     return { p: v.clone().add(new THREE.Vector3(cx, cy, cz)), n: new THREE.Vector3(d.x * 0.6, 0.8, d.z * 0.6).normalize() };
   };
   const c1 = crown(1.6, 7.9, 0, 3.6, 1.2), c2 = crown(-0.6, 7.6, 0.9, 2.4, 0.9);
   const pineLeaves = cardCloud(200, () => (rand() < 0.68 ? c1() : c2()), 1.3, 2.0);
-  const pineCore = mergeGeometries([new THREE.SphereGeometry(1, 16, 8).scale(2.7, 0.65, 2.7).translate(1.6, 7.9, 0), new THREE.SphereGeometry(1, 12, 6).scale(1.7, 0.5, 1.7).translate(-0.6, 7.6, 0.9)])!;
+  const pineCore = mergeGeometries([new THREE.SphereGeometry(1, 16, 8).scale(2.1, 0.45, 2.1).translate(1.6, 7.95, 0), new THREE.SphereGeometry(1, 12, 6).scale(1.3, 0.35, 1.3).translate(-0.6, 7.65, 0.9)])!;
   inst(pineTrunk, trunkMat, pine);
   inst(pineCore, coreMat, pine, undefined, false);
   inst(pineLeaves, leafMat, pine, () => new THREE.Color().setHSL(0.26 + rand() * 0.05, 0.4, 0.38 + rand() * 0.08), true);
