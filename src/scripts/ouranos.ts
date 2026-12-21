@@ -427,6 +427,38 @@ function makeRotunda(scene: THREE.Scene) {
   const R = ROT_R + 0.6, OC = 0.2;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 24, 0, Math.PI * 2, OC, Math.PI / 2 - OC), domeMat);
   dome.position.y = H + DRUM;
+  // coffered ceiling inside, shrinking toward the oculus as in the old domes
+  const cof = canvasTex(256, (c2, S) => {
+    c2.fillStyle = "#efe6d4"; c2.fillRect(0, 0, S, S);
+    const steps: [number, string][] = [[0.1, "#ddd2bd"], [0.2, "#cfc3ac"], [0.3, "#c3b69e"]];
+    for (const [m, col] of steps) { c2.fillStyle = col; c2.fillRect(S * m, S * m, S * (1 - 2 * m), S * (1 - 2 * m)); }
+    c2.fillStyle = "#c9a45a"; c2.beginPath(); c2.arc(S / 2, S / 2, S * 0.05, 0, Math.PI * 2); c2.fill(); // a gilt rosette
+  });
+  cof.wrapS = cof.wrapT = THREE.RepeatWrapping; cof.repeat.set(16, 5); cof.anisotropy = 8;
+  const inDome = new THREE.Mesh(new THREE.SphereGeometry(R - 0.06, 64, 24, 0, Math.PI * 2, OC + 0.035, Math.PI / 2 - OC - 0.035),
+    new THREE.MeshStandardMaterial({ map: cof, bumpMap: cof, bumpScale: 4, roughness: 0.7, side: THREE.BackSide }));
+  inDome.position.y = H + DRUM;
+  inDome.receiveShadow = true;
+  g.add(inDome);
+  // inlaid marble floor: rings and rays around the pool
+  const inlay = canvasTex(1024, (c2, S) => {
+    const cx = S / 2;
+    const rings: [number, string][] = [[1, "#e9e0cf"], [0.94, "#b98c78"], [0.9, "#e9e0cf"], [0.62, "#9ea6a8"], [0.58, "#efe7d8"], [0.3, "#b98c78"], [0.27, "#e6dccb"]];
+    for (const [r, col] of rings) { c2.fillStyle = col; c2.beginPath(); c2.arc(cx, cx, (S / 2) * r, 0, Math.PI * 2); c2.fill(); }
+    // alternating rays between the two outer bands
+    for (let i = 0; i < 32; i++) {
+      const a0 = (i / 32) * Math.PI * 2, a1 = ((i + 1) / 32) * Math.PI * 2;
+      c2.fillStyle = i % 2 ? "#ddd1bd" : "#efe7d8";
+      c2.beginPath(); c2.arc(cx, cx, (S / 2) * 0.9, a0, a1); c2.arc(cx, cx, (S / 2) * 0.62, a1, a0, true); c2.closePath(); c2.fill();
+    }
+    c2.strokeStyle = "rgba(120,100,80,0.35)"; c2.lineWidth = 2;
+    for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; c2.beginPath(); c2.moveTo(cx + Math.cos(a) * S * 0.31, cx + Math.sin(a) * S * 0.31); c2.lineTo(cx + Math.cos(a) * S * 0.45, cx + Math.sin(a) * S * 0.45); c2.stroke(); }
+  });
+  inlay.anisotropy = 8;
+  const floorDisc = new THREE.Mesh(new THREE.CircleGeometry(ROT_R - 0.05, 96), new THREE.MeshStandardMaterial({ map: inlay, roughness: 0.3, envMapIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  floorDisc.rotation.x = -Math.PI / 2; floorDisc.position.y = 0.095;
+  floorDisc.receiveShadow = true;
+  g.add(floorDisc);
   const oculus = new THREE.Mesh(new THREE.TorusGeometry(R * Math.sin(OC), 0.18, 10, 48), gold);
   oculus.rotation.x = Math.PI / 2;
   oculus.position.y = H + DRUM + R * Math.cos(OC);
