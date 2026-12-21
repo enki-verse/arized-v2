@@ -1,31 +1,29 @@
 ---
 import Base from "../layouts/Base.astro";
-import { auctionPaintings, auctionResults, getArtwork, artImage } from "../lib/data";
+import { auctionPaintings, auctionResults, getArtwork, artImage, parseSize } from "../lib/data";
 const sold = new Set(auctionResults.sold);
 const works = auctionPaintings
   .filter((p) => !auctionResults.unsold.includes(p.id))
   .map((p) => ({ p, art: getArtwork(p.id) }));
 ---
-<Base title="Imagined Worlds auction" description="Imagined Worlds, a silent auction of paintings by Ari Zed, Fremantle Buffalo Club, September 2026.">
-  <header class="page-head">
-    <p class="eyebrow">Silent auction · {auctionResults.auction.venue}</p>
-    <h1>Imagined Worlds</h1>
-    <p class="lede">{auctionResults.auction.dates}. The auction has closed and these works have found homes. Join the letters at the bottom of the page to hear about the next one.</p>
-  </header>
-  <div class="art-grid">
-    {works.map(({ p, art }) => (
-      <a class="art-card" href={art ? `/artworks/${p.id}` : undefined}>
-        <div class="art-thumb">{art && <img src={artImage(art, 480)} alt={p.title} loading="lazy" />}</div>
-        <div class="art-meta">
+<Base title="Imagined Worlds auction" description="Imagined Worlds, a silent auction of paintings by Ari Zed, Fremantle Buffalo Club, September 2026."
+  heroTitle="Imagined Worlds" heroSubtitle={`Silent auction · Buffalo Club upstairs · ${auctionResults.auction.dates}`} heroImage="images/artworks/large/the-sorcerers-apprentice.jpg">
+  <p class="intro">The auction has closed and these works have found homes. Collection is being arranged with each person. Join the letters below to hear about the next one.</p>
+  <div class="gallery">
+    {works.map(({ p, art }) => art && (
+      <a class="art-card" href={`/artworks/${p.id}`}>
+        <img src={artImage(art, 640)} alt={p.title} loading="lazy" />
+        <div class="art-info">
           <h3>{p.title}</h3>
-          <p>{p.year} · {p.widthCm} × {p.heightCm} cm</p>
-          <p class="result">{sold.has(p.id) ? "Found a home" : "Not sold"}</p>
+          <p>{p.year} · {p.widthCm} × {p.heightCm} cm · {sold.has(p.id) ? "Found a home" : "Not sold"}</p>
         </div>
       </a>
     ))}
   </div>
-  <div class="prose" style="margin-top:48px">
-    <p>Like tarot cards, the paintings are dense with symbolism and open to many readings. They function as meaning generating machines, bridges that invite the viewer to project, explore, and generate their own significance.</p>
-    <p>Funds from this auction go towards an art book of the paintings, with selected fiction, philosophy and spells: a talisman people can hold and enter into.</p>
+  <div class="prose" style="margin-top:72px">
+    <div class="about-section reveal">
+      <p>Like tarot cards, the paintings are dense with symbolism and open to many readings. They function as meaning generating machines, bridges that invite the viewer to project, explore, and generate their own significance. I may not have fully read a picture before it was made. That is fine. The work is offered as a living tool rather than a finished statement, and as an invitation to join the making.</p>
+      <p>Funds from this auction go towards something I have been dreaming of for a long time: an art book of my paintings, with selected fiction, philosophy and spells. A talisman people can hold and enter into.</p>
+    </div>
   </div>
 </Base>

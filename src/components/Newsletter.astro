@@ -1,18 +1,18 @@
 ---
-interface Props { heading?: string; source?: string }
-const { heading = "Letters from the Enkiverse", source = "footer" } = Astro.props;
+interface Props { source?: string }
+const { source = "footer" } = Astro.props;
 ---
 <form class="newsletter" name="newsletter" method="POST" action="/thanks?form=newsletter" data-netlify="true" netlify-honeypot="company">
   <input type="hidden" name="form-name" value="newsletter" />
   <input type="hidden" name="source" value={source} />
-  <p class="eyebrow">{heading}</p>
-  <p class="newsletter-copy">New paintings, exhibitions, auctions and the opening of the 3D gallery. A few emails a year.</p>
+  <p class="eyebrow">Letters from the Enkiverse</p>
+  <p class="newsletter-copy">New paintings, exhibitions, auctions, and word when the 3D gallery opens. A few letters a year.</p>
   <p class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off" /></label></p>
   <div class="newsletter-row">
-    <label class="sr-only" for={`nl-name-${source}`}>First name</label>
-    <input id={`nl-name-${source}`} name="name" autocomplete="given-name" placeholder="First name" />
-    <label class="sr-only" for={`nl-email-${source}`}>Email</label>
-    <input id={`nl-email-${source}`} name="email" type="email" autocomplete="email" placeholder="Email" required />
+    <label class="sr-only" for="nl-name">First name</label>
+    <input id="nl-name" name="name" autocomplete="given-name" placeholder="First name" />
+    <label class="sr-only" for="nl-email">Email</label>
+    <input id="nl-email" name="email" type="email" autocomplete="email" placeholder="Email" required />
     <button class="btn" type="submit">Join</button>
   </div>
 </form>

@@ -12,31 +12,35 @@ const docs = e.documentation || [];
 const photos = docs.filter((d) => d.type !== "document");
 const files = docs.filter((d) => d.type === "document");
 const paras = (e.description || "").split(/\n\s*\n/).filter(Boolean);
+const heroPath = works[0]?.images.large || e.thumbnailImage;
 ---
-<Base title={e.name} description={paras[0]?.slice(0, 160) || `${e.name}, ${e.year}`} image={e.thumbnailImage ? imageUrl(e.thumbnailImage, 1200) : undefined}>
-  <header class="page-head">
-    <p class="eyebrow">{e.year}{e.location ? ` · ${e.location}` : ""}</p>
-    <h1>{e.name}</h1>
-  </header>
-  {paras.length > 0 && <div class="prose">{paras.map((p) => <p>{p}</p>)}</div>}
-  {files.length > 0 && (
-    <p>{files.map((f) => <a class="btn ghost" href={IMAGE_ORIGIN + f.path.split("/").map(encodeURIComponent).join("/")}>{f.caption || f.filename}</a>)}</p>
+<Base title={e.name} description={paras[0]?.slice(0, 160) || `${e.name}, ${e.year}`}
+  image={e.thumbnailImage ? imageUrl(e.thumbnailImage, 1200) : undefined}
+  heroTitle={e.name} heroSubtitle={`${e.year}${e.location ? ` · ${e.location}` : ""}`} heroImage={heroPath}>
+  {(paras.length > 0 || files.length > 0) && (
+    <div class="ex-text reveal">
+      {paras.map((p) => <p>{p}</p>)}
+      {files.length > 0 && (
+        <p>{files.map((f) => <a class="btn dark" href={IMAGE_ORIGIN + f.path.split("/").map(encodeURIComponent).join("/")}>{f.caption || f.filename}</a>)}</p>
+      )}
+    </div>
   )}
+  <h2 class="section-title">Works</h2>
+  <div class="gallery">
+    {works.map((a) => <ArtCard art={a} />)}
+  </div>
   {photos.length > 0 && (
     <>
-      <h2>Installation</h2>
+      <h2 class="section-title">Installation</h2>
       <div class="docs">
         {photos.map((d) => (
           <figure>
-            <a href={imageUrl(d.path, 2000)}><img src={imageUrl(d.path, 480)} alt={d.caption || `${e.name} installation`} loading="lazy" /></a>
+            <a href={imageUrl(d.path, 2400)}><img src={imageUrl(d.path, 600)} alt={d.caption || `${e.name} installation`} loading="lazy" /></a>
             {d.caption && <figcaption>{d.caption}</figcaption>}
           </figure>
         ))}
       </div>
     </>
   )}
-  <h2>Works</h2>
-  <div class="art-grid">
-    {works.map((a) => <ArtCard art={a} />)}
-  </div>
+  <p class="center" style="margin-top:56px"><a class="btn ghost" href="/exhibitions">All exhibitions</a></p>
 </Base>

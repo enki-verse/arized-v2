@@ -121,6 +121,12 @@ export function salePrice(a: Artwork) {
   return a.price - Math.round(a.price * (sale.percentOff / 100));
 }
 
+/** "230 x 140 cm" → { w: 230, h: 140 } (width × height, in cm). */
+export function parseSize(dimensions: string) {
+  const m = String(dimensions || "").match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/i);
+  return m ? { w: Number(m[1]), h: Number(m[2]) } : null;
+}
+
 export function exhibitionsFor(a: Artwork) {
   return exhibitions.filter((e) => e.artworks.includes(a.id));
 }

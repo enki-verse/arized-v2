@@ -2,18 +2,17 @@
 import Base from "../../layouts/Base.astro";
 import { exhibitions, imageUrl } from "../../lib/data";
 ---
-<Base title="Exhibitions" description="Solo and group exhibitions by Ari Zed, 2009 to now.">
-  <header class="page-head">
-    <p class="eyebrow">Shows</p>
-    <h1>Exhibitions</h1>
-    <p class="lede">Every show stays open here, with its works and documentation.</p>
-  </header>
+<Base title="Exhibitions" description="Solo and group exhibitions by Ari Zed, 2009 to now."
+  heroTitle="Exhibitions &amp; Events" heroSubtitle="Every show stays open here" heroImage="images/artworks/large/temple.jpg">
+  <p class="intro">Curated collections of paintings from exhibitions and events, each telling its own story. Step into any show to see its works and installation photographs.</p>
   <div class="ex-list">
     {exhibitions.map((e) => (
       <a class="ex-card" href={`/exhibitions/${e.id}`}>
-        <div class="ex-img">{e.thumbnailImage && <img src={imageUrl(e.thumbnailImage, 640)} alt="" loading="lazy" />}</div>
-        <h2>{e.name}</h2>
-        <p>{e.year}{e.location ? ` · ${e.location}` : ""} · {e.artworks.length} works</p>
+        <div class="ex-img">{e.thumbnailImage && <img src={imageUrl(e.thumbnailImage, 720)} alt="" loading="lazy" />}</div>
+        <div class="ex-body">
+          <h2>{e.name}</h2>
+          <p>{e.year}{e.location ? ` · ${e.location}` : ""} · {e.artworks.length} works</p>
+        </div>
       </a>
     ))}
   </div>

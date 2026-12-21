@@ -1,14 +1,12 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Contact" description="Contact Ari Zed about artworks, commissions or collaborations.">
-  <header class="page-head">
-    <p class="eyebrow">Get in touch</p>
-    <h1>Contact</h1>
-    <p class="lede">About an artwork, a commission, a collaboration, or just to say hello. I usually reply within a day.</p>
-  </header>
+<Base title="Contact" description="Contact Ari Zed about artworks, commissions or collaborations."
+  heroTitle="Get In Touch" heroSubtitle="Let's connect" heroImage="images/artworks/large/the-fairy-raid-230cm-140cm.jpg">
   <div class="contact-grid">
-    <form name="contact" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company">
+    <form class="card" name="contact" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company">
+      <h2 style="font-size:2rem;margin-bottom:8px">Send a message</h2>
+      <p style="color:var(--muted);margin-bottom:28px">About an artwork, a commission, a collaboration, or just to say hello.</p>
       <input type="hidden" name="form-name" value="contact" />
       <p class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off" /></label></p>
       <div class="field"><label for="c-name">Name</label><input id="c-name" name="name" autocomplete="name" required /></div>
@@ -22,22 +20,23 @@ import Base from "../layouts/Base.astro";
           <option>Something else</option>
         </select>
       </div>
-      <div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" rows="7" required></textarea></div>
-      <div class="field"><label><input type="checkbox" name="newsletter" value="yes" /> Also send me letters from the Enkiverse (a few a year)</label></div>
-      <button class="btn" type="submit">Send</button>
+      <div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" rows="6" required></textarea></div>
+      <label class="check"><input type="checkbox" name="newsletter" value="yes" /> Also send me letters from the Enkiverse (a few a year)</label>
+      <button class="btn" type="submit">Send message</button>
     </form>
-    <div>
-      <p class="eyebrow">Email</p>
-      <p><a href="mailto:ari@arized.art">ari@arized.art</a></p>
-      <p class="eyebrow">Studio</p>
-      <p>Hamilton Hill, Western Australia</p>
-      <p class="eyebrow">Follow</p>
-      <p>
-        <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a> ·
-        <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a> ·
-        <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a> ·
-        <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
-      </p>
+    <div class="card">
+      <dl>
+        <dt>Email</dt><dd><a href="mailto:ari@arized.art">ari@arized.art</a></dd>
+        <dt>Studio</dt><dd>Hamilton Hill, Western Australia</dd>
+        <dt>Response time</dt><dd>Usually within 24 hours</dd>
+        <dt>Follow</dt>
+        <dd>
+          <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a> ·
+          <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a> ·
+          <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a> ·
+          <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
+        </dd>
+      </dl>
     </div>
   </div>
 </Base>

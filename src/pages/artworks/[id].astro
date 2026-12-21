@@ -19,52 +19,116 @@ const desc = art.description ||
   `${art.title} (${art.year}), ${art.medium.toLowerCase()}${art.dimensions ? `, ${art.dimensions}` : ""}, by Ari Zed.`;
 const subject = encodeURIComponent(`Enquiry: ${art.title}`);
 ---
-<Base title={art.title} description={desc} image={imageUrl(art.images.large, 1200)}>
-  <article class="artwork">
-    <div class="artwork-image">
-      <img id="art-img" src={artImage(art, 1400)} alt={art.title} data-full={imageUrl(art.images.large, 2400)} />
-    </div>
-    <div class="artwork-info">
-      <p class="eyebrow">{statusLabel[st]}</p>
-      <h1>{art.title}</h1>
-      {art.description && <p>{art.description}</p>}
-      <dl>
-        <dt>Year</dt><dd>{art.year}</dd>
-        <dt>Medium</dt><dd>{art.medium}</dd>
-        {art.dimensions && <><dt>Size</dt><dd>{art.dimensions}</dd></>}
+<Base title={art.title} description={desc} image={imageUrl(art.images.large, 1200)} viewer>
+  <div class="lightbox" id="lightbox">
+    <a class="lb-close" href="/artworks" id="lbClose" aria-label="Back to all artworks">×</a>
+
+    <div class="lightbox-content">
+      <div class="lightbox-image-wrap">
+        <div class="lightbox-loader" id="lbLoader" aria-hidden="true">
+          <div class="lightbox-spinner"></div>
+          <div class="lightbox-loader-text">Loading artwork…</div>
+        </div>
+        <img id="lbImage" class="is-loading" src={artImage(art, 1600)} alt={art.title} data-full={imageUrl(art.images.large, 3000)} />
+      </div>
+
+      <div class="lightbox-info">
+        <h1>{art.title}</h1>
+        <p>{art.year}{art.dimensions ? ` · ${art.dimensions}` : ""}</p>
+        <p>{art.medium}</p>
         {shows.length > 0 && (
-          <><dt>Shown in</dt><dd>{shows.map((e, i) => <>{i > 0 && ", "}<a href={`/exhibitions/${e.id}`}>{e.name}</a></>)}</dd></>
+          <p class="lb-shows">{shows.map((e, i) => <>{i > 0 && ", "}<a href={`/exhibitions/${e.id}`}>{e.name}</a></>)}</p>
         )}
-      </dl>
-      {st === "available" && (
-        <>
-          <p class="price">
-            {art.price
-              ? onSale(art)
-                ? <><s>{formatMoney(art.price)}</s>{formatMoney(salePrice(art)!)}<span class="badge">{sale.percentOff}% off</span></>
-                : formatMoney(art.price)
-              : "Price on request"}
-          </p>
-          <a class="btn" href={`mailto:ari@arized.art?subject=${subject}`}>Enquire about this work</a>
-        </>
-      )}
-      {st !== "available" && (
-        <a class="btn ghost" href={`mailto:ari@arized.art?subject=${encodeURIComponent(`Similar work to ${art.title}`)}`}>Ask about similar work or prints</a>
-      )}
+        {art.description && <p class="lb-desc">{art.description}</p>}
+        <div class="lightbox-price">
+          {st === "available" && art.price ? (
+            onSale(art) ? (
+              <span class="lightbox-price-stack">
+                <span class="lightbox-price-original">{formatMoney(art.price)}</span>
+                <span class="lightbox-price-sale">{formatMoney(salePrice(art)!)}</span>
+                <span class="lightbox-price-sale-badge">{sale.percentOff}% off</span>
+              </span>
+            ) : <span>{formatMoney(art.price)}</span>
+          ) : null}
+          {st === "available" ? (
+            <a class="lightbox-status available" href={`mailto:ari@arized.art?subject=${subject}`}><span class="status-dot available"></span>Available · Enquire</a>
+          ) : (
+            <span class="lightbox-status"><span class="status-dot"></span>{statusLabel[st]}</span>
+          )}
+        </div>
+      </div>
     </div>
-  </article>
-  <nav class="pager" aria-label="More artworks">
-    {prev ? <a href={`/artworks/${prev.id}`}>← {prev.title}</a> : <span></span>}
-    <a href="/artworks">All artworks</a>
-    {next ? <a href={`/artworks/${next.id}`}>{next.title} →</a> : <span></span>}
-  </nav>
-  <div class="zoom" id="zoom" role="dialog" aria-label="Full size image"><img alt={art.title} /></div>
+
+    <div class="zoom-controls">
+      <button class="zoom-btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+      <button class="zoom-btn" id="zoomOut" type="button" aria-label="Zoom out" disabled>−</button>
+    </div>
+
+    {prev ? <a class="lightbox-navigation nav-btn-prev" id="prevBtn" href={`/artworks/${prev.id}`} aria-label={`Previous: ${prev.title}`}></a>
+          : <span class="lightbox-navigation nav-btn-prev disabled" aria-hidden="true"></span>}
+    {next ? <a class="lightbox-navigation nav-btn-next" id="nextBtn" href={`/artworks/${next.id}`} aria-label={`Next: ${next.title}`}></a>
+          : <span class="lightbox-navigation nav-btn-next disabled" aria-hidden="true"></span>}
+
+    <div class="lightbox-actions">
+      {st === "available"
+        ? <a class="action-btn primary" href={`mailto:ari@arized.art?subject=${subject}`}>Enquire</a>
+        : <a class="action-btn" href={`mailto:ari@arized.art?subject=${encodeURIComponent(`Prints or similar work: ${art.title}`)}`}>Ask about prints</a>}
+      <button class="action-btn" id="shareBtn" type="button">Share</button>
+    </div>
+  </div>
+
+  {next && <link slot="head" rel="prefetch" href={`/artworks/${next.id}`} />}
+
   <script>
-    const img = document.getElementById("art-img") as HTMLImageElement;
-    const zoom = document.getElementById("zoom")!;
-    const big = zoom.querySelector("img")!;
-    img.addEventListener("click", () => { big.src = img.dataset.full || img.src; zoom.classList.add("open"); });
-    zoom.addEventListener("click", () => zoom.classList.remove("open"));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") zoom.classList.remove("open"); });
+    const img = document.getElementById("lbImage") as HTMLImageElement;
+    const loader = document.getElementById("lbLoader")!;
+    const zin = document.getElementById("zoomIn") as HTMLButtonElement;
+    const zout = document.getElementById("zoomOut") as HTMLButtonElement;
+
+    // Loading state: spinner only if the painting takes a moment.
+    const showLoader = setTimeout(() => loader.classList.add("visible"), 250);
+    const ready = () => { clearTimeout(showLoader); loader.classList.remove("visible"); img.classList.remove("is-loading"); };
+    if (img.complete && img.naturalWidth) ready(); else { img.addEventListener("load", ready); img.addEventListener("error", ready); }
+
+    // Zoom with + / − and drag to pan, as in the original lightbox.
+    let scale = 1, px = 0, py = 0, dragging = false, sx = 0, sy = 0, upgraded = false;
+    const apply = () => {
+      img.style.transform = `translate(${px}px, ${py}px) scale(${scale})`;
+      img.classList.toggle("zoomed", scale > 1);
+      zout.disabled = scale <= 1;
+      zin.disabled = scale >= 4;
+      if (scale > 1 && !upgraded && img.dataset.full) { upgraded = true; img.src = img.dataset.full; }
+    };
+    zin.addEventListener("click", () => { scale = Math.min(4, scale * 1.5); apply(); });
+    zout.addEventListener("click", () => { scale = Math.max(1, scale / 1.5); if (scale === 1) { px = py = 0; } apply(); });
+    img.addEventListener("dblclick", () => { if (scale > 1) { scale = 1; px = py = 0; } else scale = 2; apply(); });
+    img.addEventListener("pointerdown", (e) => { if (scale <= 1) return; dragging = true; sx = e.clientX - px; sy = e.clientY - py; img.setPointerCapture(e.pointerId); e.preventDefault(); });
+    img.addEventListener("pointermove", (e) => { if (!dragging) return; px = e.clientX - sx; py = e.clientY - sy; apply(); });
+    img.addEventListener("pointerup", () => { dragging = false; });
+    img.addEventListener("dragstart", (e) => e.preventDefault());
+
+    // Keyboard: arrows move between paintings, Escape goes back to the gallery.
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") document.getElementById("prevBtn")?.click();
+      else if (e.key === "ArrowRight") document.getElementById("nextBtn")?.click();
+      else if (e.key === "Escape") document.getElementById("lbClose")?.click();
+      else if (e.key === "+" || e.key === "=") zin.click();
+      else if (e.key === "-") zout.click();
+    });
+
+    // Swipe on touch screens.
+    let tx0 = 0;
+    addEventListener("touchstart", (e) => { tx0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener("touchend", (e) => {
+      if (scale > 1) return;
+      const dx = e.changedTouches[0].clientX - tx0;
+      if (Math.abs(dx) > 60) document.getElementById(dx > 0 ? "prevBtn" : "nextBtn")?.click();
+    }, { passive: true });
+
+    document.getElementById("shareBtn")!.addEventListener("click", async () => {
+      const data = { title: document.title, url: location.href };
+      if (navigator.share) { try { await navigator.share(data); } catch {} }
+      else { await navigator.clipboard.writeText(location.href); (document.getElementById("shareBtn")!).textContent = "Link copied"; }
+    });
   </script>
 </Base>

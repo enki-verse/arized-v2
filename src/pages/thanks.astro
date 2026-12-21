@@ -1,13 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Thank you">
-  <header class="page-head">
-    <p class="eyebrow">Received</p>
-    <h1>Thank you</h1>
-    <p class="lede" id="msg">Your message is on its way. I'll be in touch soon.</p>
-    <p><a class="btn" href="/artworks">Back to the artworks</a></p>
-  </header>
+<Base title="Thank you" heroTitle="Thank you" heroSubtitle="Received" heroImage="images/artworks/large/sky-castle.jpg">
+  <p class="intro" id="msg">Your message is on its way. I'll be in touch soon.</p>
+  <p class="center"><a class="btn" href="/artworks">Back to the artworks</a></p>
   <script>
     if (new URLSearchParams(location.search).get("form") === "newsletter") {
       document.getElementById("msg")!.textContent = "You're on the list. The next letter from the Enkiverse will find you.";

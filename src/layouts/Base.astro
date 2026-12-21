@@ -1,22 +1,40 @@
 ---
 import "../styles/site.css";
 import Newsletter from "../components/Newsletter.astro";
+import { exhibitions, imageUrl } from "../lib/data";
 
 interface Props {
   title: string;
   description?: string;
   image?: string;
-  wide?: boolean;
+  /** Painting or photo behind the page title. Path in the image store, or a full URL. */
+  heroImage?: string;
+  /** CSS background for heroes without a picture. */
+  heroTone?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  heroTall?: boolean;
+  /** Fixed painting behind the content cards, as on the original text pages. */
+  parallax?: string;
+  /** Splash page: no sidebar on desktop, no footer. */
+  splash?: boolean;
+  /** Full-screen painting viewer (artwork pages): no sidebar, no footer. */
+  viewer?: boolean;
 }
-const { title, description = "Ari Zed paints visionary worlds: figurative oil paintings of myth, imagination and the Enkiverse.", image, wide = false } = Astro.props;
+const {
+  title,
+  description = "Ari Zed paints visionary worlds: figurative oil paintings of myth, imagination and the Enkiverse.",
+  image, heroImage, heroTone, heroTitle, heroSubtitle, heroTall = false, parallax, splash = false, viewer = false,
+} = Astro.props;
+
 const fullTitle = title === "Ari Zed" ? "Ari Zed · Visionary artist" : `${title} · Ari Zed`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = image ? new URL(image, Astro.site).toString() : undefined;
-const path = Astro.url.pathname;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const src = (p: string, w: number) => (/^(https?:|\/)/.test(p) ? p : imageUrl(p, w));
+const heroBg = heroImage ? `url("${src(heroImage, 2000)}")` : heroTone;
 
 const nav = [
-  { href: "/artworks", label: "Artworks" },
-  { href: "/exhibitions", label: "Exhibitions" },
   { href: "/worlds", label: "Worlds" },
   { href: "/philosophy", label: "Philosophy" },
   { href: "/process", label: "Process" },
@@ -24,7 +42,8 @@ const nav = [
   { href: "/cv", label: "CV" },
   { href: "/contact", label: "Contact" },
 ];
-const isActive = (href: string) => path === href || path.startsWith(href + "/");
+const on = (href: string) => path === href || path.startsWith(href + "/");
+const navExhibitions = exhibitions.slice(0, 8);
 ---
 <!doctype html>
 <html lang="en">
@@ -44,54 +63,120 @@ const isActive = (href: string) => path === href || path.startsWith(href + "/");
     <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,300;0,400;1,300;1,400&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet" />
     <slot name="head" />
   </head>
-  <body>
+  <body class:list={{ splash, viewer }}>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Ari Zed home">
-        <img src="/logo.png" alt="" width="32" height="32" />
-        <span>Ari Zed</span>
-      </a>
-      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
-        <span></span><span></span>
-      </button>
-      <nav id="site-nav" class="site-nav" aria-label="Main">
-        {nav.map((n) => (
-          <a href={n.href} aria-current={isActive(n.href) ? "page" : undefined}>{n.label}</a>
-        ))}
-      </nav>
-    </header>
 
-    <main id="main" class:list={["main", { wide }]}>
-      <slot />
-    </main>
+    {!viewer && <button class="menu-toggle" id="menuToggle" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+      <span></span><span></span><span></span>
+    </button>}
+    <div class="nav-overlay" id="navOverlay"></div>
 
-    <footer class="site-footer">
-      <div class="footer-inner">
-        <Newsletter />
-        <div class="footer-links">
-          <p class="eyebrow">Elsewhere</p>
-          <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a>
-          <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a>
-          <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a>
-          <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
-          <a href="/magicians-castle/magicians-castle.html">The Magician's Castle</a>
-          <a href="/auction">Imagined Worlds auction</a>
-        </div>
+    <nav class="navigation" id="navigation" aria-label="Main">
+      <div class="nav-logo">
+        <a href="/" aria-label="Home"><img src="/logo.png" alt="" width="48" height="48" /></a>
+        <a class="logo" href="/">Ari Zed</a>
       </div>
-      <p class="copyright">© {new Date().getFullYear()} Ari Zed · Hamilton Hill, Western Australia</p>
-    </footer>
+      <ul class="nav-menu">
+        <li>
+          <details open={on("/artworks") || undefined}>
+            <summary class:list={{ active: on("/artworks") }}>Artworks <span class="arrow" aria-hidden="true">▾</span></summary>
+            <ul class="submenu">
+              <li><a href="/artworks">All works</a></li>
+              <li><a href="/artworks?status=available">Available</a></li>
+              <li><a href="/artworks?status=sold">Sold</a></li>
+            </ul>
+          </details>
+        </li>
+        <li>
+          <details open={on("/exhibitions") || undefined}>
+            <summary class:list={{ active: on("/exhibitions") }}>Exhibitions <span class="arrow" aria-hidden="true">▾</span></summary>
+            <ul class="submenu">
+              <li><a href="/exhibitions">All exhibitions</a></li>
+              {navExhibitions.map((e) => (
+                <li><a href={`/exhibitions/${e.id}`} aria-current={on(`/exhibitions/${e.id}`) ? "page" : undefined}>{e.name}</a></li>
+              ))}
+            </ul>
+          </details>
+        </li>
+        {nav.map((n) => (
+          <li><a class:list={{ active: on(n.href) }} href={n.href} aria-current={on(n.href) ? "page" : undefined}>{n.label}</a></li>
+        ))}
+        <li><a class:list={{ active: on("/auction") }} href="/auction">Auction</a></li>
+      </ul>
+      <div class="nav-social">
+        <a href="https://www.instagram.com/arized.art/" rel="noopener" aria-label="Instagram">Instagram</a>
+        <a href="https://www.youtube.com/@ari_zed" rel="noopener" aria-label="YouTube">YouTube</a>
+        <a href="mailto:ari@arized.art">Email</a>
+      </div>
+    </nav>
+
+    <div class="page-shell">
+      {heroTitle && (
+        <section class:list={["page-hero", { tall: heroTall, pictured: Boolean(heroImage) }]} style={heroBg ? `--hero-bg: ${heroBg}` : undefined}>
+          <div class="page-hero-inner">
+            <h1 set:html={heroTitle} />
+            {heroSubtitle && <p class="tagline">{heroSubtitle}</p>}
+          </div>
+        </section>
+      )}
+      {parallax && <div class="parallax-background" style={`background-image: url("${src(parallax, 2000)}")`} aria-hidden="true"></div>}
+
+      <main id="main" class:list={["main", { "has-parallax": Boolean(parallax) }]}>
+        <slot />
+      </main>
+
+      {!splash && !viewer && (
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <Newsletter />
+            <div class="footer-links">
+              <p class="eyebrow">Elsewhere</p>
+              <a href="https://www.instagram.com/arized.art/" rel="noopener">Instagram</a>
+              <a href="https://www.facebook.com/arized.art" rel="noopener">Facebook</a>
+              <a href="https://www.youtube.com/@ari_zed" rel="noopener">YouTube</a>
+              <a href="https://www.tiktok.com/@ari_zed" rel="noopener">TikTok</a>
+              <a href="/magicians-castle/magicians-castle.html">The Magician's Castle</a>
+            </div>
+          </div>
+          <p class="copyright">© {new Date().getFullYear()} Ari Zed · Hamilton Hill, Western Australia</p>
+        </footer>
+      )}
+    </div>
 
     <script>
-      const toggle = document.querySelector<HTMLButtonElement>(".nav-toggle");
-      const nav = document.getElementById("site-nav");
-      toggle?.addEventListener("click", () => {
-        const open = toggle.getAttribute("aria-expanded") === "true";
-        toggle.setAttribute("aria-expanded", String(!open));
-        nav?.classList.toggle("open", !open);
-      });
+      const toggle = document.getElementById("menuToggle");
+      const nav = document.getElementById("navigation")!;
+      const overlay = document.getElementById("navOverlay")!;
+      const setOpen = (open: boolean) => {
+        nav.classList.toggle("active", open);
+        overlay.classList.toggle("show", open);
+        toggle?.classList.toggle("open", open);
+        toggle?.setAttribute("aria-expanded", String(open));
+      };
+      toggle?.addEventListener("click", () => setOpen(!nav.classList.contains("active")));
+      overlay.addEventListener("click", () => setOpen(false));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && nav.classList.contains("active")) setOpen(false); });
+
+      // Hero picture drifts a little slower than the page.
+      const hero = document.querySelector<HTMLElement>(".page-hero.pictured");
+      if (hero && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        addEventListener("scroll", () => {
+          const y = scrollY;
+          if (y < innerHeight) hero.style.setProperty("--hero-shift", `${y * 0.3}px`);
+        }, { passive: true });
+      }
+
+      // Gentle reveal for content cards, as on the original pages.
+      const cards = document.querySelectorAll(".reveal, .prose [class$=\"-section\"]");
+      if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); }
+        }, { rootMargin: "0px 0px -8% 0px" });
+        cards.forEach((c) => { c.classList.add("will-reveal"); io.observe(c); });
+      }
     </script>
   </body>
 </html>

@@ -1,17 +1,17 @@
 ---
-import { artImage, status, statusLabel, exhibitionsFor, type Artwork } from "../lib/data";
+import { artImage, status, exhibitionsFor, parseSize, type Artwork } from "../lib/data";
 interface Props { art: Artwork; eager?: boolean }
 const { art, eager = false } = Astro.props;
 const st = status(art);
 const exIds = exhibitionsFor(art).map((e) => e.id).join(" ");
+const size = parseSize(art.dimensions);
 ---
-<a class="art-card" href={`/artworks/${art.id}`} data-status={st} data-ex={exIds} data-title={art.title.toLowerCase()}>
-  <div class="art-thumb">
-    <img src={artImage(art, 480)} alt={art.title} loading={eager ? "eager" : "lazy"} decoding="async" />
-  </div>
-  <div class="art-meta">
+<a class="art-card" href={`/artworks/${art.id}`} data-status={st} data-ex={exIds} data-title={art.title.toLowerCase()}
+  data-w={size?.w} data-h={size?.h}>
+  <img src={artImage(art, 640)} alt={art.title} loading={eager ? "eager" : "lazy"} decoding="async" />
+  {st === "available" && <span class="art-dot">Available</span>}
+  <div class="art-info">
     <h3>{art.title}</h3>
     <p>{art.year}{art.dimensions ? ` · ${art.dimensions}` : ""}</p>
-    {st === "available" && <p class="tag available">{statusLabel[st]}</p>}
   </div>
 </a>
