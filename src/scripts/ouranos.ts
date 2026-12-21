@@ -5,6 +5,11 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
@@ -86,10 +91,10 @@ function makeSky() {
         float halo = pow(max(dot(d, normalize(uWorm)), 0.0), 40.0);
         vec3 deep = vec3(0.07, 0.07, 0.20);
         vec3 mid = vec3(0.50, 0.50, 0.72);
-        vec3 lit = vec3(1.0, 0.80, 0.58);
+        vec3 lit = vec3(0.95, 0.72, 0.50);
         vec3 col = mix(deep, mid, c);
-        col = mix(col, lit, clamp(c*glow*1.1 + glow*0.22, 0.0, 1.0));
-        col += vec3(1.0, 0.9, 0.7) * halo * 0.6;
+        col = mix(col, lit, clamp(c*glow*0.8 + glow*0.15, 0.0, 0.85));
+        col += vec3(1.0, 0.9, 0.7) * halo * 0.35;
         col *= 0.7 + 0.4*smoothstep(-0.7, 0.4, d.y);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -120,7 +125,7 @@ function makeGround() {
     const n = Math.sin(x * 0.37) * Math.cos(z * 0.29) * 0.5 + Math.sin(x * 1.3 + z * 0.8) * 0.25;
     if (r < ROT_R) c.setRGB(0.93, 0.89, 0.82); // marble floor
     else if (isPath(x, z)) c.setRGB(0.80 + n * 0.03, 0.74 + n * 0.03, 0.64 + n * 0.02);
-    else c.setRGB(0.30 + n * 0.05, 0.47 + n * 0.07, 0.25 + n * 0.04);
+    else c.setRGB(0.22 + n * 0.04, 0.34 + n * 0.05, 0.16 + n * 0.03);
     if (r > ISLAND_R - 3) pos.setY(i, -(r - (ISLAND_R - 3)) * 0.4);
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -171,7 +176,7 @@ function makeUnderside() {
 const marble = new THREE.MeshStandardMaterial({ color: 0xefe7d8, roughness: 0.55 });
 const stone = new THREE.MeshStandardMaterial({ color: 0xcdbba0, roughness: 0.85 });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd8a640, roughness: 0.35, metalness: 0.7, emissive: 0x3a2508 });
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.9 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xefe3cf, roughness: 0.9 });
 
 function shadowed<T extends THREE.Object3D>(o: T) {
   o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -231,6 +236,7 @@ function makeRotunda(scene: THREE.Scene) {
     const [sx, sz] = dirOf(a);
     const c = column(H - 0.8, 0.36);
     c.position.set(sx * COL_R, 0, sz * COL_R);
+    blobAt(c.position, 1.8);
     g.add(c);
     circs.push({ x: sx * COL_R, z: sz * COL_R, r: 0.45 });
   }
@@ -259,7 +265,7 @@ function makeRotunda(scene: THREE.Scene) {
   g.add(step, entab, roof, roofUnder, drum, dome, oculus, rim, water);
   scene.add(shadowed(g));
   step.castShadow = false;
-  const inner = new THREE.PointLight(0xffeccc, 38, 0, 2);
+  const inner = new THREE.PointLight(0xffe2b8, 55, 0, 2);
   inner.position.set(0, 4.6, 0);
   scene.add(inner);
 }
@@ -267,6 +273,7 @@ function makeRotunda(scene: THREE.Scene) {
 function makeFountain(scene: THREE.Scene) {
   const g = new THREE.Group();
   g.position.set(0, 0, 22);
+  blobAt(g.position, 9.5);
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.7, 48), marble);
   basin.position.y = 0.35;
   const water = new THREE.Mesh(new THREE.CircleGeometry(3.1, 48), new THREE.MeshPhongMaterial({ color: 0x2c5878, shininess: 140, specular: 0xfff0d0, emissive: 0x0c1a2a }));
@@ -339,6 +346,109 @@ function makeTemple(scene: THREE.Scene) {
   return (t: number) => { crystal.rotation.y = t * 0.4; crystal.position.y = 2.2 + Math.sin(t * 1.3) * 0.12; };
 }
 
+const foliageTime = { value: 0 };
+function randomDir() {
+  const u = rand() * 2 - 1, t = rand() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+  return new THREE.Vector3(r * Math.cos(t), u, r * Math.sin(t));
+}
+function leafTexture() {
+  const t = canvasTex(512, (g, s) => {
+    const rr = mulberry32(21);
+    for (let i = 0; i < 1100; i++) {
+      const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * s * 0.45;
+      const x = s / 2 + Math.cos(a) * d, y = s / 2 + Math.sin(a) * d;
+      const l = 55 + rr() * 45;
+      g.save(); g.translate(x, y); g.rotate(rr() * Math.PI * 2);
+      g.fillStyle = `hsl(${85 + rr() * 30}, ${35 + rr() * 25}%, ${l}%)`;
+      g.beginPath(); g.ellipse(0, 0, 9 + rr() * 8, 4 + rr() * 3, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  });
+  return t;
+}
+function grassTexture() {
+  return canvasTex(256, (g, s) => {
+    const rr = mulberry32(5);
+    for (let i = 0; i < 90; i++) {
+      const x = s * 0.08 + rr() * s * 0.84, h = s * (0.45 + rr() * 0.5), lean = (rr() - 0.5) * s * 0.25;
+      const gr = g.createLinearGradient(0, s, 0, s - h);
+      gr.addColorStop(0, `hsl(${95 + rr() * 15}, 40%, 22%)`);
+      gr.addColorStop(1, `hsl(${70 + rr() * 25}, 50%, ${55 + rr() * 15}%)`);
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x - 3, s); g.quadraticCurveTo(x + lean * 0.3, s - h * 0.6, x + lean, s - h); g.lineTo(x + 3, s); g.fill();
+    }
+  });
+}
+/** Leaves and grass: alpha-cut cards, lit from both sides the same way, with a little wind. */
+function foliageMaterial(map: THREE.Texture, sway = 0.05) {
+  const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = foliageTime;
+    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz;
+      #else
+        vec3 ip = vec3(0.0);
+      #endif
+      float w = sin(uTime * 1.4 + ip.x * 0.31 + ip.z * 0.23 + position.y * 0.6) + 0.5 * sin(uTime * 2.7 + position.x * 2.0);
+      transformed.xz += w * ${sway.toFixed(3)} * max(position.y, 0.0) * vec2(1.0, 0.6);`);
+    sh.fragmentShader = sh.fragmentShader.replace("float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;", "float faceDirection = 1.0;");
+  };
+  return m;
+}
+/** Merge n square cards, each sampled with an outward normal, into one geometry. */
+function cardCloud(n: number, sample: () => { p: THREE.Vector3; n: THREE.Vector3 }, min: number, max: number) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < n; i++) {
+    const { p, n: nrm } = sample();
+    const size = min + rand() * (max - min);
+    const g = new THREE.PlaneGeometry(size, size);
+    g.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6.28, rand() * 6.28, rand() * 6.28)));
+    g.translate(p.x, p.y, p.z);
+    const nn = g.attributes.normal as THREE.BufferAttribute;
+    for (let k = 0; k < nn.count; k++) nn.setXYZ(k, nrm.x, nrm.y, nrm.z);
+    parts.push(g);
+  }
+  return mergeGeometries(parts)!;
+}
+const blobs: THREE.Matrix4[] = [];
+function blobAt(m: THREE.Matrix4 | THREE.Vector3, size: number, sz?: number) {
+  const p = m instanceof THREE.Vector3 ? m : new THREE.Vector3().setFromMatrixPosition(m);
+  blobs.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, 0.03, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), new THREE.Vector3(size, sz ?? size, 1)));
+}
+function makeBlobs(scene: THREE.Scene) {
+  const tex = canvasTex(128, (g, s) => {
+    const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    r.addColorStop(0, "rgba(0,0,0,0.75)"); r.addColorStop(0.5, "rgba(0,0,0,0.35)"); r.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = r; g.fillRect(0, 0, s, s);
+  });
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), blobs.length);
+  blobs.forEach((m, i) => im.setMatrixAt(i, m));
+  im.renderOrder = 1;
+  scene.add(im);
+}
+function makeGrass(scene: THREE.Scene, count: number) {
+  const parts = [0, 1, 2].map((k) => new THREE.PlaneGeometry(0.7, 0.5).translate(0, 0.25, 0).rotateY((k * Math.PI) / 3));
+  const geo = mergeGeometries(parts)!;
+  const nn = geo.attributes.normal as THREE.BufferAttribute;
+  for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);
+  const mat = foliageMaterial(grassTexture(), 0.12);
+  const ms: THREE.Matrix4[] = [];
+  const cs: THREE.Color[] = [];
+  for (let i = 0; i < count * 6 && ms.length < count; i++) {
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * (ISLAND_R - 2.6);
+    const x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (r < COL_R + 2 || isPath(x, z)) continue;
+    const s = 0.6 + rand() * 0.8;
+    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.7 + rand() * 0.6), s)));
+    cs.push(new THREE.Color().setHSL(0.24 + rand() * 0.05, 0.4, 0.45 + rand() * 0.15));
+  }
+  const im = new THREE.InstancedMesh(geo, mat, ms.length);
+  ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
+  im.receiveShadow = true;
+  scene.add(im);
+}
+
 function makePlants(scene: THREE.Scene, fancy: boolean) {
   const spots: [number, number][] = [];
   const clear = (x: number, z: number, pad: number) => {
@@ -366,26 +476,43 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     cyp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(0.85, 1.05, 0.85)));
     circs.push({ x, z, r: 0.55 });
   }
-  const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.4, 8).translate(0, 0.7, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4130, roughness: 1 });
-  const cypGeo = new THREE.LatheGeometry([[0, 0], [0.5, 0.15], [0.85, 1.4], [0.9, 2.6], [0.72, 4.4], [0.4, 6], [0, 7.2]].map(([x, y]) => new THREE.Vector2(x, y)), 14).translate(0, 0.9, 0);
-  const cypMat = new THREE.MeshStandardMaterial({ color: 0x3d5e3c, roughness: 0.9 });
-  const rndGeo = mergeGeometries([
-    new THREE.IcosahedronGeometry(1.9, 3).translate(0, 3.5, 0),
-    new THREE.IcosahedronGeometry(1.4, 3).translate(1.3, 3.0, 0.4),
-    new THREE.IcosahedronGeometry(1.3, 3).translate(-1.1, 3.1, -0.6),
-    new THREE.IcosahedronGeometry(1.2, 3).translate(0.2, 4.6, -0.3),
-  ])!;
-  const rndMat = new THREE.MeshStandardMaterial({ color: 0x678f45, roughness: 0.9 });
-  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, ms: THREE.Matrix4[]) => {
+  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 2.2, 8).translate(0, 1.1, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e3a2c, roughness: 1 });
+  const leafTex = leafTexture();
+  const leafMat = foliageMaterial(leafTex);
+  const coreMat = new THREE.MeshStandardMaterial({ color: 0x3a5a2e, roughness: 1 });
+  // Round trees: leaf cards scattered over a cluster of spheres, normals pointing out.
+  const blobs: [number, number, number, number][] = [[0, 3.6, 0, 2.0], [1.3, 3.1, 0.4, 1.5], [-1.2, 3.2, -0.6, 1.4], [0.2, 4.7, -0.3, 1.3], [-0.4, 3.0, 1.2, 1.3]];
+  const roundLeaves = cardCloud(190, () => {
+    const [bx, by, bz, br] = blobs[Math.floor(rand() * blobs.length)];
+    const v = randomDir().multiplyScalar(br * (0.6 + rand() * 0.45));
+    return { p: v.clone().add(new THREE.Vector3(bx, by, bz)), n: v.normalize() };
+  }, 1.3, 2.1);
+  const roundCore = mergeGeometries(blobs.map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r * 0.55, 2).translate(x, y, z)))!;
+  // Cypress: cards over a slim flame-shaped volume.
+  const prof = (y: number) => 0.95 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - 0.6) / 7.4))) ** 0.8 * (1 - 0.35 * (y / 8));
+  const cypLeaves = cardCloud(170, () => {
+    const y = 0.9 + rand() * 7.2;
+    const a = rand() * Math.PI * 2, r = prof(y) * (0.6 + rand() * 0.45);
+    const n = new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a)).normalize();
+    return { p: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), n };
+  }, 0.8, 1.25);
+  const cypCore = new THREE.LatheGeometry(Array.from({ length: 12 }, (_, i) => { const y = 0.7 + (i / 11) * 7.5; return new THREE.Vector2(prof(y) * 0.55, y); }), 10);
+  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, ms: THREE.Matrix4[], tint?: () => THREE.Color, cast = fancy) => {
     const im = new THREE.InstancedMesh(geo, mat, ms.length);
-    ms.forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = fancy; im.receiveShadow = true;
+    ms.forEach((m, i) => { im.setMatrixAt(i, m); if (tint) im.setColorAt(i, tint()); });
+    im.castShadow = cast; im.receiveShadow = true;
     scene.add(im);
+    return im;
   };
   inst(trunkGeo, trunkMat, [...cyp, ...round]);
-  inst(cypGeo, cypMat, cyp);
-  inst(rndGeo, rndMat, round);
+  inst(cypCore, coreMat, cyp, undefined, false);
+  inst(roundCore, coreMat, round, undefined, false);
+  inst(cypLeaves, leafMat, cyp, () => new THREE.Color().setHSL(0.30 + rand() * 0.04, 0.38, 0.36 + rand() * 0.06), true);
+  inst(roundLeaves, leafMat, round, () => new THREE.Color().setHSL(0.22 + rand() * 0.08, 0.45, 0.5 + rand() * 0.1), true);
+  // soft contact shadows under every tree
+  for (const m of cyp) blobAt(m, 2.2);
+  for (const m of round) blobAt(m, 4.4);
   // flowers in beds along the walks
   const fl: THREE.Matrix4[] = [];
   const flc: THREE.Color[] = [];
@@ -396,8 +523,8 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     if (isPath(x, z)) continue;
     // keep to a narrow band beside a path
     if (!(isPath(x + 1.4, z) || isPath(x - 1.4, z) || isPath(x, z + 1.4) || isPath(x, z - 1.4))) continue;
-    const s = 0.02 + rand() * 0.022;
-    fl.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.12 + rand() * 0.18, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
+    const s = 0.014 + rand() * 0.016;
+    fl.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.22 + rand() * 0.25, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
     flc.push(new THREE.Color(palette[Math.floor(rand() * palette.length)]));
   }
   const fim = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.7 }), fl.length);
@@ -428,11 +555,11 @@ function makeRocks(scene: THREE.Scene) {
   const rocks: { m: THREE.Mesh; y: number; p: number }[] = [];
   const mat = new THREE.MeshStandardMaterial({ color: 0x6d5a4e, roughness: 1, flatShading: true });
   for (let i = 0; i < 26; i++) {
-    const a = rand() * Math.PI * 2, r = ISLAND_R + 10 + rand() * 60;
+    const a = rand() * Math.PI * 2, r = ISLAND_R + 25 + rand() * 80;
     const s = 1.5 + rand() * 6;
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat);
     m.scale.y = 0.6 + rand() * 0.8;
-    const y = -30 + rand() * 40;
+    const y = -70 + rand() * 50;
     m.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
     m.rotation.set(rand() * 3, rand() * 3, rand() * 3);
     scene.add(m);
@@ -508,12 +635,12 @@ function makeWorm(scene: THREE.Scene) {
         float facing = clamp(dot(normalize(vN), normalize(vView)), 0.0, 1.0);
         float rings = 0.5 + 0.5 * sin(vAlong * 260.0);
         float pulse = 0.5 + 0.5 * sin(vAlong * 18.0 - uTime * 1.4);
-        vec3 core = vec3(1.0, 0.90, 0.70);
-        vec3 body = mix(vec3(0.98, 0.66, 0.34), vec3(0.55, 0.78, 0.95), smoothstep(0.15, 1.0, vAlong));
-        vec3 col = mix(body, core, pow(facing, 1.6) * (0.55 + 0.35 * pulse));
-        col *= 0.78 + 0.22 * rings;
-        col += vec3(1.0, 0.85, 0.6) * pow(1.0 - facing, 3.0) * 0.5;
-        gl_FragColor = vec4(col * 0.95, 1.0);
+        vec3 core = vec3(1.0, 0.80, 0.52);
+        vec3 body = mix(vec3(0.95, 0.55, 0.22), vec3(0.45, 0.70, 0.92), smoothstep(0.15, 1.0, vAlong));
+        vec3 col = body * (0.7 + 0.3 * rings);
+        col += core * pow(facing, 3.0) * (0.35 + 0.45 * pulse);
+        col += vec3(1.0, 0.7, 0.4) * pow(1.0 - facing, 2.0) * 0.35;
+        gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -581,21 +708,21 @@ function makeWorm(scene: THREE.Scene) {
 /* ---------- paintings ---------- */
 function makePainting(w: Work, loader: THREE.TextureLoader, maxAniso: number, onLoad: () => void, shadowT: THREE.Texture) {
   const g = new THREE.Group();
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.04), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
-  edge.position.z = 0.03;
-  const mat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.75, emissive: 0xffffff, emissiveIntensity: 0 });
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.045), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
+  edge.position.z = 0.03; // canvas edge: z 0.0075 to 0.0525
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.75, emissive: 0xffffff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat);
-  face.position.z = 0.0505;
+  face.position.z = 0.062;
   face.userData.work = w;
   loader.load(w.img, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
-    mat.map = t; mat.emissiveMap = t; mat.color.set(0xffffff); mat.emissiveIntensity = 0.32;
+    mat.map = t; mat.emissiveMap = t; mat.color.set(0xffffff); mat.emissiveIntensity = 0.2;
     mat.needsUpdate = true;
     onLoad();
   }, undefined, () => onLoad());
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(w.w * 1.5 + 0.5, w.h * 1.45 + 0.6), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.55, depthWrite: false }));
-  sh.position.set(0, -0.16 - w.h * 0.04, 0.004);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(w.w * 1.5 + 0.5, w.h * 1.45 + 0.6), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  sh.position.set(0, -0.16 - w.h * 0.04, 0.006);
   g.add(sh, edge, face);
   edge.castShadow = true;
   return { group: g, face };
@@ -623,20 +750,21 @@ export function start() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = fancy;
+  renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x5a5a86, 110, 650);
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1600);
+  const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 82 : 70, innerWidth / innerHeight, 0.25, 1500);
 
   const sky = makeSky();
   scene.add(sky.mesh);
-  scene.add(new THREE.HemisphereLight(0xc4c8ec, 0x8a7a60, 1.35));
-  const sun = new THREE.DirectionalLight(0xffe2b8, 2.9);
-  sun.castShadow = fancy;
-  sun.shadow.mapSize.set(2048, 2048);
+  scene.add(new THREE.HemisphereLight(0xc4c8ec, 0x8a7a60, 0.45));
+  const sun = new THREE.DirectionalLight(0xffe2b8, 2.7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(fancy ? 4096 : 1024, fancy ? 4096 : 1024);
+  sun.shadow.radius = fancy ? 3 : 2;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
@@ -649,6 +777,7 @@ export function start() {
   const fountain = makeFountain(scene);
   const temple = makeTemple(scene);
   makePlants(scene, fancy);
+  makeGrass(scene, fancy ? 16000 : 7000);
   makeBalustrade(scene);
   const rocks = makeRocks(scene);
   const clouds = makeClouds(scene);
@@ -698,6 +827,7 @@ export function start() {
     cornice.position.y = shh + 0.44;
     st.add(slab, plinth, cornice);
     st.position.set(sx * RING_R, 0, sz * RING_R);
+    blobs.push(new THREE.Matrix4().compose(new THREE.Vector3(st.position.x, 0.03, st.position.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, a + Math.PI, "YXZ")), new THREE.Vector3(sw + 1.6, 2.2, 1)));
     st.rotation.y = a + Math.PI;
     scene.add(shadowed(st));
     const p = makePainting(w, loader, maxAniso, onLoad, shadowT);
@@ -708,6 +838,44 @@ export function start() {
     const tx = Math.cos(a), tz = -Math.sin(a);
     segs.push({ ax: sx * RING_R - tx * sw / 2, az: sz * RING_R - tz * sw / 2, bx: sx * RING_R + tx * sw / 2, bz: sz * RING_R + tz * sw / 2, r: 0.5 });
   });
+
+  makeBlobs(scene);
+
+  /* light from the sky itself: the cloud cocoon becomes an environment map */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), sky.mat));
+  let envRT: THREE.WebGLRenderTarget | null = null;
+  const bakeEnv = () => {
+    const next = pmrem.fromScene(envScene, 0.04, 1, 1000);
+    scene.environment = next.texture;
+    envRT?.dispose();
+    envRT = next;
+  };
+  scene.environmentIntensity = 0.38;
+
+  /* desktop: render through bloom and a gentle grade */
+  let composer: EffectComposer | null = null;
+  if (fancy) {
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.5, 0.95));
+    composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv);
+          float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+          c.rgb = mix(vec3(l), c.rgb, 1.08);               // a touch more colour
+          c.rgb *= mix(vec3(0.97, 0.98, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.8, l)); // cool shadows, warm lights
+          float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.6);
+          c.rgb *= mix(0.78, 1.0, v);
+          gl_FragColor = c; }`,
+    }));
+    composer.addPass(new OutputPass());
+  }
+  const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
 
   /* player */
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos") || "null"); } catch { return null; } })();
@@ -883,8 +1051,10 @@ export function start() {
 
   const resize = () => {
     camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 1 ? 82 : 70;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
+    composer?.setSize(innerWidth, innerHeight);
   };
   addEventListener("resize", resize);
 
@@ -897,8 +1067,9 @@ export function start() {
         yaw = o.yaw ?? yaw; pitch = o.pitch ?? pitch;
         // Run the cloud grazing a little so the scene is in a settled state.
         place(o.t ?? 40);
+        bakeEnv();
         if (o.lookWorm) { const h = worm(o.t ?? 40).mid; const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        renderer.render(scene, camera);
+        draw();
       },
     };
     return;
@@ -907,12 +1078,16 @@ export function start() {
   const clock = new THREE.Clock();
   let t = 40;
   let lastPick = 0;
+  let lastEnv = -100;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, clock.getDelta());
     t += dt;
     if (started) step(dt);
     else yaw += dt * 0.03; // slow turn behind the intro
     place(t);
+    foliageTime.value = t;
+    // re-light from the sky as the creature moves (rarely on phones)
+    if (t - lastEnv > (fancy ? 4 : 20)) { lastEnv = t; bakeEnv(); }
     if (started && t - lastPick > 0.1) {
       lastPick = t;
       if (!touch) showLabel(pick(0, 0));
@@ -922,6 +1097,6 @@ export function start() {
         if (still && still.getWorldPosition(new THREE.Vector3()).distanceTo(pos) > 12) { pinned = false; showLabel(null); }
       }
     }
-    renderer.render(scene, camera);
+    draw();
   });
 }
