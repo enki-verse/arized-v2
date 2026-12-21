@@ -53,16 +53,60 @@ const glowTex = () => canvasTex(128, (g, s) => {
   r.addColorStop(1, "rgba(255,220,180,0)");
   g.fillStyle = r; g.fillRect(0, 0, s, s);
 });
-const puffTex = () => canvasTex(256, (g, s) => {
-  const rr = mulberry32(3);
-  for (let i = 0; i < 26; i++) {
-    const x = s * (0.25 + rr() * 0.5), y = s * (0.3 + rr() * 0.4), rad = s * (0.12 + rr() * 0.2);
-    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, "rgba(255,255,255,0.32)");
-    gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+/** A soft cumulus: billowing top, flatter shaded base, feathered edges. Several variants. */
+/** A cumulus cloud painted into a texture: lobed shape eroded by noise, lit from above so it billows. */
+const cloudTex = (seed: number, S = 384) => {
+  const rr = mulberry32(seed);
+  // value noise
+  const G = 64, grid = new Float32Array(G * G).map(() => rr());
+  const vn = (x: number, y: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const at = (i: number, j: number) => grid[((j & (G - 1)) * G) + (i & (G - 1))];
+    return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+  };
+  const fbm = (x: number, y: number) => { let f = 0, a = 0.5; for (let o = 0; o < 5; o++) { f += a * vn(x, y); x *= 2.03; y *= 2.03; a *= 0.5; } return f; };
+  // lobes: big domes in the middle, smaller toward the sides, all sitting on a soft base line
+  const lobes = Array.from({ length: 16 }, () => {
+    const x = 0.2 + 0.6 * rr();
+    const mid = Math.sin(Math.PI * (x - 0.2) / 0.6);
+    const r = 0.07 + 0.13 * mid * (0.6 + 0.5 * rr());
+    return { x, y: 0.64 - r * (0.5 + 1.3 * rr()), r };
+  });
+  const d = new Float32Array(S * S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = i / S, y = j / S;
+    let v = 0;
+    for (const l of lobes) { const dx = (x - l.x) / l.r, dy = (y - l.y) / l.r; v = Math.max(v, 1 - Math.sqrt(dx * dx + dy * dy) * 0.85); }
+    v *= 1 - smooth(0.6, 0.72, y); // flattish, soft base
+    v += (fbm(x * 7 + seed, y * 7) - 0.5) * 0.55 * (0.6 + 0.4 * v);
+    d[j * S + i] = v;
   }
-});
+  const c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(S, S);
+  const off = Math.round(S * 0.02);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const v = d[j * S + i];
+    const a = smooth(0.12, 0.42, v);
+    if (a <= 0) continue;
+    // self-shadow: how much more cloud lies toward the sun (up and a little left)
+    const jj = Math.max(0, j - off), ii = Math.max(0, i - (off >> 1));
+    const occ = Math.max(0, d[jj * S + ii] - v);
+    const y = j / S;
+    let lit = 1 - Math.min(1, occ * 2.2) * 0.38 - smooth(0.4, 0.68, y) * 0.22;
+    lit = Math.max(0.62, lit);
+    const k = (j * S + i) * 4;
+    img.data[k] = 255 * lit * (lit > 0.85 ? 1 : 0.95);
+    img.data[k + 1] = 255 * lit * 0.97;
+    img.data[k + 2] = Math.min(255, 255 * lit * 0.97 + (1 - lit) * 40);
+    img.data[k + 3] = 255 * a;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
 // Soft drop shadow behind each painting, after Ari's lightbox shadow.
 const shadowTex = () => canvasTex(256, (g, s) => {
   g.filter = "blur(26px)";
@@ -211,6 +255,77 @@ function makeUnderside() {
   return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
 }
 
+/* ---------- water ---------- */
+const waterTime = { value: 0 };
+let waterMat: THREE.MeshStandardMaterial | null = null;
+/** Still water: dark and clear, mirroring the sky through slow, layered ripples. */
+function getWater() {
+  if (waterMat) return waterMat;
+  // tileable ripple normals from a sum of whole-number sine waves
+  const S = 256;
+  const c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(S, S);
+  const waves = Array.from({ length: 9 }, (_, i) => ({ kx: Math.round((rand() - 0.5) * (4 + i * 2)), ky: Math.round((rand() - 0.5) * (4 + i * 2)), a: 1 / (1 + i * 0.6), p: rand() * 6.28 }));
+  const H = (x: number, y: number) => waves.reduce((h, w) => h + w.a * Math.sin(((w.kx * x + w.ky * y) / S) * Math.PI * 2 + w.p), 0);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = H(x + 1, y) - H(x - 1, y), dy = H(x, y + 1) - H(x, y - 1);
+    const n = new THREE.Vector3(-dx * 1.5, -dy * 1.5, 1).normalize();
+    const i = (y * S + x) * 4;
+    img.data[i] = (n.x * 0.5 + 0.5) * 255; img.data[i + 1] = (n.y * 0.5 + 0.5) * 255; img.data[i + 2] = (n.z * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const nm = new THREE.CanvasTexture(c);
+  nm.wrapS = nm.wrapT = THREE.RepeatWrapping;
+  nm.repeat.set(4, 4);
+  const m = new THREE.MeshStandardMaterial({ color: 0x0e2a30, roughness: 0.04, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 1.5, transparent: true, depthWrite: false });
+  // two ripple layers drifting different ways
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWT = waterTime;
+    sh.fragmentShader = "uniform float uWT;\n" + sh.fragmentShader.replace("#include <normal_fragment_maps>", `
+      vec3 n1 = texture2D(normalMap, vNormalMapUv + vec2(uWT * 0.013, uWT * 0.007)).xyz * 2.0 - 1.0;
+      vec3 n2 = texture2D(normalMap, vNormalMapUv * 1.7 + vec2(-uWT * 0.009, uWT * 0.015)).xyz * 2.0 - 1.0;
+      vec3 mapN = normalize(vec3((n1.xy + n2.xy) * normalScale, n1.z * n2.z));
+      normal = normalize(tbn * mapN);`).replace("#include <opaque_fragment>", `
+      // clear when looking down into it, a mirror at grazing angles
+      float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+      gl_FragColor = vec4(outgoingLight, mix(0.38, 0.96, fres));`);
+  };
+  waterMat = m;
+  return m;
+}
+// the floor of a pool: pale stone with a faint mosaic, tinted by the water above it
+const poolBed = new THREE.MeshStandardMaterial({ roughness: 0.85, map: (() => {
+  const t = canvasTex(256, (g, s) => {
+    const rr = mulberry32(5);
+    g.fillStyle = "#7fa8a6"; g.fillRect(0, 0, s, s);
+    const n = 16, c = s / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const l = 0.9 + rr() * 0.2;
+      g.fillStyle = `rgb(${Math.round(118 * l)},${Math.round(165 * l)},${Math.round(163 * l)})`;
+      g.fillRect(x * c + 1, y * c + 1, c - 2, c - 2);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
+  return t;
+})() });
+/** Falling water: a sheet with streaks that slide downward. */
+const fallTex = () => {
+  const t = canvasTex(128, (g, s) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, s, s);
+    const rr = mulberry32(9);
+    for (let i = 0; i < 90; i++) {
+      const x = rr() * s, w = 1 + rr() * 3, y = rr() * s, h = 20 + rr() * 60;
+      const gr = g.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, `rgba(255,255,255,${0.4 + rr() * 0.6})`); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillRect(x, y - s, w, h);
+    }
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
 /* ---------- architecture ---------- */
 const marble = new THREE.MeshStandardMaterial({ color: 0xefe7d8, roughness: 0.55 });
 const stone = new THREE.MeshStandardMaterial({ color: 0xcdbba0, roughness: 0.85 });
@@ -309,10 +424,11 @@ function makeRotunda(scene: THREE.Scene) {
   const oculus = new THREE.Mesh(new THREE.TorusGeometry(R * Math.sin(OC), 0.18, 10, 48), gold);
   oculus.rotation.x = Math.PI / 2;
   oculus.position.y = H + DRUM + R * Math.cos(OC);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.3, 0.4, 48), marble);
-  rim.position.y = 0.2;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(2.0, 48), new THREE.MeshPhongMaterial({ color: 0x24425e, shininess: 120, specular: 0xffe9c0, emissive: 0x0b1626 }));
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.36;
+  const rim = new THREE.Mesh(new THREE.LatheGeometry([[0.01, 0], [2.3, 0], [2.32, 0.38], [2.22, 0.47], [2.02, 0.46], [1.96, 0.4], [1.96, 0.08], [0.01, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 48), marble);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1.97, 48), getWater());
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.33;
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(1.96, 48), poolBed);
+  bed.rotation.x = -Math.PI / 2; bed.position.y = 0.13; g.add(bed);
   circs.push({ x: 0, z: 0, r: 2.4 });
   g.add(step, entab, roof, roofUnder, drum, dome, oculus, rim, water);
   scene.add(shadowed(g));
@@ -326,41 +442,72 @@ function makeFountain(scene: THREE.Scene) {
   const g = new THREE.Group();
   g.position.set(0, 0, 22);
   blobAt(g.position, 9.5);
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.7, 48), marble);
-  basin.position.y = 0.35;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(3.1, 48), new THREE.MeshPhongMaterial({ color: 0x2c5878, shininess: 140, specular: 0xfff0d0, emissive: 0x0c1a2a }));
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.66;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 2.2, 20), marble);
-  stem.position.y = 1.4;
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(1.2, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), marble);
-  bowl.position.y = 2.7;
-  (bowl.material as THREE.Material).side = THREE.DoubleSide;
-  g.add(basin, water, stem, bowl);
+  // basin: a moulded rim around sunken water
+  const basin = new THREE.Mesh(new THREE.LatheGeometry([
+    [0.01, 0.0], [3.55, 0.0], [3.7, 0.6], [3.6, 0.78], [3.25, 0.8], [3.05, 0.72], [3.05, 0.15], [0.01, 0.15],
+  ].map(([x, y]) => new THREE.Vector2(x, y)), 64), marble);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(3.06, 64), getWater());
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.58;
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(3.05, 64), poolBed);
+  bed.rotation.x = -Math.PI / 2; bed.position.y = 0.2; g.add(bed);
+  const stem = new THREE.Mesh(new THREE.LatheGeometry([[0.01, 0.15], [0.6, 0.15], [0.55, 0.35], [0.3, 0.6], [0.24, 1.6], [0.32, 2.1], [0.5, 2.35], [0.01, 2.35]].map(([x, y]) => new THREE.Vector2(x, y)), 32), marble);
+  const bowl = new THREE.Mesh(new THREE.LatheGeometry([[0.01, 2.3], [0.6, 2.32], [1.05, 2.5], [1.25, 2.78], [1.28, 2.86], [1.15, 2.84], [0.01, 2.75]].map(([x, y]) => new THREE.Vector2(x, y)), 48), marble);
+  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.16, 48), getWater());
+  bowlWater.rotation.x = -Math.PI / 2; bowlWater.position.y = 2.8;
+  g.add(basin, water, stem, bowl, bowlWater);
   scene.add(shadowed(g));
-  circs.push({ x: 0, z: 22, r: 3.8 });
-  // falling water
-  const N = 700;
+  water.castShadow = bowlWater.castShadow = false;
+  circs.push({ x: 0, z: 22, r: 3.9 });
+  // the bowl overflows in a thin curtain that curls down into the basin
+  const fall = fallTex();
+  const curtainMat = new THREE.MeshStandardMaterial({ color: 0xdfeefa, roughness: 0.15, transparent: true, opacity: 0.55, alphaMap: fall, depthWrite: false, side: THREE.DoubleSide });
+  const prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) { const t = i / 12; prof.push(new THREE.Vector2(1.29 + 0.42 * t ** 1.6, 2.86 - 2.28 * t)); }
+  const curtain = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), curtainMat);
+  // a slender jet rising from the bowl
+  const jetMat = curtainMat.clone();
+  jetMat.alphaMap = fall.clone(); jetMat.opacity = 0.7;
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.07, 1.1, 12, 1, true), jetMat);
+  jet.position.y = 3.35;
+  const crown = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 3.9], [0.25, 3.82], [0.45, 3.4], [0.55, 2.9]].map(([x, y]) => new THREE.Vector2(x, y)), 24), jetMat);
+  g.add(curtain, jet, crown);
+  // ripples spreading where the curtain meets the basin
+  const ringTex = canvasTex(128, (c2, sz) => {
+    const r = c2.createRadialGradient(sz / 2, sz / 2, sz * 0.36, sz / 2, sz / 2, sz / 2);
+    r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.6, "rgba(255,255,255,0.5)"); r.addColorStop(1, "rgba(255,255,255,0)");
+    c2.fillStyle = r; c2.fillRect(0, 0, sz, sz);
+  });
+  const ripples = Array.from({ length: 3 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0.3 }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.6; m.userData.o = i / 3;
+    g.add(m);
+    return m;
+  });
+  // a little spray
+  const N = 160;
   const geo = new THREE.BufferGeometry();
   const p = new Float32Array(N * 3);
   geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  const seeds = Array.from({ length: N }, () => ({ a: rand() * Math.PI * 2, s: 0.8 + rand() * 0.6, o: rand() }));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe6f4ff, size: 0.11, map: glowTex(), transparent: true, opacity: 0.85, depthWrite: false }));
+  const seeds = Array.from({ length: N }, () => ({ a: rand() * Math.PI * 2, s: 0.7 + rand() * 0.6, o: rand() }));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.03, map: glowTex(), transparent: true, opacity: 0.16, depthWrite: false }));
   pts.position.copy(g.position);
   scene.add(pts);
   return (t: number) => {
+    waterTime.value = t;
+    fall.offset.y = t * 0.9;
+    (jetMat.alphaMap as THREE.Texture).offset.y = -t * 1.3;
+    for (const r of ripples) {
+      const u = (t * 0.25 + r.userData.o) % 1;
+      const sc = 3.4 + u * 2.4;
+      r.scale.set(sc * 1.2, sc * 1.2, 1);
+      (r.material as THREE.MeshBasicMaterial).opacity = 0.28 * (1 - u);
+    }
     for (let i = 0; i < N; i++) {
       const sd = seeds[i];
-      const u = (t * 0.9 * sd.s + sd.o) % 1;
-      const jet = i % 3 === 0;
-      if (jet) { // central jet
-        const tt = u * 1.1;
-        p[i * 3] = Math.cos(sd.a) * 0.12 * tt; p[i * 3 + 2] = Math.sin(sd.a) * 0.12 * tt;
-        p[i * 3 + 1] = 2.8 + 4.2 * tt - 4.9 * tt * tt;
-      } else { // overflow from the bowl
-        const r = 1.2 + u * 0.45;
-        p[i * 3] = Math.cos(sd.a) * r; p[i * 3 + 2] = Math.sin(sd.a) * r;
-        p[i * 3 + 1] = 2.7 - u * u * 2.05;
-      }
+      const u = (t * 0.8 * sd.s + sd.o) % 1;
+      const r = 1.7 + u * 0.35;
+      p[i * 3] = Math.cos(sd.a) * r; p[i * 3 + 2] = Math.sin(sd.a) * r;
+      p[i * 3 + 1] = 0.6 + Math.sin(u * Math.PI) * 0.35;
     }
     geo.attributes.position.needsUpdate = true;
   };
@@ -825,29 +972,34 @@ function makeRocks(scene: THREE.Scene) {
 
 /* ---------- clouds the creature grazes on ---------- */
 function makeClouds(scene: THREE.Scene) {
-  const tex = puffTex();
-  type Puff = { s: THREE.Sprite; base: number; size: number; v: THREE.Vector3 };
+  const texes = [cloudTex(3), cloudTex(17), cloudTex(29), cloudTex(41)];
+  type Puff = { s: THREE.Sprite; base: number; size: number; v: THREE.Vector3; alpha: number };
   const puffs: Puff[] = [];
-  const place = (p: Puff, bank: boolean) => {
+  const centre = new THREE.Vector3();
+  const pickCentre = (bank: boolean) => {
     if (bank) {
-      // banks along the creature's orbit, for it to swim through
-      const a = rand() * Math.PI * 2, r = 150 + 28 * Math.sin(a * 3 + 0.5) + (rand() - 0.5) * 40;
-      p.s.position.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + (rand() - 0.5) * 30, Math.sin(a) * r);
-    } else {
-      const a = rand() * Math.PI * 2, r = 130 + rand() * 260;
-      p.s.position.set(Math.sin(a) * r, -90 + rand() * 140, Math.cos(a) * r);
+      const a = rand() * Math.PI * 2, r = 150 + 28 * Math.sin(a * 3 + 0.5) + (rand() - 0.5) * 30;
+      return centre.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + (rand() - 0.5) * 20, Math.sin(a) * r);
     }
-    p.v.set(0, 0, 0);
+    const a = rand() * Math.PI * 2, r = 170 + rand() * 230;
+    return centre.set(Math.sin(a) * r, -70 + rand() * 110, Math.cos(a) * r);
   };
-  for (let i = 0; i < 190; i++) {
-    const tint = new THREE.Color().setHSL(0.6 + rand() * 0.1, 0.25, 0.86 + rand() * 0.12);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: tint, transparent: true, opacity: 0.85, depthWrite: false, fog: true }));
-    const base = i < 70 ? 45 + rand() * 60 : 80 + rand() * 150;
-    const p: Puff = { s, base, size: 1, v: new THREE.Vector3() };
-    place(p, i < 70);
-    s.scale.set(base, base * 0.62, 1);
-    scene.add(s);
-    puffs.push(p);
+  // cloud masses: a few large overlapping sprites each, so they read as one billowing body
+  const masses = 34;
+  for (let k = 0; k < masses; k++) {
+    const bank = k < 12;
+    const c = pickCentre(bank).clone();
+    const n = 3 + Math.floor(rand() * 3);
+    const size = bank ? 60 + rand() * 45 : 90 + rand() * 110;
+    for (let i = 0; i < n; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texes[Math.floor(rand() * texes.length)], transparent: true, opacity: 0.95, depthWrite: false, fog: true }));
+      const base = size * (0.6 + rand() * 0.6);
+      s.position.copy(c).add(new THREE.Vector3((rand() - 0.5) * size * 0.9, (rand() - 0.3) * size * 0.25, (rand() - 0.5) * size * 0.9));
+      s.scale.set(base, base, 1);
+      s.material.rotation = (rand() - 0.5) * 0.15;
+      scene.add(s);
+      puffs.push({ s, base, size: 1, v: new THREE.Vector3(), alpha: 1 });
+    }
   }
   const to = new THREE.Vector3();
   return (head: THREE.Vector3, dir: THREE.Vector3, tail: THREE.Vector3) => {
@@ -855,26 +1007,27 @@ function makeClouds(scene: THREE.Scene) {
     for (const p of puffs) {
       to.subVectors(head, p.s.position);
       const d = to.length();
-      const ahead = -to.dot(dir) / Math.max(d, 1e-3); // > 0 when the cloud is in front of the mouth
-      if (d < 70 && ahead > -0.3) {
-        // drawn into the mouth, shrinking as it is swallowed
-        p.s.position.addScaledVector(to, 0.012 * (1 - d / 70) + 0.004);
-        p.size = Math.max(0, p.size - 0.012);
-        feeding = Math.max(feeding, 1 - d / 70);
-        if (p.size <= 0.02) {
-          // ...and puffed out again behind the tail
-          p.s.position.copy(tail).add(new THREE.Vector3((rand() - 0.5) * 6, (rand() - 0.5) * 6, (rand() - 0.5) * 6));
-          p.v.set((rand() - 0.5) * 0.06, 0.02 + rand() * 0.03, (rand() - 0.5) * 0.06).addScaledVector(dir, -0.04);
-          p.size = 0.08;
+      const ahead = -to.dot(dir) / Math.max(d, 1e-3);
+      if (d < 60 && ahead > -0.2) {
+        // drawn into the mouth, thinning as it is swallowed
+        p.s.position.addScaledVector(to, 0.01 * (1 - d / 60) + 0.003);
+        p.size = Math.max(0, p.size - 0.006);
+        feeding = Math.max(feeding, 1 - d / 60);
+        if (p.size <= 0.35) {
+          // ...and breathed out again behind the tail, as a soft wisp that slowly swells
+          p.s.position.copy(tail).add(new THREE.Vector3((rand() - 0.5) * 10, (rand() - 0.5) * 6, (rand() - 0.5) * 10));
+          p.v.set((rand() - 0.5) * 0.03, 0.01 + rand() * 0.02, (rand() - 0.5) * 0.03).addScaledVector(dir, -0.03);
+          p.size = 0.4; p.alpha = 0;
         }
       } else if (p.size < 1) {
-        p.size = Math.min(1, p.size + 0.0016);
+        p.size = Math.min(1, p.size + 0.0008);
       }
+      p.alpha = Math.min(1, p.alpha + 0.004);
       p.s.position.add(p.v);
-      p.v.multiplyScalar(0.995);
+      p.v.multiplyScalar(0.997);
       const k = p.base * p.size;
-      p.s.scale.set(k, k * 0.62, 1);
-      (p.s.material as THREE.SpriteMaterial).opacity = 0.6 + Math.max(0, 1 - d / 260) * 0.3;
+      p.s.scale.set(k, k, 1);
+      (p.s.material as THREE.SpriteMaterial).opacity = 0.95 * p.alpha * smooth(0.35, 0.7, p.size);
     }
     return feeding;
   };
@@ -882,49 +1035,50 @@ function makeClouds(scene: THREE.Scene) {
 
 /* ---------- the great glowing worm ---------- */
 /** A hand-built mouth: a flared glowing lip, rings of inward-pointing teeth, and a throat that glows from deep inside. Local +z faces forward. */
-function makeMouth(bodyR: number) {
+function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const g = new THREE.Group();
-  const R = bodyR * 1.18;
+  const R = bodyR * 1.07;
   const axisToZ = (geo: THREE.BufferGeometry) => geo.rotateX(Math.PI / 2); // lathe axis (y) to z
-  // flared lip: a bell from the body out to a rolled rim
-  const bell = axisToZ(new THREE.LatheGeometry([
-    new THREE.Vector2(bodyR * 0.98, -4), new THREE.Vector2(bodyR * 1.02, -2), new THREE.Vector2(R * 0.98, -0.4), new THREE.Vector2(R * 1.06, 0.3),
-  ], 48));
-  const lipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.5, 0.24), fog: false, side: THREE.DoubleSide });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.02, R * 0.09, 12, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 0.68, 0.38), fog: false }));
-  rim.position.z = 0.3;
-  // throat: dark rose at the lip, brightening to a hot core far inside
+  const withAlong = (geo: THREE.BufferGeometry, v = 0) => {
+    geo.setAttribute("along", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(v), 1));
+    return geo;
+  };
+  // a gentle flare out to a rounded lip, in the body's own skin
+  const bell = withAlong(axisToZ(new THREE.LatheGeometry([
+    new THREE.Vector2(bodyR * 0.99, -3), new THREE.Vector2(bodyR * 1.0, -1.5), new THREE.Vector2(R * 0.99, -0.3), new THREE.Vector2(R, 0.25),
+  ], 48)));
+  const rim = new THREE.Mesh(withAlong(new THREE.TorusGeometry(R * 0.97, R * 0.06, 10, 64)), bodyMat);
+  rim.position.z = 0.25;
+  // throat: the skin darkening inward, warming to a soft glow far inside
   const prof: THREE.Vector2[] = [];
-  for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(R * (0.97 - 0.85 * t ** 0.8) + 0.05, 0.2 - t * 12)); }
+  for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(R * (0.95 - 0.8 * t ** 0.8) + 0.05, 0.15 - t * 12)); }
   const throat = axisToZ(new THREE.LatheGeometry(prof, 40));
   const tp = throat.attributes.position as THREE.BufferAttribute;
   const tc = new Float32Array(tp.count * 3);
   for (let i = 0; i < tp.count; i++) {
     const d = Math.min(1, Math.max(0, -tp.getZ(i) / 12));
-    const c = new THREE.Color(0.22, 0.05, 0.1).lerp(new THREE.Color(0.55, 0.12, 0.12), smooth(0, 0.5, d)).lerp(new THREE.Color(1.6, 0.95, 0.45), smooth(0.6, 1, d));
+    const c = new THREE.Color(0.62, 0.36, 0.18).lerp(new THREE.Color(0.30, 0.15, 0.08), smooth(0, 0.45, d)).lerp(new THREE.Color(0.95, 0.6, 0.3), smooth(0.65, 1, d));
     tc.set([c.r, c.g, c.b], i * 3);
   }
   throat.setAttribute("color", new THREE.BufferAttribute(tc, 3));
   const throatMesh = new THREE.Mesh(throat, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
-  // three rings of teeth, angled in toward the throat
-  const toothGeo = new THREE.ConeGeometry(0.42, 1.9, 7).translate(0, 0.95, 0);
-  const rings = [{ n: 30, r: R * 0.95, z: 0.1, s: 1.3 }, { n: 24, r: R * 0.8, z: -1.6, s: 1.05 }, { n: 18, r: R * 0.62, z: -3.4, s: 0.85 }];
+  // two quiet rings of small teeth, the colour of the skin
+  const toothGeo = new THREE.ConeGeometry(0.3, 1.1, 6).translate(0, 0.55, 0);
+  const rings = [{ n: 26, r: R * 0.9, z: -0.2, s: 1 }, { n: 20, r: R * 0.74, z: -1.8, s: 0.8 }];
   const total = rings.reduce((a, b) => a + b.n, 0);
-  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.86, 0.78, 0.66), fog: false }), total);
+  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.62, 0.38), fog: false }), total);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let k = 0;
   rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.n; i++) {
       const a = ((i + (ri % 2) * 0.5) / ring.n) * Math.PI * 2;
-      // point toward the axis, leaning back into the mouth
-      e.set(-0.55, 0, a + Math.PI / 2, "ZXY");
+      e.set(-0.9, 0, a + Math.PI / 2, "ZXY");
       q.setFromEuler(e);
       m.compose(new THREE.Vector3(Math.cos(a) * ring.r, Math.sin(a) * ring.r, ring.z), q, new THREE.Vector3(ring.s, ring.s, ring.s));
       teeth.setMatrixAt(k++, m);
     }
   });
-  teeth.frustumCulled = false;
-  g.add(new THREE.Mesh(bell, lipMat), rim, throatMesh, teeth);
+  g.add(new THREE.Mesh(bell, bodyMat), rim, throatMesh, teeth);
   g.traverse((o) => (o.frustumCulled = false));
   return g;
 }
@@ -994,7 +1148,10 @@ function makeWorm(scene: THREE.Scene) {
   const head = new THREE.Vector3(), mid = new THREE.Vector3(), tail = new THREE.Vector3(), headDir = new THREE.Vector3(), sunPath = new THREE.Vector3();
   const Z = new THREE.Vector3(0, 0, 1);
   let feeding = 0;
-  const mouth = makeMouth(radius(0));
+  const mouthMat = mat.clone();
+  mouthMat.side = THREE.DoubleSide;
+  mouthMat.uniforms = mat.uniforms; // share time and glow with the body
+  const mouth = makeMouth(radius(0), mouthMat);
   scene.add(mouth);
   return (time: number) => {
     const a0 = (time / PERIOD) * Math.PI * 2 + 0.6;
@@ -1033,7 +1190,7 @@ function makeWorm(scene: THREE.Scene) {
     mouth.position.copy(P[0]);
     mouth.quaternion.setFromUnitVectors(Z, headDir);
     mouth.rotateZ(time * 0.05);
-    const open = 1 + 0.1 * Math.sin(time * 0.35) + feeding * 0.15;
+    const open = 1 + 0.05 * Math.sin(time * 0.35) + feeding * 0.08;
     mouth.scale.set(open, open, 1);
     // light path for the sun: the same orbit without the wiggles, so shadows move smoothly
     const am = a0 - Math.floor(N / 3) * SPACING;
