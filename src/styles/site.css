@@ -107,7 +107,7 @@ p { margin: 0 0 1.1em; }
 /* ===== Page hero ===== */
 .page-hero {
   position: relative; overflow: hidden; text-align: center; color: var(--cream-2);
-  min-height: 46vh; display: flex; align-items: center; justify-content: center;
+  min-height: 46vh; display: flex; align-items: center; justify-content: center; z-index: 2;
   padding: 8rem 2rem 5rem;
   background: linear-gradient(135deg, var(--ink) 0%, var(--brown) 70%, var(--ink) 100%);
 }
