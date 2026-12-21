@@ -20,7 +20,7 @@ const rotunda = [...sized].sort((p, q) => area(q) - area(p)).slice(0, 15);
 const inRot = new Set(rotunda.map((x) => x.a.id));
 const avail = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) === "available");
 const more = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) !== "available").sort((p, q) => area(q) - area(p));
-const garden = [...avail, ...more].slice(0, 24);
+const garden = [...avail, ...more].slice(0, 26);
 
 const pack = (x: (typeof sized)[number]) => {
   const st = status(x.a);
