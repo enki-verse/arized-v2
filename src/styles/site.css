@@ -193,3 +193,4 @@ input, textarea, select { font: inherit; }
 
 /* Auction archive */
 .result { font-size: 13px; color: var(--muted); }
+.prose img[alt="Ari Zed Logo"] { width: 80px; margin: 48px auto; opacity: 0.8; }
