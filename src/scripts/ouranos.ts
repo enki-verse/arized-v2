@@ -16,6 +16,7 @@ import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
 import { makeCount } from "./ouranos/count";
+import { makeLife } from "./ouranos/life";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -1828,11 +1829,12 @@ function makeFlowers(scene: THREE.Scene, count: number) {
   for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);
   const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), 0.05, 0.45));
   const kinds = [0xc8402e, 0xf4f0e4, 0x6a84cc, 0xe8c23a, 0xa48ac8, 0xe9a0b4];
-  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
+  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [], patches: [number, number][] = [];
   for (let tries = 0; tries < 6000 && ms.length < count; tries++) {
     const [cx, cz] = somewhere();
     if (Math.hypot(cx, cz) < COL_R + 4 || edge(cx, cz) < 3 || isPath(cx, cz) || inHall(cx, cz, 2)) continue;
     const kind = new THREE.Color(kinds[Math.floor(rand() * kinds.length)]);
+    patches.push([cx, cz]);
     const n = 15 + Math.floor(rand() * 40), spread = 1.5 + rand() * 2.5;
     for (let i = 0; i < n && ms.length < count; i++) {
       const d = spread * Math.sqrt(rand()), b = rand() * Math.PI * 2;
@@ -1847,6 +1849,7 @@ function makeFlowers(scene: THREE.Scene, count: number) {
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.receiveShadow = true;
   scene.add(im);
+  return patches;
 }
 
 let plantUpdate: (cam: THREE.PerspectiveCamera) => void = () => {};
@@ -1874,7 +1877,9 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   }
   // an avenue of old olive trees along the approach
   const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [];
-  const plant = (list: THREE.Matrix4[], x: number, z: number, s: number, y = groundH(x, z) - 0.05) =>
+  /** The lowest ground around a trunk, so that its foot never stands clear of a slope. */
+  const footing = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => groundH(x + Math.sin(k * 0.785) * r, z + Math.cos(k * 0.785) * r)));
+  const plant = (list: THREE.Matrix4[], x: number, z: number, s: number, y = footing(x, z, 0.32 * s) - 0.06) =>
     list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.95 + rand() * 0.15), s)));
   for (const [i, z] of [HALL_Z + 16, HALL_Z + 22.5, HALL_Z + 29].entries()) for (const side of [-1, 1]) {
     const x = side * (6.2 + rand() * 0.6);
@@ -2025,6 +2030,7 @@ function wormPath(a: number, out: THREE.Vector3) {
   const r = 150 + 28 * Math.sin(a * 3 + 0.5);
   return out.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + 8 * Math.sin(a * 7), Math.sin(a) * r);
 }
+const cloudTime = { value: 0 };
 function makeClouds(scene: THREE.Scene) {
   const tl = new THREE.TextureLoader();
   const waits: Promise<unknown>[] = [];
@@ -2048,9 +2054,19 @@ function makeClouds(scene: THREE.Scene) {
       {
         vec4 leant = projectionMatrix * vec4(mvPosition.xyz * max(0.2, 1.0 - ${lean.toFixed(1)} / length(mvPosition.xyz)), 1.0);
         gl_Position.z = leant.z / leant.w * gl_Position.w;
+        vSky = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      }`);
+      // the light on the clouds wanders: slow patches of cool shade cross the bright white
+      sh.uniforms.uSkyT = cloudTime;
+      sh.vertexShader = "varying vec3 vSky;\n" + sh.vertexShader;
+      sh.fragmentShader = "varying vec3 vSky; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      {
+        vec3 k = vSky * 0.021 + vec3(uSkyT * 0.012, 0.0, uSkyT * 0.009);
+        float shade = 0.5 + 0.5 * sin(k.x + 1.7 * sin(k.z * 0.8)) * sin(k.z + 1.3 * sin(k.x * 0.7) + k.y * 1.6);
+        diffuseColor.rgb *= mix(vec3(0.80, 0.85, 0.94), vec3(1.03, 1.01, 0.98), smoothstep(0.12, 0.8, shade));
       }`);
     };
-    mat.customProgramCacheKey = () => "cloud" + lean;
+    mat.customProgramCacheKey = () => "cloud" + lean; // (the light below is the same for all)
     const s = new THREE.Mesh(quad, mat);
     s.userData.cloud = true;
     s.position.copy(at); s.scale.set(size * CLOUD_ASPECT, size, 1); s.lookAt(origin);
@@ -2132,8 +2148,11 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const g = new THREE.Group();
   const R = bodyR * 1.07;
   const axisToZ = (geo: THREE.BufferGeometry) => geo.rotateX(Math.PI / 2); // lathe axis (y) to z
-  const withAlong = (geo: THREE.BufferGeometry, v = 0) => {
-    geo.setAttribute("along", new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(v), 1));
+  const withAlong = (geo: THREE.BufferGeometry, ahead = 0) => { // where each point lies along the body, so that the hide runs on without a break
+    geo.setAttribute("along", new THREE.BufferAttribute(Float32Array.from({ length: geo.attributes.position.count }, (_, i) => -(geo.attributes.position.getZ(i) + ahead) / 268), 1));
+    const p = geo.attributes.position, a = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { const l = Math.hypot(p.getX(i), p.getY(i)) || 1; a.set([p.getX(i) / l, p.getY(i) / l], i * 2); }
+    geo.setAttribute("round", new THREE.BufferAttribute(a, 2));
     return geo;
   };
   // a gentle flare out to a rounded lip, in the body's own skin
@@ -2145,13 +2164,14 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   // throat: the skin darkening inward, warming to a soft glow far inside
   const prof: THREE.Vector2[] = [];
   for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(R * (0.95 - 0.8 * t ** 0.8) + 0.05, 0.15 - t * 12)); }
+  prof.push(new THREE.Vector2(0.01, -12.6));
   const throat = axisToZ(new THREE.LatheGeometry(prof, 40));
   const tp = throat.attributes.position as THREE.BufferAttribute;
   const tc = new Float32Array(tp.count * 3);
   for (let i = 0; i < tp.count; i++) {
     const d = Math.min(1, Math.max(0, -tp.getZ(i) / 12));
     const c = new THREE.Color(0.9, 0.6, 0.33).lerp(new THREE.Color(0.78, 0.5, 0.27), smooth(0, 0.5, d)).lerp(new THREE.Color(0.98, 0.7, 0.4), smooth(0.6, 1, d));
-    tc.set([c.r, c.g, c.b], i * 3);
+    c.multiplyScalar(0.72); tc.set([c.r, c.g, c.b], i * 3);
   }
   throat.setAttribute("color", new THREE.BufferAttribute(tc, 3));
   const throatMesh = new THREE.Mesh(throat, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
@@ -2159,7 +2179,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const toothGeo = new THREE.ConeGeometry(0.3, 1.1, 6).translate(0, 0.55, 0);
   const rings = [{ n: 26, r: R * 0.9, z: -0.2, s: 1 }, { n: 20, r: R * 0.74, z: -1.8, s: 0.8 }];
   const total = rings.reduce((a, b) => a + b.n, 0);
-  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.72, 0.46), fog: false }), total);
+  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.78, 0.6, 0.4), fog: false }), total);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let k = 0;
   rings.forEach((ring, ri) => {
@@ -2176,59 +2196,72 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   return g;
 }
 
-function makeWorm(scene: THREE.Scene) {
-  const N = 160, M = 20; // rings along the body, vertices around each ring
+function makeWorm(scene: THREE.Scene, M: number) {
+  const N = 160; // rings along the body, vertices around each ring
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array((N * M + 2) * 3);
   const nor = new Float32Array((N * M + 2) * 3);
-  const along = new Float32Array(N * M + 2);
+  const along = new Float32Array(N * M + 2), round = new Float32Array((N * M + 2) * 2);
   const idx: number[] = [];
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < M; j++) {
     const a = i * M + j, b = i * M + ((j + 1) % M), c = (i + 1) * M + j, d = (i + 1) * M + ((j + 1) % M);
-    idx.push(a, c, b, b, c, d);
+    idx.push(a, b, c, b, d, c);
   }
   const HEAD = N * M, TAIL = N * M + 1;
-  for (let j = 0; j < M; j++) { idx.push(HEAD, j, (j + 1) % M); idx.push(TAIL, (N - 1) * M + ((j + 1) % M), (N - 1) * M + j); }
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) along[i * M + j] = i / (N - 1);
+  for (let j = 0; j < M; j++) { idx.push(TAIL, (N - 1) * M + j, (N - 1) * M + ((j + 1) % M)); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { along[i * M + j] = i / (N - 1); const th = (j / M) * Math.PI * 2; round.set([Math.cos(th), Math.sin(th)], (i * M + j) * 2); }
   along[HEAD] = 0; along[TAIL] = 1;
   geo.setIndex(idx);
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   geo.setAttribute("along", new THREE.BufferAttribute(along, 1));
+  geo.setAttribute("round", new THREE.BufferAttribute(round, 2));
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
-      attribute float along; varying float vAlong; varying vec3 vN; varying vec3 vView; varying vec3 vWN; varying vec3 vWP;
-      void main(){ vAlong = along; vec4 mv = modelViewMatrix * vec4(position,1.0);
-        vWN = normalize(mat3(modelMatrix) * normal); vWP = (modelMatrix * vec4(position,1.0)).xyz;
-        vN = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      attribute float along; attribute vec2 round; varying float vAlong; varying vec3 vSkin; varying vec3 vWN; varying vec3 vWP;
+      void main(){ vAlong = along; vWN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vWP = w.xyz;
+        float r = 1.3 + 7.2 * pow(max(1.0 - along, 0.0), 0.75);
+        vSkin = vec3(along * 268.0, round * r); // a place on the hide that moves with the body
+        gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      varying float vAlong; varying vec3 vN; varying vec3 vView; varying vec3 vWN; varying vec3 vWP; uniform float uTime;
+      varying float vAlong; varying vec3 vSkin; varying vec3 vWN; varying vec3 vWP; uniform float uTime;
+      float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
       void main(){
-        vec3 n = normalize(vWN);
-        float facing = clamp(dot(normalize(vN), normalize(vView)), 0.0, 1.0);
-        // segments: soft ridges with darker grooves between them
-        float seg = fract(vAlong * 40.0);
-        float groove = smoothstep(0.0, 0.18, seg) * smoothstep(1.0, 0.8, seg);
-        // a darker, mottled back and a pale glowing belly
-        float back = smoothstep(-0.35, 0.7, n.y);
-        float mott = 0.5 + 0.5 * sin(vWP.x * 0.9 + sin(vWP.z * 0.7) * 2.0) * sin(vWP.y * 1.1 + vWP.z * 0.5);
-        vec3 belly = vec3(0.92, 0.6, 0.32);
-        vec3 hide = mix(vec3(0.62, 0.38, 0.2), vec3(0.5, 0.3, 0.17), mott);
+        vec3 n = normalize(vWN), v = normalize(cameraPosition - vWP);
+        float px = length(fwidth(vSkin)); // how much hide one pixel covers: fine marks fade before they shimmer
+        // overlapping rings: each rises to a rounded edge and tucks under the next
+        float wob = n3(vSkin * 0.22) * 1.4, x = (vSkin.x + wob) / 6.7, seg = fract(x);
+        float ring = smoothstep(0.0, 0.62, seg) * (1.0 - smoothstep(0.86, 1.0, seg));
+        // wrinkles running round the body, broken up along their length, and a pebbled grain
+        float w1 = 1.0 - abs(2.0 * n3(vec3(vSkin.x * 1.5, vSkin.yz * 0.28)) - 1.0), w2 = 1.0 - abs(2.0 * n3(vec3(vSkin.x * 3.6 + 9.0, vSkin.yz * 0.8)) - 1.0);
+        float f1 = 1.0 - smoothstep(0.15, 0.7, px), f2 = 1.0 - smoothstep(0.06, 0.28, px), f3 = 1.0 - smoothstep(0.03, 0.14, px);
+        float grain = n3(vSkin * 5.5);
+        float hgt = 0.62 * ring + (0.16 * w1 * w1 * f1 + 0.07 * w2 * w2 * f2) * (1.0 - 0.45 * ring) + 0.035 * grain * f3;
+        // tilt the surface by the slope of that height
+        vec3 dpx = dFdx(vWP), dpy = dFdy(vWP), r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
+        vec3 b = normalize(abs(det) * n - sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2) * 1.15);
+        if (dot(b, v) < -0.2) b = n;
+        float back = smoothstep(-0.45, 0.6, n.y + 0.25 * (n3(vSkin * 0.35) - 0.5));
+        float mott = n3(vSkin * vec3(0.16, 0.3, 0.3)) * 0.65 + n3(vSkin * vec3(0.5, 0.9, 0.9)) * 0.35;
+        vec3 hide = mix(vec3(0.60, 0.37, 0.205), vec3(0.42, 0.235, 0.125), smoothstep(0.3, 0.75, mott)), belly = vec3(0.86, 0.62, 0.40);
         vec3 col = mix(belly, hide, back);
-        // light from the open sky above, wrapped softly
-        float lam = 0.5 + 0.5 * dot(n, normalize(vec3(0.3, 1.0, 0.2)));
-        col *= (0.55 + 0.55 * lam) * (0.72 + 0.28 * groove);
-        // slow waves of light travelling down the body, strongest on the belly
-        float pulse = 0.5 + 0.5 * sin(vAlong * 18.0 - uTime * 0.7);
-        col += vec3(1.0, 0.72, 0.42) * (1.0 - back) * (0.15 + 0.35 * pulse) * groove;
-        col += vec3(1.0, 0.75, 0.5) * pow(1.0 - facing, 3.0) * 0.28;
-        // the tail cools into a softer, bluer light
-        col = mix(col, vec3(0.62, 0.72, 0.95) * (0.7 + 0.4 * lam), smoothstep(0.55, 1.0, vAlong) * 0.55);
-        gl_FragColor = vec4(col, 1.0);
+        col = mix(col, col * vec3(0.55, 0.44, 0.38), (1.0 - ring) * 0.75); // darker in the folds
+        col *= 0.9 + 0.2 * mix(0.5, grain, f3);
+        // the fixed sun, the sky above and white cloud below
+        vec3 sun = SUN; float d = dot(b, sun), lit = smoothstep(-0.18, 0.95, d);
+        vec3 light = vec3(1.0, 0.86, 0.66) * lit + mix(vec3(0.42, 0.40, 0.40), vec3(0.30, 0.38, 0.50), 0.5 + 0.5 * b.y) * (0.55 + 0.45 * ring);
+        float rim = pow(1.0 - clamp(dot(b, v), 0.0, 1.0), 3.0);
+        vec3 c = col * light + vec3(1.0, 0.48, 0.22) * smoothstep(-0.5, 0.15, d) * (1.0 - smoothstep(0.1, 0.55, d)) * 0.10 * (1.2 - back); // light seeping through where it turns away
+        vec3 hv = normalize(sun + v); c += vec3(1.0, 0.93, 0.82) * pow(max(dot(b, hv), 0.0), 22.0) * 0.10 * ring * lit; c += vec3(0.75, 0.86, 1.0) * rim * 0.13;
+        // the air between
+        c = mix(c, vec3(0.60, 0.69, 0.80), 0.30 * smoothstep(60.0, 320.0, distance(cameraPosition, vWP)) + 0.18 * smoothstep(0.6, 1.0, vAlong));
+        gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }`,
+      }`.replace("SUN", `vec3(${SUN_DIR.clone().normalize().toArray().map((q) => q.toFixed(4)).join(", ")})`),
   });
   const body = new THREE.Mesh(geo, mat);
   body.frustumCulled = false;
@@ -2404,11 +2437,12 @@ export function start() {
   const treesReady = makePlants(scene, fancy);
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
   const grass = makeGrass(scene, fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15);
-  makeFlowers(scene, fancy ? 3500 : 1800);
+  const patches = makeFlowers(scene, fancy ? 3500 : 1800);
+  const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
   makeClouds(scene);
   const birds = makeBirds(scene);
-  const worm = makeWorm(scene);
+  const worm = makeWorm(scene, fancy ? 48 : 28);
 
   // paintings
   const loader = new THREE.TextureLoader();
@@ -2887,6 +2921,8 @@ export function start() {
     plantUpdate(camera);
     rocks(t);
     birds(t);
+    life(t, camera.position);
+    cloudTime.value = t;
   };
 
   const resize = () => {
@@ -2933,6 +2969,7 @@ export function start() {
       look: () => ({ ...near.state, travelling: near.travelling, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, work: (near.face?.userData.work as Work | undefined)?.id, pos: [pos.x, pos.z].map((v) => +v.toFixed(2)) }),
       route: (a: P2, b: P2) => nav.route(a, b),
       islands: () => nav.islands(), near: (x: number, z: number, r = 4) => circs.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), free: (x: number, z: number) => [nav.free(x, z), +walkH(x, z).toFixed(2)],
+      patch: () => patches.slice(0, 8),
       stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,

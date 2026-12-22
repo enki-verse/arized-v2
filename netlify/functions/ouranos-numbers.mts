@@ -46,7 +46,7 @@ export default async (req: Request) => {
   }
   if (req.method !== "GET") return new Response(null, { status: 405 });
   const pass = process.env.OURANOS_NUMBERS_PASSWORD;
-  if (!pass) return Response.json({ error: "unset" }, { status: 503 });
+  if (!pass) return Response.json({ error: "unset", counting: await store.get(today()).then(() => true, () => false) });
   if (!same(req.headers.get("x-password") ?? "", pass)) return Response.json({ error: "password" }, { status: 401 });
   const days = await Promise.all(Array.from({ length: 90 }, async (_, i) => ({ day: today(i), ...((await store.get(today(i), { type: "json" })) as Day | null) })));
   return Response.json(days.filter((d) => "visits" in d), { headers: { "Cache-Control": "no-store" } });

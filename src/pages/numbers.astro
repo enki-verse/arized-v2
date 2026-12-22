@@ -50,8 +50,9 @@ const names = Object.fromEntries(artworks.filter((a) => hanging.has(a.id)).map((
     $("nForm").addEventListener("submit", async (e) => {
       e.preventDefault(); $("nSaid").textContent = "Loading…";
       const r = await fetch("/api/ouranos-numbers", { headers: { "x-password": ($("nPass") as HTMLInputElement).value } }).catch(() => null);
-      if (r?.ok) { days = await r.json(); $("nSaid").textContent = ""; $("nForm").hidden = true; $("nOut").hidden = false; show(); return; }
-      $("nSaid").textContent = r?.status === 401 ? "That password is not right." : r?.status === 503 ? "No password has been set in Netlify yet." : "The numbers could not be loaded. Please try again.";
+      const got = r?.ok ? await r.json() : null;
+      if (Array.isArray(got)) { days = got; $("nSaid").textContent = ""; $("nForm").hidden = true; $("nOut").hidden = false; show(); return; }
+      $("nSaid").textContent = r?.status === 401 ? "That password is not right." : got?.error === "unset" ? "No password has been set in Netlify yet." : "The numbers could not be loaded. Please try again.";
     });
   </script>
 </Base>
