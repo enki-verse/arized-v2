@@ -1,0 +1,10 @@
+{
+  // Live openings for Ouranos. Deploy: npx wrangler deploy, then npx wrangler secret put HOST_KEY
+  "name": "ouranos-live",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "vars": { "ORIGINS": "https://arized-v2.netlify.app,https://beta.arized.art,https://arized.art" },
+  "durable_objects": { "bindings": [{ "name": "OPENING", "class_name": "Opening" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Opening"] }],
+  "ratelimits": [{ "name": "KNOCKS", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }]
+}

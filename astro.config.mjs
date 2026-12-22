@@ -4,5 +4,5 @@ import sitemap from "@astrojs/sitemap";
 export default defineConfig({
   site: "https://arized.art",
   devToolbar: { enabled: false },
-  integrations: [sitemap({ filter: (page) => !/\/(thanks|numbers)/.test(page) })],
+  integrations: [sitemap({ filter: (page) => !/\/(thanks|numbers|host)/.test(page) })],
 });

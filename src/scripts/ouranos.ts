@@ -17,6 +17,8 @@ import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
 import { makeCount } from "./ouranos/count";
 import { makeLife } from "./ouranos/life";
+import { makeOpening } from "./ouranos/opening";
+import { LIVE_URL } from "../lib/live";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -2575,6 +2577,7 @@ export function start() {
   const look = (dx: number, dy: number, k: number) => {
     yaw -= dx * k * settings.speed;
     pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * k * settings.speed));
+    turnTo = null;
     if (stroll) stroll.steer = false; // the visitor is looking around for themselves
   };
   addEventListener("mousemove", (e) => { if (locked) look(e.movementX, e.movementY, 0.0022); });
@@ -2699,12 +2702,13 @@ export function start() {
     onClose() {
       document.body.classList.remove("close");
       tour = null; ask.shut();
+      if (!guided) opening?.own();
       lHint.textContent = hints[0]; lLink.textContent = "View painting";
       showLabel(null);
       lock();
     },
   });
-  const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (f) near.open(f, record); };
+  const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (record) opening?.own(); if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
   addEventListener("popstate", () => {
@@ -2749,6 +2753,7 @@ export function start() {
   const DWELL = 9;
   function onward(by: number) {
     const now = near.face; if (!now) return;
+    if (!tour) opening?.own();
     if (tour) {
       if (by > 0 && tour.at === tour.stops.length - 1) { near.close(); return; } // the tour ends where it stands
       tour.at = Math.max(0, tour.at + by); if (tour.stops[tour.at] !== now) near.go(tour.stops[tour.at]);
@@ -2760,6 +2765,7 @@ export function start() {
   function startTour() {
     if (tour || !started) return;
     hud.shut();
+    opening?.own();
     const stops = highlights.map((o) => o.f);
     count.add("tours");
     tour = { stops, at: Math.max(0, near.face ? stops.indexOf(near.face) : 0) };
@@ -2769,6 +2775,34 @@ export function start() {
   const count = makeCount(!shotMode && location.hostname !== "localhost");
   const ask = makeAsk({ onSent: () => count.add("enquiries") });
   document.getElementById("lAsk")!.addEventListener("click", () => { const w = near.face?.userData.work as Work | undefined; if (w) ask.open(w); });
+
+  /* a live opening, when the visitor came by its link */
+  const code = params.get("opening") ?? "", liveAt = (shotMode && params.get("live")) || LIVE_URL;
+  let guided = false; // the host is moving this visitor, not the visitor
+  const opening = liveAt && /^[a-z0-9]{10}$/.test(code) ? makeOpening({
+    url: liveAt, code, scene, eye: (x, z) => walkH(x, z) + EYE,
+    me: () => { const p = near.away ? camera.position : pos; return { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) }; },
+    look(id) {
+      if (hud.shown || ask.shown) return;
+      const w = byId(id ?? undefined); stroll = null; tour = null; guided = true;
+      if (w) near.go(faceOf(w)!, false); else if (near.on) near.close(false);
+      guided = false;
+    },
+    walkBeside([x, z], facing, by) {
+      if (near.away || hud.shown) return;
+      // a loose half circle behind the host, looking the same way
+      const a = facing + ((by % 5) - 2) * 0.5, d = 1.9 + (Math.floor(by / 5) % 3) * 0.7, to = nav.stand(x + Math.sin(a) * d, z + Math.cos(a) * d), path = nav.route([pos.x, pos.z], to);
+      if (path) stroll = { path, i: 1, steer: true, idle: 0, quiet: true, facing };
+    },
+    stop: () => { stroll = null; },
+    face: (id) => { const w = byId(id); return w && faceOf(w); }, looking: () => (near.on ? (near.face!.userData.work as Work).id : null),
+  }) : null;
+  canvas.addEventListener("pointermove", (e) => {
+    if (!opening?.hosting || !near.on || near.travelling) return;
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+    const h = ray.intersectObject(near.face!, false)[0];
+    if (h?.uv) opening.pointing(h.uv.x - 0.5, h.uv.y - 0.5); else opening.pointing();
+  });
 
   /* the map */
   const places: Place[] = [
@@ -2780,7 +2814,7 @@ export function start() {
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
   const hud = makeHud({
     settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
-    goTo(p) { stroll = null; pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
+    goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
   document.getElementById("mapBtn")!.addEventListener("click", openMap);
@@ -2797,7 +2831,7 @@ export function start() {
   });
 
   /* on a phone, tap the ground to walk there */
-  let stroll: { path: P2[]; i: number; steer: boolean; idle: number } | null = null;
+  let stroll: { path: P2[]; i: number; steer: boolean; idle: number; quiet?: boolean; facing?: number } | null = null;
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 3; scene.add(marker);
   function walkTo(x: number, y: number) {
@@ -2809,6 +2843,7 @@ export function start() {
       if (edge(p.x, p.z) < 1.2 || hidden(d - 0.3)) return;
       const to = nav.stand(p.x, p.z), path = nav.route([pos.x, pos.z], to);
       if (!path) return;
+      opening?.own();
       stroll = { path, i: 1, steer: true, idle: 0 };
       marker.position.set(to[0], walkH(to[0], to[1]) + 0.06, to[1]); marker.visible = true;
       return;
@@ -2825,6 +2860,7 @@ export function start() {
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);
+    setTimeout(() => opening?.begin(), 600);
     const back = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
     const sent = byId(decodeURIComponent(location.hash.slice(1))); // or following a link to a painting: start in front of it
     if (sent && !back) history.replaceState(null, "", location.pathname + location.search);
@@ -2860,6 +2896,7 @@ export function start() {
     }
   };
   const t0 = 40;
+  let turnTo: number | null = null; // a way to end up facing after a walk
   const fwdV = new THREE.Vector3(), sideV = new THREE.Vector3();
   let bob = 0;
   const step = (dt: number) => {
@@ -2871,11 +2908,11 @@ export function start() {
     if (keys.has("ArrowLeft")) yaw += dt * 1.8;
     if (keys.has("ArrowRight")) yaw -= dt * 1.8;
     if (keys.has("ShiftLeft") || keys.has("ShiftRight")) run = true;
-    if (f || s) stroll = null; // taking over by hand
+    if (f || s) { stroll = null; opening?.own(); } // taking over by hand
     if (stroll) {
       let [x, z] = stroll.path[stroll.i];
       if (Math.hypot(x - pos.x, z - pos.z) < (stroll.i < stroll.path.length - 1 ? 0.6 : 0.2) || stroll.idle > 0.7) {
-        if (++stroll.i >= stroll.path.length || stroll.idle > 0.7) stroll = null; else [x, z] = stroll.path[stroll.i];
+        if (++stroll.i >= stroll.path.length || stroll.idle > 0.7) { turnTo = stroll.steer ? stroll.facing ?? null : null; stroll = null; } else [x, z] = stroll.path[stroll.i];
       }
       if (stroll) {
         const dir = Math.atan2(pos.x - x, pos.z - z), turn = Math.atan2(Math.sin(dir - yaw), Math.cos(dir - yaw));
@@ -2884,7 +2921,8 @@ export function start() {
         f = Math.cos(turn) * go; s = -Math.sin(turn) * go;
       }
     }
-    marker.visible = !!stroll;
+    if (turnTo !== null) { const d = Math.atan2(Math.sin(turnTo - yaw), Math.cos(turnTo - yaw)); yaw += d * (1 - Math.exp(-dt * 2.5)); if (Math.abs(d) < 0.02 || stroll || f || s) turnTo = null; }
+    marker.visible = !!stroll && !stroll.quiet;
     const l = Math.hypot(f, s);
     if (l > 1) { f /= l; s /= l; }
     const speed = run ? 8 : 4;
@@ -2950,6 +2988,7 @@ export function start() {
     hud.tick(!started || near.away || hud.shown);
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
+    opening?.update(performance.now() / 1000, dt);
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
   if (shotMode) {
@@ -2974,7 +3013,7 @@ export function start() {
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
-      counted: () => count.peek(),
+      turn: (by: number) => { yaw += by; }, counted: () => count.peek(), opening: () => opening?.state(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
       map() {
         const c = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(MAP.span / 2 / 1400)), 1, 100, 1700), fog = scene.fog;

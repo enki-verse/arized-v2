@@ -120,6 +120,12 @@ const data = {
       .ask.sent > :is(label, .send) { display: none; }
       .hp { position: absolute; left: -9999px; }
       @media (max-width: 720px) { .ask { right: 16px; top: 16px; transform: none; } }
+      .live { position: fixed; top: max(72px, calc(env(safe-area-inset-top) + 56px)); left: 50%; transform: translateX(-50%); z-index: 9; display: none; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 8px 10px 8px 18px; border-radius: 999px; background: rgba(20, 12, 40, 0.7); color: #fff; font-size: 0.85rem; line-height: 1.35; }
+      .live.show { display: flex; }
+      .live span { padding: 6px 8px 6px 0; }
+      .live button { font: 500 0.78rem "Space Grotesk", sans-serif; color: #2c1810; background: #ffe2ad; border: 0; border-radius: 999px; padding: 10px 14px; white-space: nowrap; cursor: pointer; }
+      @media (min-width: 900px) { .live { top: 16px; } }
+      @media (max-width: 720px) { body.close .live { display: none; } }
       .tools { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 10; display: none; gap: 8px; }
       body.inside .tools { display: flex; }
       body.close .tools { display: none; }
@@ -171,6 +177,7 @@ const data = {
       <button class="send" id="askSend" type="submit">Send</button>
       <p class="said" id="askSaid" role="status"></p>
     </form>
+    <div class="live" id="live" role="status"><span id="liveSaid"></span><button type="button" id="liveStay" hidden>Look around alone</button><button type="button" id="liveEnd" hidden>End the opening</button></div>
     <nav class="tools" id="tools" aria-label="Getting around">
       <button type="button" id="tourBtn">Tour <kbd>T</kbd></button>
       <button type="button" id="mapBtn">Map <kbd>M</kbd></button>
