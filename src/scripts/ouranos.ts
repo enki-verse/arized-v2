@@ -1087,12 +1087,60 @@ function makePaving(scene: THREE.Scene) {
   im.receiveShadow = true;
   scene.add(im);
 }
-function makeGrass(scene: THREE.Scene, count: number) {
-  const parts = [0, 1, 2].map((k) => new THREE.PlaneGeometry(0.7, 0.5).translate(0, 0.25, 0).rotateY((k * Math.PI) / 3));
-  const geo = mergeGeometries(parts)!;
-  const nn = geo.attributes.normal as THREE.BufferAttribute;
-  for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);
-  const mat = foliageMaterial(grassTexture(), 0.12);
+/** Wind for real-geometry plants: tips sway, roots stay put. */
+function swayMaterial(m: THREE.MeshStandardMaterial, amount: number, heightRef: number) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = foliageTime;
+    sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      vec3 ip = instanceMatrix[3].xyz;
+      float k = clamp(position.y / ${heightRef.toFixed(2)}, 0.0, 1.0); k *= k;
+      float w = sin(uTime * 1.6 + ip.x * 0.35 + ip.z * 0.27) + 0.4 * sin(uTime * 3.1 + ip.x * 1.3 - ip.z * 0.9);
+      transformed.xz += w * ${amount.toFixed(3)} * k * vec2(1.0, 0.55);`);
+    sh.fragmentShader = sh.fragmentShader.replace("float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;", "float faceDirection = 1.0;");
+  };
+  return m;
+}
+/** A clump of individual curved blades, dark at the root and sunlit at the tip. */
+function grassClump(blades: number) {
+  const rr = mulberry32(21);
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
+  const SEG = 3;
+  for (let b = 0; b < blades; b++) {
+    const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 0.26;
+    const bx = Math.cos(a) * d, bz = Math.sin(a) * d;
+    const h = 0.2 + rr() * 0.36, w = 0.008 + rr() * 0.008;
+    const face = rr() * Math.PI * 2, fx = Math.cos(face), fz = Math.sin(face); // blade width direction
+    const lean = 0.15 + rr() * 0.35, lx = Math.cos(a), lz = Math.sin(a); // bends outward
+    const base = pos.length / 3;
+    const tipShade = 0.75 + rr() * 0.5;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG, y = h * t, off = lean * h * t * t, ww = w * (1 - t * 0.85);
+      const cx = bx + lx * off, cz = bz + lz * off;
+      for (const sgn of [-1, 1]) {
+        pos.push(cx + fx * ww * sgn, y, cz + fz * ww * sgn);
+        nor.push(lx * 0.4, 1, lz * 0.4); // mostly upward, so lighting stays soft
+        const c = new THREE.Color().setRGB(0.12, 0.2, 0.05).lerp(new THREE.Color(0.42 * tipShade, 0.55 * tipShade, 0.2 * tipShade), t);
+        col.push(c.r, c.g, c.b);
+      }
+      if (i < SEG) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    // pointed tip
+    const k = base + SEG * 2;
+    pos.push(bx + lx * (lean * h * 1.15), h * 1.08, bz + lz * (lean * h * 1.15)); nor.push(lx * 0.4, 1, lz * 0.4);
+    col.push(0.45 * tipShade, 0.56 * tipShade, 0.24 * tipShade);
+    idx.push(k, k + 1, k + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.normalizeNormals();
+  return g;
+}
+function makeGrass(scene: THREE.Scene, count: number, blades: number) {
+  const geo = grassClump(blades);
+  const mat = swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6);
   const ms: THREE.Matrix4[] = [];
   const cs: THREE.Color[] = [];
   for (let i = 0; i < count * 6 && ms.length < count; i++) {
@@ -1100,9 +1148,56 @@ function makeGrass(scene: THREE.Scene, count: number) {
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (r < COL_R + 2 || isPath(x, z) || inHall(x, z, 1)) continue;
     if (circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9)) continue;
-    const s = 0.6 + rand() * 0.8;
-    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.7 + rand() * 0.6), s)));
-    cs.push(new THREE.Color().setHSL(0.19 + rand() * 0.06, 0.45, 0.48 + rand() * 0.15));
+    const s = 0.7 + rand() * 0.7;
+    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.75 + rand() * 0.5), s)));
+    const dry = Math.max(0, Math.min(1, groundH(x, z) * 0.08 + (rand() - 0.5) * 0.4));
+    cs.push(new THREE.Color().setRGB(0.95 + dry * 0.25, 1.0, 0.85 - dry * 0.2));
+  }
+  const im = new THREE.InstancedMesh(geo, mat, ms.length);
+  ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
+  im.receiveShadow = true;
+  scene.add(im);
+}
+/** Wild flowers: a stem and a five-petalled head, gathered in drifts of one kind. */
+function makeFlowers(scene: THREE.Scene, count: number) {
+  const petal = new THREE.Shape();
+  petal.moveTo(0, 0); petal.quadraticCurveTo(0.03, 0.03, 0, 0.07); petal.quadraticCurveTo(-0.03, 0.03, 0, 0);
+  const parts: THREE.BufferGeometry[] = [];
+  const paint = (g: THREE.BufferGeometry, c: [number, number, number]) => {
+    const n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) arr.set(c, i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    g.deleteAttribute("uv");
+    return g;
+  };
+  for (let i = 0; i < 5; i++) {
+    const pg = new THREE.ShapeGeometry(petal, 3).rotateX(-Math.PI / 2 + 0.35).rotateY((i / 5) * Math.PI * 2).translate(0, 0.4, 0);
+    parts.push(paint(pg, [1, 1, 1]));
+  }
+  parts.push(paint(new THREE.SphereGeometry(0.016, 6, 4).translate(0, 0.405, 0), [0.25, 0.2, 0.05]));
+  parts.push(paint(new THREE.CylinderGeometry(0.004, 0.006, 0.4, 3, 1, true).translate(0, 0.2, 0), [0.12, 0.25, 0.08]));
+  const ng = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of ng) g.computeVertexNormals();
+  const geo = mergeGeometries(ng)!;
+  const nn = geo.attributes.normal as THREE.BufferAttribute;
+  for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);
+  const mat = swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), 0.05, 0.45);
+  const kinds = [0xc8402e, 0xf4f0e4, 0x6a84cc, 0xe8c23a, 0xa48ac8, 0xe9a0b4];
+  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
+  for (let tries = 0; tries < 2000 && ms.length < count; tries++) {
+    const a = rand() * Math.PI * 2, r = COL_R + 4 + Math.sqrt(rand()) * (ISLAND_R - COL_R - 10);
+    const cx = Math.sin(a) * r, cz = Math.cos(a) * r;
+    if (isPath(cx, cz) || inHall(cx, cz, 2)) continue;
+    const kind = new THREE.Color(kinds[Math.floor(rand() * kinds.length)]);
+    const n = 15 + Math.floor(rand() * 40), spread = 1.5 + rand() * 2.5;
+    for (let i = 0; i < n && ms.length < count; i++) {
+      const d = spread * Math.sqrt(rand()), b = rand() * Math.PI * 2;
+      const x = cx + Math.cos(b) * d, z = cz + Math.sin(b) * d;
+      if (isPath(x, z) || inHall(x, z, 1) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
+      const s = 1.1 + rand() * 0.6;
+      ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)), new THREE.Vector3(s, s * (0.8 + rand() * 0.5), s)));
+      cs.push(kind.clone().multiplyScalar(0.85 + rand() * 0.2));
+    }
   }
   const im = new THREE.InstancedMesh(geo, mat, ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
@@ -1196,23 +1291,6 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   // soft contact shadows under every tree
   for (const m of cyp) blobAt(m, 2.2);
   for (const m of round) blobAt(m, 4.4);
-  // flowers in beds along the walks
-  const fl: THREE.Matrix4[] = [];
-  const flc: THREE.Color[] = [];
-  const palette = [0xf2c14e, 0xfaf3ea, 0xe58fa8, 0xb48ee0, 0xf08a5d, 0xffd88a];
-  for (let i = 0; i < 40000 && fl.length < 4200; i++) {
-    const a = rand() * Math.PI * 2, r = COL_R + 2.5 + rand() * (ISLAND_R - COL_R - 8);
-    const x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (isPath(x, z) || inHall(x, z, 0.5)) continue;
-    // keep to a narrow band beside a path
-    if (!(isPath(x + 1.4, z) || isPath(x - 1.4, z) || isPath(x, z + 1.4) || isPath(x, z - 1.4))) continue;
-    const s = 0.014 + rand() * 0.016;
-    fl.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) + 0.22 + rand() * 0.25, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
-    flc.push(new THREE.Color(palette[Math.floor(rand() * palette.length)]));
-  }
-  const fim = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.7 }), fl.length);
-  fl.forEach((m, i) => { fim.setMatrixAt(i, m); fim.setColorAt(i, flc[i]); });
-  scene.add(fim);
 }
 
 function makeBalustrade(scene: THREE.Scene) {
@@ -1623,7 +1701,8 @@ export function start() {
   makeBoulders(scene);
   makePaving(scene);
   makePlants(scene, fancy);
-  makeGrass(scene, fancy ? 16000 : 7000);
+  makeGrass(scene, fancy ? 17000 : 8000, fancy ? 18 : 12);
+  makeFlowers(scene, fancy ? 3500 : 1800);
   const rocks = makeRocks(scene);
   const clouds = makeClouds(scene);
   const birds = makeBirds(scene);
