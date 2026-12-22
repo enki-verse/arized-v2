@@ -80,8 +80,11 @@ const shadowTex = () => canvasTex(256, (g, s) => {
 THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;", "vFogDepth = length( mvPosition.xyz );");
 /** Direction toward the sun: south-west, about 40 degrees up. */
 const SUN_DIR = new THREE.Vector3(-0.55, 0.66, 0.52).normalize();
-/* ---------- sky: a cocoon of moving cloud ---------- */
-function makeSky() {
+/** Colour of the air at the horizon, where distant cloud melts away. */
+const HAZE = "vec3(0.74, 0.87, 1.06)";
+/* ---------- the light of the sky ---------- */
+/** A soft sky with cloud all round. Not seen: it only lights the island, whose baked light was balanced against it. */
+function makeSkyLight() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: { uTime: { value: 0 }, uWorm: { value: new THREE.Vector3(1, 0.3, 0).normalize() } },
@@ -122,9 +125,50 @@ function makeSky() {
         #include <colorspace_fragment>
       }`,
   });
+  return mat;
+}
+
+/* ---------- the sky that is seen ---------- */
+/** Clear blue with a few high wisps, haze at the horizon and a sea of cloud below. The cumulus stand in front of it. */
+function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vDir;
+      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float noise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for(int i=0;i<5;i++){ v += a*noise(p); p = mat2(1.62,1.18,-1.18,1.62)*p + 7.3; a *= 0.5; } return v; }
+      void main(){
+        vec3 d = normalize(vDir);
+        vec3 sun = vec3(${SUN_DIR.toArray().map((q) => q.toFixed(4)).join(", ")});
+        float near = max(dot(d, sun), 0.0);
+        vec3 col = mix(${HAZE}, vec3(0.20, 0.42, 0.86), smoothstep(-0.02, 0.34, d.y));
+        col = mix(col, vec3(0.055, 0.19, 0.60), smoothstep(0.22, 0.95, d.y));
+        col += vec3(1.0, 0.86, 0.62) * (0.16 * pow(near, 6.0) + 0.5 * pow(near, 60.0));
+        if (d.y > 0.02) {
+          // high wisps, drawn out along the wind, on a level sheet far above
+          vec2 p = d.xz / (d.y + 0.16);
+          vec2 q = vec2(dot(p, vec2(0.82, 0.57)) * 0.55, dot(p, vec2(-0.57, 0.82)) * 2.1);
+          float n = fbm(q * 1.5 + 1.4 * fbm(p * 0.9 + 3.0));
+          float wisp = smoothstep(0.46, 0.92, n) * smoothstep(0.04, 0.3, d.y);
+          col = mix(col, vec3(1.25, 1.24, 1.22), wisp * 0.36);
+        } else {
+          // the sea of cloud: rounded tops lit from the sun's side, melting into haze at the horizon
+          vec2 p = d.xz / max(0.03, -d.y) * 0.9;
+          float n = fbm(p * 1.3), lit = fbm(p * 1.3 - sun.xz * 0.16);
+          vec3 sea = mix(vec3(0.46, 0.58, 0.84), vec3(1.5, 1.4, 1.24), clamp(0.55 + (n - lit) * 6.0 + (n - 0.5) * 0.9, 0.0, 1.0));
+          col = mix(col, sea, smoothstep(0.02, 0.3, -d.y));
+        }
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 32), mat);
   mesh.renderOrder = -1;
-  return { mesh, mat };
+  return mesh;
 }
 
 /* ---------- the island ---------- */
@@ -1971,9 +2015,12 @@ function makeRocks(scene: THREE.Scene) {
 }
 
 /* ---------- clouds the creature glides through ---------- */
-/** Cumulus sprites rendered as real volumes in Blender (blender/clouds.py). */
-const CLOUD_FILES = [1, 2, 3, 4, 5, 6].map((i) => asset(`/models/cloud-${i}.webp`));
-const CLOUD_ASPECT = 640 / 448;
+/**
+ * Cumulus grown and lit by blender/cumulus.py. Each picture holds light rather than colour (red: sun, green: open sky,
+ * blue: a lamp in front, for the creature) and is lit for one bearing of the sun: 0 behind the cloud, 180 behind the viewer.
+ */
+const CUMULUS = { tower: [["a1", 18], ["b2", 54], ["c1", 90], ["d2", 126], ["e1", 162]], low: [["a2", 18], ["b1", 54], ["c2", 90], ["d1", 126], ["e2", 162]] } as const;
+const CLOUD_ASPECT = 1024 / 704, CLOUD_BASE = 0.09; // how far up the picture the cloud's level base lies
 let cloudsReady: Promise<unknown> = Promise.resolve();
 /**
  * Screen-space ambient occlusion from the depth buffer: soft darkening in corners, under ledges and
@@ -2037,28 +2084,37 @@ function wormPath(a: number, out: THREE.Vector3) {
 const cloudTime = { value: 0 };
 /** Points along the creature, each with its strength: the light it throws on the clouds around it. */
 const GLOWS = 14, wormGlow = { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -1e4, 0, 0)) };
-function makeClouds(scene: THREE.Scene) {
-  const tl = new THREE.TextureLoader();
-  const waits: Promise<unknown>[] = [];
-  const texes = CLOUD_FILES.map((f) => {
-    let done: (v: unknown) => void = () => {};
-    waits.push(new Promise((res) => { done = res; }));
-    const t = tl.load(f, done, undefined, done);
-    t.colorSpace = THREE.SRGBColorSpace;
+function makeClouds(scene: THREE.Scene, fancy: boolean) {
+  const tl = new THREE.TextureLoader(), rnd = mulberry32(23);
+  const waits: Promise<unknown>[] = [], texes = new Map<string, THREE.Texture>();
+  const picture = (name: string) => {
+    let t = texes.get(name);
+    if (!t) {
+      let done: (v: unknown) => void = () => {};
+      waits.push(new Promise((res) => { done = res; }));
+      t = tl.load(asset(`/models/cumulus-${name}${fancy ? "" : "-s"}.webp`), done, undefined, done);
+      t.anisotropy = 4;
+      texes.set(name, t);
+    }
     return t;
-  });
-  cloudsReady = Promise.all(waits);
-  const quad = new THREE.PlaneGeometry(1, 1, 14, 10), origin = new THREE.Vector3(0, 0, 0);
+  };
+  const quad = new THREE.PlaneGeometry(1, 1, 14, 10), out = new THREE.Vector3(), aim = new THREE.Vector3();
   /**
    * A fixed card in the sky facing the island (not the camera), so clouds keep their place as you look around.
+   * `at` is the middle of its level base. The picture is chosen by where the sun stands from there, and mirrored when the sun is on the left.
    * `lean` shifts only its depth, in metres: the creature then passes wholly behind or in front of it and is never sliced.
    */
-  const card = (at: THREE.Vector3, size: number, lean: number) => {
-    const mat = new THREE.MeshBasicMaterial({ map: texes[Math.floor(rand() * texes.length)], color: new THREE.Color(1.18, 1.17, 1.14), transparent: true, opacity: 0.97, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const card = (kind: keyof typeof CUMULUS, at: THREE.Vector3, width: number, lean: number) => {
+    out.set(at.x, 0, at.z).normalize();
+    const right = SUN_DIR.x * -out.z + SUN_DIR.z * out.x, away = SUN_DIR.x * out.x + SUN_DIR.z * out.z;
+    const bearing = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(right), away));
+    const [name] = CUMULUS[kind].reduce((a, b) => (Math.abs(b[1] - bearing) < Math.abs(a[1] - bearing) ? b : a));
+    const mat = new THREE.MeshBasicMaterial({ map: picture(name), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
     mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+      Object.assign(sh.uniforms, { uSkyT: cloudTime, uGlow: wormGlow, uLean: { value: lean } });
+      sh.vertexShader = `varying vec3 vSky; varying float vGlow; uniform float uLean; uniform vec4 uGlow[${GLOWS}];\n` + sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
       {
-        vec4 leant = projectionMatrix * vec4(mvPosition.xyz * max(0.2, 1.0 - ${lean.toFixed(1)} / length(mvPosition.xyz)), 1.0);
+        vec4 leant = projectionMatrix * vec4(mvPosition.xyz * max(0.2, 1.0 - uLean / length(mvPosition.xyz)), 1.0);
         gl_Position.z = leant.z / leant.w * gl_Position.w;
         vSky = (modelMatrix * vec4(transformed, 1.0)).xyz;
         // the creature's light: strong on cloud close by, gone a few body lengths away
@@ -2066,41 +2122,49 @@ function makeClouds(scene: THREE.Scene) {
         for (int i = 0; i < ${GLOWS}; i++) { vec3 to = uGlow[i].xyz - vSky; g += uGlow[i].w / (1.0 + dot(to, to) / 480.0); }
         vGlow = g * g / (0.35 + g);
       }`);
-      // the light on the clouds wanders: slow patches of cool shade cross the bright white
-      sh.uniforms.uSkyT = cloudTime; sh.uniforms.uGlow = wormGlow;
-      sh.vertexShader = `varying vec3 vSky; varying float vGlow; uniform vec4 uGlow[${GLOWS}];\n` + sh.vertexShader;
-      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
       {
-        vec3 k = vSky * 0.021 + vec3(uSkyT * 0.012, 0.0, uSkyT * 0.009);
-        float shade = 0.5 + 0.5 * sin(k.x + 1.7 * sin(k.z * 0.8)) * sin(k.z + 1.3 * sin(k.x * 0.7) + k.y * 1.6);
-        diffuseColor.rgb *= mix(vec3(0.80, 0.85, 0.94), vec3(1.03, 1.01, 0.98), smoothstep(0.12, 0.8, shade));
-        // lit from beside and within: thin edges let the amber through, thick billows hold a softer blush
-        float thin = 1.0 - 0.45 * smoothstep(0.35, 1.0, diffuseColor.a), lum = dot(diffuseColor.rgb, vec3(0.333)), g = 1.0 - exp(-vGlow * thin * 2.1);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(1.2, 0.46, 0.08), vec3(2.5, 1.32, 0.32), smoothstep(0.35, 1.05, lum) * (0.35 + 0.65 * g)), g * 0.9);
+        vec4 px = texture2D(map, vMapUv);
+        vec3 l = px.rgb * px.rgb * 1.25;
+        // the light on the clouds wanders: slow, faint patches of shade
+        vec3 k = vSky * 0.017 + vec3(uSkyT * 0.012, 0.0, uSkyT * 0.009);
+        float wander = 0.5 + 0.5 * sin(k.x + 1.7 * sin(k.z * 0.8)) * sin(k.z + 1.3 * sin(k.x * 0.7) + k.y * 1.6);
+        vec3 c = vec3(1.90, 1.70, 1.40) * l.r * mix(0.8, 1.06, smoothstep(0.1, 0.8, wander)) + vec3(0.60, 0.80, 1.18) * l.g * (0.55 + 0.9 * l.g);
+        // the air between: distant and low cloud pales into the haze
+        float far = length(vSky - cameraPosition);
+        c = mix(c, ${HAZE}, 0.62 * smoothstep(170.0, 760.0, far) + 0.3 * smoothstep(20.0, -90.0, vSky.y));
+        // the creature's light falls on the billows facing it, and glows through thin edges
+        float g = 1.0 - exp(-vGlow * (1.0 - 0.4 * smoothstep(0.35, 1.0, px.a)) * 2.7);
+        c = mix(c, mix(vec3(1.15, 0.46, 0.09), vec3(2.7, 1.42, 0.38), smoothstep(0.32, 0.8, l.b) * (0.4 + 0.6 * g)), g * 0.9);
+        diffuseColor = vec4(c, px.a);
       }`);
     };
-    mat.customProgramCacheKey = () => "cloud" + lean; // (the light below is the same for all)
-    const s = new THREE.Mesh(quad, mat);
+    mat.customProgramCacheKey = () => "cumulus";
+    const s = new THREE.Mesh(quad, mat), h = width / CLOUD_ASPECT;
     s.userData.cloud = true;
-    s.position.copy(at); s.scale.set(size * CLOUD_ASPECT, size, 1); s.lookAt(origin);
+    s.position.copy(at); s.position.y += h * (0.5 - CLOUD_BASE);
+    s.scale.set(width * (right < 0 ? -1 : 1), h, 1);
+    s.lookAt(aim.set(0, s.position.y * 0.6, 0)); // nearly upright, so every base lies level
     scene.add(s);
   };
-  const c = new THREE.Vector3(), off = (k: number) => (rand() - 0.5) * k;
+  const c = new THREE.Vector3(), off = (k: number) => (rnd() - 0.5) * k;
+  const ring = (n: number, turn: number, place: (k: number, a: number) => void) => { for (let k = 0; k < n; k++) place(k, ((k + turn + off(0.5)) / n) * Math.PI * 2); };
+  const stand = (kind: keyof typeof CUMULUS, a: number, r: number, base: number, width: number) => card(kind, c.set(Math.sin(a) * r, base, Math.cos(a) * r), width, -140);
   // clouds lying across the creature's path: it glides in between a near and a far card and comes out the other side
-  for (let k = 0; k < 5; k++) {
-    const size = 52 + rand() * 14;
-    wormPath((k / 5) * Math.PI * 2 + off(0.35), c);
-    card(c.clone().multiplyScalar(1.12).add(new THREE.Vector3(off(14), 6 + off(6), off(14))), size * 1.35, -140);
-    card(c, size, 45);
+  // (only where it flies high: a lower cloud would come down in front of the crags)
+  for (const [k, a] of [-0.35, 0.3, 0.95, 2.85, 3.85].entries()) {
+    const w = 84 + rnd() * 22, far = new THREE.Vector3(), side = (rnd() < 0.5 ? -1 : 1) * w * (0.3 + 0.2 * rnd());
+    wormPath(a + off(0.16), c);
+    c.y -= w * 0.27; far.set(c.x * 1.14 - (c.z / 150) * side, c.y - w * 0.2, c.z * 1.14 + (c.x / 150) * side); // set to one side, so their bases don't line up
+    card(k % 2 ? "low" : "tower", far, w * 1.45, -140);
+    card("low", c, w, 45);
   }
-  // the banks behind and below
-  for (let k = 0; k < 41; k++) {
-    const a = rand() * Math.PI * 2;
-    if (k < 11) { wormPath(a, c); c.multiplyScalar(1.2 + rand() * 0.15); c.y += off(50); }
-    else { const r = 185 + rand() * 215; c.set(Math.sin(a) * r, -70 + rand() * 110, Math.cos(a) * r); }
-    const size = k < 11 ? 70 + rand() * 50 : 100 + rand() * 120, n = rand() < 0.4 ? 2 : 1;
-    for (let i = 0; i < n; i++) card(c.clone().add(new THREE.Vector3(off(0.9 * size), off(0.15 * size), off(0.9 * size)).multiplyScalar(n - 1)), size * (0.75 + rand() * 0.4), -140);
-  }
+  // far towers along the horizon, great cumulus before them, a few small ones high up, and the tops of others below
+  ring(13, 0.2, (k, a) => stand(k % 3 ? "tower" : "low", a, 520 + off(70), -70 + off(20), 270 + rnd() * 130));
+  ring(9, 0.7, (k, a) => stand(k % 2 ? "low" : "tower", a, 345 + off(70), -46 + off(26), 210 + rnd() * 110));
+  ring(7, 0.4, (k, a) => stand("low", a, 330 + off(120), 120 + off(90), 90 + rnd() * 80));
+  ring(8, 0.1, (k, a) => stand("low", a, 235 + off(60), -120 + off(30), 150 + rnd() * 70));
+  cloudsReady = Promise.all(waits);
 }
 
 /* ---------- swifts wheeling over the island ---------- */
@@ -2424,8 +2488,8 @@ export function start() {
   scene.fog = new THREE.Fog(0xb4c2da, 150, 720);
   const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 82 : 70, innerWidth / innerHeight, 0.25, 1500);
 
-  const sky = makeSky();
-  scene.add(sky.mesh);
+  const sky = makeSky(), skyLight = makeSkyLight();
+  scene.add(sky);
   scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36));
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
   sun.castShadow = true;
@@ -2458,7 +2522,7 @@ export function start() {
   const patches = makeFlowers(scene, fancy ? 3500 : 1800);
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
-  makeClouds(scene);
+  makeClouds(scene, fancy);
   const birds = makeBirds(scene);
   const worm = makeWorm(scene, fancy ? 48 : 28);
 
@@ -2524,7 +2588,7 @@ export function start() {
   /* light from the sky itself: the cloud cocoon becomes an environment map */
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), sky.mat));
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), skyLight));
   let envRT: THREE.WebGLRenderTarget | null = null;
   const bakeEnv = () => {
     const next = pmrem.fromScene(envScene, 0.04, 1, 1000);
@@ -2967,10 +3031,10 @@ export function start() {
     if (!sunInit) {
       sunDir.copy(SUN_DIR); sunInit = true;
       sun.position.copy(sunDir).multiplyScalar(200);
-      sky.mat.uniforms.uWorm.value.copy(sunDir);
+      skyLight.uniforms.uWorm.value.copy(sunDir);
       renderer.shadowMap.needsUpdate = true;
     }
-    sky.mat.uniforms.uTime.value = t;
+    skyLight.uniforms.uTime.value = t;
     fountain(t);
     grass(camera.position);
     plantUpdate(camera);
@@ -3035,7 +3099,7 @@ export function start() {
       map() {
         const c = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(MAP.span / 2 / 1400)), 1, 100, 1700), fog = scene.fog;
         c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
-        place(40); bakeEnv(); scene.fog = null; sky.mesh.visible = false; scene.background = new THREE.Color(0xc9d6ea);
+        place(40); bakeEnv(); scene.fog = null; sky.visible = false; scene.background = new THREE.Color(0xc9d6ea);
         scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;

@@ -20,3 +20,7 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glbz`.
 
 `/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0).
+
+## Making the clouds
+
+`python3 -m venv ~/cvenv && ~/cvenv/bin/pip install numpy scipy numba pillow`, then `~/cvenv/bin/python blender/cumulus.py public/models` (about four minutes; add `0.5 a1` for a quick half-size look at one cloud in another folder). Each cloud is lit for one bearing of the sun, so redo them if `SUN_DIR` changes. Phones load the `-s` files. Afterwards run `./turn.sh`.
