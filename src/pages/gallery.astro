@@ -1,49 +1,40 @@
 ---
-import {
-  artworksSorted, imageUrl, status, parseSize, formatMoney, onSale, salePrice,
-} from "../lib/data";
+import { imageUrl, status, formatMoney, onSale, salePrice } from "../lib/data";
+import { sized, plan } from "../lib/ouranos";
 
 /*
  * Ouranos: a walkable 3D gallery. The classic site stays the default;
  * this is an optional way in. Works are hung at true scale (1 cm = 1 cm).
- * Available works go in the rotunda first, then the largest and most
- * recent works fill the garden stelae.
+ * What hangs where is worked out in lib/hang.ts.
  */
-const sized = artworksSorted
-  .map((a) => ({ a, size: parseSize(a.dimensions) }))
-  .filter((x) => x.size && x.size.w > 0 && x.size.h > 0 && x.a.images?.medium);
-
-const area = (x: (typeof sized)[number]) => x.size!.w * x.size!.h;
-// Rotunda: the fifteen largest works, which hold the room. Garden: every
-// available work, then the next largest.
-const rotunda = [...sized].sort((p, q) => area(q) - area(p)).slice(0, 15);
-const inRot = new Set(rotunda.map((x) => x.a.id));
-const avail = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) === "available");
-const more = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) !== "available").sort((p, q) => area(q) - area(p));
-const garden = [...avail, ...more].slice(0, 26);
-// One more, small enough for the recess in the chapel.
-const chapel = [...avail, ...more].slice(26).filter((x) => x.size!.w <= 200 && x.size!.h <= 200).sort((p, q) => area(q) - area(p))[0];
+const byId = new Map(sized.map((x) => [x.a.id, x]));
+if (plan.missed.length) console.warn("Ouranos: no room for", plan.missed.map((x) => x.id));
 
 const pack = (x: (typeof sized)[number]) => {
   const st = status(x.a);
   const price = st === "available" && x.a.price
     ? onSale(x.a) ? formatMoney(salePrice(x.a)!) : formatMoney(x.a.price)
     : null;
+  const [phone, computer] = Math.max(x.size.w, x.size.h) <= 52 ? [384, 640] : [768, 1024];
   return {
     id: x.a.id,
     title: x.a.title,
     year: String(x.a.year),
     dims: x.a.dimensions,
     medium: x.a.medium,
-    w: x.size!.w / 100,
-    h: x.size!.h / 100,
-    img: imageUrl(x.a.images.medium, 1024),
+    w: x.size.w / 100,
+    h: x.size.h / 100,
+    img: [imageUrl(x.a.images.medium, phone), imageUrl(x.a.images.medium, computer)], // phone, computer
     full: [imageUrl(x.a.images.large, 2048), imageUrl(x.a.images.large, 3000)], // phone, computer
     status: st,
     price,
   };
 };
-const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pack(chapel) };
+const put = (x: { id: string }) => pack(byId.get(x.id)!);
+const data = {
+  rotunda: plan.rotunda.map(put), chapel: put(plan.chapel),
+  halls: plan.halls.map((h) => ({ end: put(h.end), ahead: h.ahead.map(put), behind: h.behind.map(put), walls: h.walls.map((w) => ({ ...w, set: w.set.map(put) })) })),
+};
 ---
 <!doctype html>
 <html lang="en">
@@ -104,12 +95,57 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
       @media (min-width: 860px) {
         /* on a wide screen the caption is a single slim line, leaving the height to the painting */
         body.close #label { display: flex; align-items: center; gap: 22px; max-width: calc(100vw - 48px); padding: 9px 10px 9px 20px; white-space: nowrap; }
-        body.close #label :is(.meta, .row, .hint) { margin: 0; }
+        body.close #label :is(.meta, .row, .hint, .steps) { margin: 0; }
+        body.close #label .steps { order: 3; }
+        body.close #label .steps button { padding: 9px 12px; }
         body.close #label .hint { order: 1; }
         body.close #label .row { order: 2; gap: 18px; }
         body.close #label h2 { overflow: hidden; text-overflow: ellipsis; }
       }
+      @media (min-width: 860px) and (max-width: 1340px) { body.close #label .hint { display: none; } }
       @media (min-width: 860px) and (max-width: 1100px) { body.close #label .meta { display: none; } }
+      .label .steps { display: none; }
+      body.close .label .steps { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+      .label .steps button { flex: 1; font: 500 0.75rem "Space Grotesk", sans-serif; color: #333; background: #f3efe6; border: 0; border-radius: 4px; padding: 11px 8px; cursor: pointer; white-space: nowrap; }
+      .label .steps button:hover { background: #e9e2d2; }
+      .ask { position: fixed; z-index: 19; right: 24px; top: 50%; width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; transform: translateY(-50%); display: none; padding: 26px 24px 22px; border-radius: 14px; background: #fffdf8; color: #333; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+      .ask.show { display: block; }
+      .ask h2 { font: 400 1.35rem/1.25 "Playfair Display", Georgia, serif; margin: 0 44px 16px 0; }
+      .ask label { display: block; font-size: 0.82rem; margin-bottom: 12px; }
+      .ask :is(input, textarea) { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font: 400 16px Inter, sans-serif; color: #222; background: #fff; border: 1px solid #cfc7b8; border-radius: 6px; resize: vertical; }
+      .ask .send { width: 100%; padding: 13px; border: 0; border-radius: 6px; background: var(--brown); color: #fff; font: 500 0.9rem "Space Grotesk", sans-serif; cursor: pointer; }
+      .ask .send:disabled { opacity: 0.6; }
+      .ask .said { font-size: 0.88rem; line-height: 1.45; margin-top: 12px; }
+      .ask .said:empty { display: none; }
+      .ask.sent > :is(label, .send) { display: none; }
+      .hp { position: absolute; left: -9999px; }
+      @media (max-width: 720px) { .ask { right: 16px; top: 16px; transform: none; } }
+      .tools { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 10; display: none; gap: 8px; }
+      body.inside .tools { display: flex; }
+      body.close .tools { display: none; }
+      .tools button { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #fff; padding: 12px 16px; border-radius: 999px; background: rgba(20, 12, 40, 0.55); border: 1px solid rgba(255,255,255,0.15); cursor: pointer; }
+      .tools kbd { font: inherit; opacity: 0.6; margin-left: 4px; }
+      body.touch .tools kbd { display: none; }
+      .tools button:hover { background: rgba(20, 12, 40, 0.8); }
+      .tip { position: fixed; left: 50%; top: 22%; transform: translate(-50%, 8px); z-index: 7; max-width: calc(100vw - 48px); padding: 12px 20px; border-radius: 999px; background: rgba(20, 12, 40, 0.65); color: #fff; font: 400 0.9rem Inter, sans-serif; text-align: center; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+      .tip.show { opacity: 1; transform: translate(-50%, 0); }
+      .veil { position: fixed; inset: 0; z-index: 15; background: #f4f1ea; opacity: 0; pointer-events: none; transition: opacity .3s; }
+      .veil.on { opacity: 1; }
+      .map { position: fixed; inset: 0; z-index: 18; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(12, 8, 26, 0.55); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+      .map.show { opacity: 1; visibility: visible; }
+      .map-card { position: relative; width: min(94vw, calc(100vh - 150px), 760px); background: #fffdf8; color: #333; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+      .map-close { position: absolute; top: 10px; right: 10px; z-index: 3; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #333; font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+      .map-art { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 14px 14px 0 0; background: #dfe6f2; }
+      .map-art img { display: block; width: 100%; height: 100%; }
+      .place { position: absolute; transform: translate(-50%, -50%); padding: 9px 13px; border: 0; border-radius: 999px; background: #fff; color: #333; font: 500 0.78rem "Space Grotesk", sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
+      .place:hover, .place:focus-visible { background: var(--gold); color: #fff; }
+      .you { position: absolute; z-index: 2; width: 0; height: 0; border: 9px solid transparent; border-top: 0; border-bottom: 22px solid #c0392b; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); pointer-events: none; }
+      .settings { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 14px 18px; font-size: 0.85rem; align-items: center; }
+      .settings label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+      .settings input[type="range"] { width: 100px; accent-color: var(--gold); }
+      .settings input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--gold); }
+      .settings select { font: inherit; padding: 6px; }
+      @media (max-width: 520px) { .place { font-size: 0.68rem; padding: 8px 9px; } }
       .joy { position: fixed; left: 24px; bottom: max(28px, env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; z-index: 9; border: 1px solid rgba(255,255,255,0.35); background: rgba(20,12,40,0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; touch-action: none; }
       .joy span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,0.75); }
       body.touch .joy { display: block; }
@@ -122,14 +158,45 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
     <canvas id="scene"></canvas>
     <a class="hud-link" href="/artworks">← Classic gallery</a>
     <button class="hud-link hud-back" id="back" type="button">← Step back</button>
+    <form class="ask" id="ask" name="enquiry" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company" aria-label="Enquire about this painting">
+      <button class="map-close" id="askClose" type="button" aria-label="Close">×</button>
+      <h2 id="askTitle">Enquire</h2>
+      <input type="hidden" name="form-name" value="enquiry" />
+      <input type="hidden" name="artwork" id="askWork" />
+      <input type="hidden" name="link" id="askLink" />
+      <p class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off" /></label></p>
+      <label>Name<input name="name" id="askName" autocomplete="name" required /></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+      <label>Message<textarea name="message" id="askMsg" rows="4" required></textarea></label>
+      <button class="send" id="askSend" type="submit">Send</button>
+      <p class="said" id="askSaid" role="status"></p>
+    </form>
+    <nav class="tools" id="tools" aria-label="Getting around">
+      <button type="button" id="tourBtn">Tour <kbd>T</kbd></button>
+      <button type="button" id="mapBtn">Map <kbd>M</kbd></button>
+    </nav>
     <div class="crosshair"></div>
+    <div class="tip" id="tip" role="status"></div>
+    <div class="veil" id="veil"></div>
+    <div class="map" id="map" role="dialog" aria-label="Map of Ouranos">
+      <div class="map-card">
+        <button class="map-close" id="mapClose" type="button" aria-label="Close the map">×</button>
+        <div class="map-art" id="mapArt"><img src="/map/ouranos.webp" alt="" width="1000" height="1000" loading="lazy" /><span class="you" id="mapYou" aria-label="You are here"></span></div>
+        <div class="settings">
+          <label><input type="checkbox" id="setSound" /> Sound</label>
+          <label><input type="checkbox" id="setCalm" /> Less movement</label>
+          <label>Look speed <input type="range" id="setSpeed" min="0.4" max="2" step="0.1" /></label>
+          <label>Picture <select id="setQuality"><option value="auto">Automatic</option><option value="light">Faster</option><option value="best">Finest</option></select></label>
+        </div>
+      </div>
+    </div>
 
     <div class="intro" id="intro">
       <div class="intro-card">
         <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
         <h1>Ouranos</h1>
         <p>An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
-        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer</div>
+        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer · M for the map · T for a tour</div>
         <div class="progress"><span id="progress"></span></div>
         <div class="actions">
           <button class="btn-gold" id="enter" disabled>Preparing the island…</button>
@@ -143,6 +210,7 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
       <div class="meta" id="lMeta"></div>
       <div class="row"><span class="price" id="lPrice"></span><a id="lLink" href="#">View painting</a></div>
       <div class="hint" id="lHint">Click to open</div>
+      <div class="steps"><button type="button" id="lPrev">‹ Previous</button><button type="button" id="lShare">Share</button><button type="button" id="lAsk">Enquire</button><button type="button" id="lNext">Next ›</button></div>
     </div>
 
     <div class="joy" id="joy"><span></span></div>

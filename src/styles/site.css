@@ -405,7 +405,7 @@ body.viewer .main { max-width: none; padding: 0; }
 .nav-btn-next { right: 2rem; }
 .nav-btn-prev::before { content: ""; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 12px solid #333; margin-left: -2px; }
 .nav-btn-next::before { content: ""; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 12px solid #333; margin-right: -2px; }
-.lightbox-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #eee; }
+.lightbox-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #eee; }
 .action-btn { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 4px; padding: 0.5rem 1rem; cursor: pointer; font: 400 0.9rem var(--sans); color: #333; text-decoration: none; transition: all 0.3s ease; backdrop-filter: blur(10px); }
 .action-btn:hover { background: #fff; border-color: rgba(0, 0, 0, 0.3); }
 .action-btn.primary { background: var(--gold); color: #fff; border-color: var(--gold); }

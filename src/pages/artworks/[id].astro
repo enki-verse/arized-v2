@@ -4,6 +4,7 @@ import {
   artworksSorted, artImage, imageUrl, status, statusLabel, formatMoney, onSale, salePrice,
   sale, exhibitionsFor, type Artwork,
 } from "../../lib/data";
+import { hanging } from "../../lib/ouranos";
 
 export function getStaticPaths() {
   return artworksSorted.map((art, i) => ({
@@ -62,6 +63,7 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
           {st === "available"
             ? <a class="action-btn primary" href={`mailto:ari@arized.art?subject=${subject}`}>Enquire</a>
             : <a class="action-btn" href={`mailto:ari@arized.art?subject=${encodeURIComponent(`Prints or similar work: ${art.title}`)}`}>Ask about prints</a>}
+          {hanging.has(art.id) && <a class="action-btn" href={`/gallery#${art.id}`}>See it in Ouranos</a>}
           <button class="action-btn" id="shareBtn" type="button">Share</button>
         </div>
       </div>

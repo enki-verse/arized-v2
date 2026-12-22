@@ -20,11 +20,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GROUND_SPAN = 272
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
-          "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.72, .64, .50), "dado": (.76, .72, .66), "frieze": (.74, .68, .56),
+          "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.36, .20, .10), "paintred": (.32, .07, .04), "paintgreen": (.09, .16, .11), "paintblue": (.045, .10, .19), "paintochre": (.48, .25, .065), "paintrose": (.55, .25, .15), "frieze": (.74, .68, .56),
           "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
           "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30)}
-EMIT = {"skylight": (3.0, 3.05, 3.1), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
-BEVEL = {"marble", "stone", "wall", "plaster", "dado", "frieze", "slabs", "whitewash", "blue"}
+EMIT = {"skylight": (11.0, 11.0, 11.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
+BEVEL = {"marble", "stone", "wall", "plaster", "paintred", "paintgreen", "paintblue", "paintochre", "paintrose", "frieze", "slabs", "whitewash", "blue"}
 t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:5.0f}s]", *a, flush=True)
 

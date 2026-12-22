@@ -11,6 +11,11 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import type { HallPlan } from "../lib/hang";
+import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
+import { makeAsk } from "./ouranos/ask";
+import { makeSound, type Ears } from "./ouranos/sound";
+import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
@@ -18,7 +23,7 @@ import { applyBake, exportForBake, groundLight, groundLit, loadLight } from "./o
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
-  w: number; h: number; img: string; full: string[]; status: string; price: string | null;
+  w: number; h: number; img: string[]; full: string[]; status: string; price: string | null;
 };
 
 const EXPOSURE = 0.8;
@@ -576,7 +581,9 @@ function makeRotunda(scene: THREE.Scene) {
     const skirting = new THREE.Mesh(new THREE.BoxGeometry(2 * ROT_R * Math.tan(half), 0.18, 0.06), stone);
     skirting.position.set(sx * (ROT_R - 0.03), 0.09, sz * (ROT_R - 0.03));
     skirting.rotation.y = a;
-    g.add(wall, skirting);
+    const lining = new THREE.Mesh(new THREE.BoxGeometry(2 * ROT_R * Math.tan(half), H - 0.35, 0.06), PAINTS.rose);
+    lining.position.set(sx * (ROT_R + 0.01), (H - 0.35) / 2 + 0.05, sz * (ROT_R + 0.01)); lining.rotation.y = a;
+    g.add(wall, lining, skirting);
     const inner = new THREE.Mesh(new THREE.BoxGeometry(side, H + 1, T / 2), core);
     inner.position.set(sx * d, H / 2 - 0.5, sz * d); inner.rotation.y = a; inner.castShadow = true; inner.visible = false;
     g.add(inner); shadowOnly.push(inner);
@@ -1007,6 +1014,21 @@ function archShape(w: number, h: number) {
   return new THREE.ShapeGeometry(s, 16);
 }
 /** A whitewashed domed chapel on a ledge in the cliffs, after Ari's painting. */
+type Hole = [centre: number, sill: number, width: number, height: number];
+/** A wall `w` wide and `h` high with arched openings cut through. */
+function wallWith(w: number, h: number, thick: number, holes: Hole[]) {
+  const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.closePath();
+  for (const [x, y, ow, oh] of holes) { const p = new THREE.Path(), r = ow / 2; p.moveTo(x - r, y); p.lineTo(x - r, y + oh - r); p.absarc(x, y + oh - r, r, Math.PI, 0, true); p.lineTo(x + r, y); p.closePath(); s.holes.push(p); }
+  return new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false, curveSegments: 20 });
+}
+/** A slab with an arched opening, or an arched band when `band` is set. */
+function arched(w: number, h: number, depth: number, ow: number, oh: number, band = 0) {
+  const s = new THREE.Shape();
+  if (band) { const bw = ow / 2 + band; s.moveTo(-bw, 0); s.lineTo(-bw, oh - ow / 2); s.absarc(0, oh - ow / 2, bw, Math.PI, 0, true); s.lineTo(bw, 0); }
+  else { s.moveTo(-w / 2, 0); s.lineTo(-w / 2, h); s.lineTo(w / 2, h); s.lineTo(w / 2, 0); }
+  s.lineTo(ow / 2, 0); s.lineTo(ow / 2, oh - ow / 2); s.absarc(0, oh - ow / 2, ow / 2, 0, Math.PI, false); s.lineTo(-ow / 2, 0); s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 20 });
+}
 /** Is a point inside the chapel's walls, or inside its drum and dome? As a test for the shader. */
 function chapelIndoors() {
   const f = (n: number) => n.toFixed(3), p = `(vRoom - vec3(${f(CHAPEL.x)}, ${f(CHAPEL.h)}, ${f(CHAPEL.z)}))`;
@@ -1022,21 +1044,8 @@ function makeChapel(scene: THREE.Scene, work: Work, hang: Hang) {
   const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rot = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = rot; g.add(m); return m; };
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
   const turned = (pts: [number, number][], rows: number, mat: THREE.Material = whitewash) => { const m = put(new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 72), mat, 0, 0, 0); m.userData.strip = rows; return m; };
-  /** A wall `w` wide and `h` high, `T` thick, with arched openings cut through: [centre, sill, width, height]. */
   const T = 0.35, IN = 3.5 - T, FLOOR = 0.3;
-  const wall = (w: number, h: number, holes: [number, number, number, number][]) => {
-    const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.closePath();
-    for (const [x, y, ow, oh] of holes) { const p = new THREE.Path(), r = ow / 2; p.moveTo(x - r, y); p.lineTo(x - r, y + oh - r); p.absarc(x, y + oh - r, r, Math.PI, 0, true); p.lineTo(x + r, y); p.closePath(); s.holes.push(p); }
-    return new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false, curveSegments: 20 });
-  };
-  /** A slab with an arched opening, or an arched band when `band` is set. */
-  const arched = (w: number, h: number, depth: number, ow: number, oh: number, band = 0) => {
-    const s = new THREE.Shape();
-    if (band) { const bw = ow / 2 + band; s.moveTo(-bw, 0); s.lineTo(-bw, oh - ow / 2); s.absarc(0, oh - ow / 2, bw, Math.PI, 0, true); s.lineTo(bw, 0); }
-    else { s.moveTo(-w / 2, 0); s.lineTo(-w / 2, h); s.lineTo(w / 2, h); s.lineTo(w / 2, 0); }
-    s.lineTo(ow / 2, 0); s.lineTo(ow / 2, oh - ow / 2); s.absarc(0, oh - ow / 2, ow / 2, 0, Math.PI, false); s.lineTo(-ow / 2, 0); s.closePath();
-    return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 20 });
-  };
+  const wall = (w: number, h: number, holes: Hole[]) => wallWith(w, h, T, holes);
   // four walls on a low plinth, a projecting roof band and a parapet
   put(wall(7, 4, [[0, FLOOR, 1.4, 2.2], [-2.55, 1.5, 0.7, 1.2], [2.55, 1.5, 0.7, 1.2]]), whitewash, 0, 0, IN);
   put(wall(7, 4, []), whitewash, 0, 0, -3.5);
@@ -1150,33 +1159,39 @@ function makeChapel(scene: THREE.Scene, work: Work, hang: Hang) {
 }
 
 /* ---------- gallery halls: colonnaded, gabled, top-lit ---------- */
-/** Polished stone floor: large pale slabs with fine joints and faint veining. */
+/** Oak laid in a herringbone, waxed to a low shine. */
 let hallFloorCache: THREE.MeshStandardMaterial | null = null;
 function hallFloorMat(w: number, l: number) {
   if (hallFloorCache) return hallFloorCache;
-  const t = canvasTex(512, (g, S) => {
-    const nz = tileNoise(31, 64);
-    const img = g.createImageData(S, S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const u = i / S, v = j / S;
-      const vein = Math.abs(Math.sin((u * 2 + v + nz(u, v, 2, 4) * 2.5) * Math.PI * 2));
-      let l2 = 0.86 + 0.06 * (nz(u, v, 8, 3) - 0.5) - 0.035 * Math.max(0, 1 - vein / 0.025);
-      const slab = Math.floor(u * 2) + Math.floor(v * 2) * 2;
-      l2 += [0, 0.025, -0.02, 0.012][slab];
-      if (i % (S / 2) < 2 || j % (S / 2) < 2) l2 = 0.68;
-      const k = (j * S + i) * 4;
-      img.data[k] = 255 * l2; img.data[k + 1] = 240 * l2; img.data[k + 2] = 215 * l2; img.data[k + 3] = 255;
+  const t = canvasTex(1024, (g, S) => {
+    // blocks 1 by 4 units, laid in an L that repeats every 8 units both ways
+    const N = 16, u = S / N, r = mulberry32(12), nz = tileNoise(31, 64);
+    const block = (x: number, y: number, w2: number, h2: number, tone: number, warm: number) => {
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        g.fillStyle = `rgb(${168 * tone + warm},${118 * tone},${72 * tone})`; g.fillRect(x * u + ox, y * u + oy, w2 * u, h2 * u);
+        g.strokeStyle = "rgba(52,30,14,0.75)"; g.lineWidth = 2; g.strokeRect(x * u + ox, y * u + oy, w2 * u, h2 * u);
+      }
+    };
+    for (let k = 0; k < N; k++) for (let m = 0; m < N / 8; m++) {
+      block((k + m * 8) % N, k, 4, 1, 0.82 + r() * 0.3, r() * 12);
+      block((k + m * 8 + 7) % N, k, 1, 4, 0.82 + r() * 0.3, r() * 12);
     }
+    const img = g.getImageData(0, 0, S, S); // the grain
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = (j * S + i) * 4, v = 0.9 + 0.2 * nz(i / S, j / S, 32, 3); img.data[k] *= v; img.data[k + 1] *= v; img.data[k + 2] *= v; }
     g.putImageData(img, 0, 0);
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(w / 3, l / 3);
+  t.repeat.set(w / 2, l / 2);
   t.anisotropy = 8;
-  hallFloorCache = nm("hallfloor", new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, envMapIntensity: 0.45 }));
+  hallFloorCache = nm("hallfloor", new THREE.MeshStandardMaterial({ map: t, roughness: 0.38, envMapIntensity: 0.4 }));
   return hallFloorCache;
 }
+/** The colours of the hall rooms, in order from the door. Deep and a little earthy, so the paintings carry the light. */
+const paint = (name: string, color: number) => surfaceDetail(nm(name, new THREE.MeshStandardMaterial({ color, roughness: 0.92 })), "plaster");
+const PAINTS = { red: paint("paintred", 0x9c5c4c), green: paint("paintgreen", 0x66796b), blue: paint("paintblue", 0x526b83), ochre: paint("paintochre", 0xb9966a), rose: paint("paintrose", 0xc48a6c) };
+const ROOMS = { e: [PAINTS.red, PAINTS.green, PAINTS.blue, PAINTS.ochre], w: [PAINTS.blue, PAINTS.ochre, PAINTS.green, PAINTS.red] };
 type Hang = (w: Work, parent: THREE.Object3D, x: number, y: number, z: number, rotY: number) => void;
-function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
+function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: Hang) {
   const L = HALL_L, W = HALL_W, H = HALL_H, T = 0.5, DOOR = 3.8, DOORH = 4.5;
   const g = new THREE.Group();
   g.userData.area = side > 0 ? "hall-e" : "hall-w";
@@ -1195,28 +1210,58 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   add(new THREE.BoxGeometry(pier + T, H, T), wallMat, -(DOOR / 2 + (pier + T) / 2), H / 2, -T / 2);
   add(new THREE.BoxGeometry(pier + T, H, T), wallMat, DOOR / 2 + (pier + T) / 2, H / 2, -T / 2);
   add(new THREE.BoxGeometry(DOOR, H - DOORH, T), wallMat, 0, DOORH + (H - DOORH) / 2, -T / 2);
-  // coffered ceiling with a long skylight down the middle
-  const sky = 3.0;
-  const ceilW = (W - sky) / 2;
-  add(new THREE.BoxGeometry(ceilW, 0.3, L), wallMat, -(sky / 2 + ceilW / 2), H, L / 2);
-  add(new THREE.BoxGeometry(ceilW, 0.3, L), wallMat, sky / 2 + ceilW / 2, H, L / 2);
-  const glass = add(new THREE.PlaneGeometry(sky, L), nm("skylight", new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf2f6ff).multiplyScalar(1.7) })), 0, H + 0.6, L / 2);
-  glass.rotation.x = Math.PI / 2;
-  for (let z = 2; z < L; z += 4) add(new THREE.BoxGeometry(sky, 0.5, 0.18), marble, 0, H + 0.35, z); // skylight beams
-  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.75, L), wallMat, sx * (sky / 2 + 0.06), H + 0.3, L / 2); // skylight well
-  // a moulded cornice where walls meet the ceiling
-  for (const sx of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.22, 0.18, L), marble, sx * (W / 2 - 0.11), H - 0.24, L / 2);
-    add(new THREE.BoxGeometry(0.12, 0.1, L), marble, sx * (W / 2 - 0.06), H - 0.4, L / 2);
+  // four rooms in a row, joined by arches on one line, so the far painting shows from the door
+  const N = 4, X = 0.5, F = 0.32, LINE = 0.03, CEIL = 4.9, AW = 2.8, AH = 3.7, RL0 = (L - (N - 1) * X) / N, EYE_W = 3.4;
+  const lights: THREE.Mesh[] = [], skyMat = nm("skylight", new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf2f6ff).multiplyScalar(1.7) }));
+  for (let k = 0; k < N; k++) {
+    const z0 = k * (RL0 + X), z1 = z0 + RL0, zc = (z0 + z1) / 2, color = ROOMS[side > 0 ? "e" : "w"][k], top = CEIL - 0.42;
+    // painted walls up to a picture rail, white above
+    for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.06, top - F, RL0), color, sx * (W / 2), F + (top - F) / 2, zc);
+      add(new THREE.BoxGeometry(0.12, 0.24, RL0), marble, sx * (W / 2 - 0.05), F + 0.12, zc); // skirting
+      add(new THREE.BoxGeometry(0.1, 0.07, RL0), marble, sx * (W / 2 - 0.05), top, zc); // rail
+      add(new THREE.BoxGeometry(0.3, 0.12, RL0), marble, sx * (W / 2 - 0.15), CEIL - 0.06, zc); // cornice, in two steps
+      add(new THREE.BoxGeometry(0.16, 0.12, RL0), marble, sx * (W / 2 - 0.08), CEIL - 0.18, zc);
+    }
+    for (const [z, open, h] of [[z0, k ? AW : DOOR, k ? AH + F : DOORH], [z1, k < N - 1 ? AW : 0, AH + F]] as const) {
+      const inn = z === z0 ? 1 : -1, pw = (W - (open ? open + 0.5 : 0)) / 2;
+      for (const sx of [-1, 1]) {
+        const x = sx * (W / 2 - pw / 2);
+        if (!open || (k === 0 && inn > 0)) add(new THREE.BoxGeometry(pw, top - F, 0.06), color, x, F + (top - F) / 2, z);
+        add(new THREE.BoxGeometry(pw, 0.24, 0.12), marble, x, F + 0.12, z + inn * 0.05);
+      }
+      if (open && k === 0 && inn > 0 && h + 0.25 < top) add(new THREE.BoxGeometry(open + 0.5, top - h - 0.25, 0.06), color, 0, (top + h + 0.25) / 2, z);
+      if (open && !(k === 0 && inn > 0)) add(wallWith(W, top - F, LINE, [[0, 0.001, AW + 0.4, AH + 0.2]]), color, 0, F, inn > 0 ? z : z - LINE); // cut to the arch
+      add(new THREE.BoxGeometry(W - 0.2, 0.07, 0.1), marble, 0, top, z + inn * 0.05);
+      add(new THREE.BoxGeometry(W - 0.3, 0.12, 0.3), marble, 0, CEIL - 0.06, z + inn * 0.15);
+      add(new THREE.BoxGeometry(W - 0.2, 0.12, 0.16), marble, 0, CEIL - 0.18, z + inn * 0.08);
+    }
+    // the wall to the next room, with its arch
+    if (k < N - 1) {
+      const m = add(wallWith(W, H - 0.02, X, [[0, F - 0.06, AW, AH + 0.06]]), wallMat, 0, 0, z1); m.userData.arch = true;
+      add(new THREE.BoxGeometry(AW + 0.02, 0.05, X + 0.16), marble, 0, F - 0.005, z1 + X / 2); // a stone sill between the two floors
+      for (const [z, turn] of [[z1, Math.PI], [z1 + X, 0]] as const) { const b = add(arched(0, 0, 0.09, AW, AH, 0.25), marble, 0, F, z); b.rotation.y = turn; }
+    }
+    // a ceiling with a square lantern over the middle of the room
+    const e = EYE_W / 2;
+    for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(W / 2 - e, 0.2, RL0), wallMat, sx * (e + (W / 2 - e) / 2), CEIL + 0.1, zc);
+      add(new THREE.BoxGeometry(EYE_W, 0.2, RL0 / 2 - e), wallMat, 0, CEIL + 0.1, zc + sx * (e + (RL0 / 2 - e) / 2));
+      add(new THREE.BoxGeometry(0.14, 1.0, EYE_W + 0.28), wallMat, sx * (e + 0.07), CEIL + 0.68, zc);
+      add(new THREE.BoxGeometry(EYE_W, 1.0, 0.14), wallMat, 0, CEIL + 0.68, zc + sx * (e + 0.07));
+      add(new THREE.BoxGeometry(0.07, 0.16, EYE_W), marble, sx * e / 3, CEIL + 1.02, zc); // glazing bars
+      add(new THREE.BoxGeometry(EYE_W, 0.16, 0.07), marble, 0, CEIL + 1.02, zc + sx * e / 3);
+      add(new THREE.BoxGeometry(0.12, 0.1, EYE_W + 0.24), marble, sx * (e + 0.0), CEIL - 0.04, zc); // a moulding round the opening
+      add(new THREE.BoxGeometry(EYE_W, 0.1, 0.12), marble, 0, CEIL - 0.04, zc + sx * e);
+    }
+    const glass = add(new THREE.PlaneGeometry(EYE_W, EYE_W), skyMat, 0, CEIL + 1.12, zc);
+    glass.rotation.x = Math.PI / 2; lights.push(glass);
+    // benches to either side of the way through, in every other room
+    if (k % 2) for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.6, 0.1, 2.0), marble, sx * 1.95, F + 0.46, zc);
+      for (const q of [-0.7, 0.7]) add(new THREE.BoxGeometry(0.44, 0.42, 0.26), stone, sx * 1.95, F + 0.21, zc + q);
+    }
   }
-  add(new THREE.BoxGeometry(W, 0.18, 0.22), marble, 0, H - 0.24, L - 0.11);
-  // two marble benches down the middle
-  for (const bz of [L * 0.36, L * 0.68]) {
-    add(new THREE.BoxGeometry(0.75, 0.1, 2.4), marble, 0, 0.32 + 0.46, bz);
-    for (const e of [-0.9, 0.9]) add(new THREE.BoxGeometry(0.55, 0.42, 0.3), stone, 0, 0.32 + 0.21, bz + e);
-  }
-  add(new THREE.BoxGeometry(0.12, 0.2, L), stone, -(W / 2 - 0.06), 0.1, L / 2); // skirting
-  add(new THREE.BoxGeometry(0.12, 0.2, L), stone, W / 2 - 0.06, 0.1, L / 2);
   // gabled roof over hall and portico
   const PORCH = 4.8;
   const RL = L + PORCH + 0.8, rz = (L - PORCH + 0.4) / 2;
@@ -1242,8 +1287,6 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   for (let z = 2; z < L; z += 4) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.25, H - 0.2, 0.7), marble, sx * (W / 2 + T + 0.12), (H - 0.2) / 2, z);
   // broader pilasters over the corners, where the walls join
   for (const sx of [-1, 1]) for (const z of [-T / 2, L + T / 2]) add(new THREE.BoxGeometry(0.16, H - 0.2, T + 0.4), marble, sx * (W / 2 + T + 0.07), (H - 0.2) / 2, z);
-  // a dado rail and darker lower wall inside
-  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.9, L), nm("dado", new THREE.MeshStandardMaterial({ color: 0xe2dbcf, roughness: 0.9 })), sx * (W / 2 - 0.02), 0.32 + 0.45, L / 2);
   // ---- the entrance: a temple front on a podium, columns between two antae ----
   const FW = W + 2 * T + 0.6; // front width
   const FZ = -PORCH; // front of the podium
@@ -1310,22 +1353,39 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.22, 0.5, 0.36), marble, sx * (DOOR / 2 + 0.45), DOORH + 0.12, -T - 0.12);
   add(new THREE.BoxGeometry(W + 2 * T + 0.5, 0.3, L + 0.9), marble, 0, 0.15, L / 2 + 0.2).material = stone; // plinth course outside the walls
   scene.add(shadowed(g));
-  glass.castShadow = false;
-  // paintings: six down each wall, the largest on the end wall
-  const sorted = [...works];
-  const endWork = sorted.sort((a, b) => b.w * b.h - a.w * a.h).shift();
-  const rest = works.filter((w) => w !== endWork);
-  const per = Math.ceil(rest.length / 2);
-  rest.forEach((w, i) => {
-    const leftWall = i < per;
-    const k = leftWall ? i : i - per;
-    const n = leftWall ? per : rest.length - per;
-    const z = 3.6 + (k + 0.5) * ((L - 6) / n);
-    const y = 0.32 + Math.max(1.6, w.h / 2 + 0.55);
-    if (leftWall) hang(w, g, -W / 2, y, z, Math.PI / 2);
-    else hang(w, g, W / 2, y, z, -Math.PI / 2);
-  });
-  if (endWork) hang(endWork, g, 0, 0.32 + Math.max(1.75, endWork.h / 2 + 0.6), L, Math.PI);
+  for (const l of lights) l.castShadow = false;
+  // Paintings, as planned in lib/hang.ts, hung to a common centre line
+  const mid = (w: Work) => F + Math.max(1.55, w.h / 2 + 0.5), pierX = (W + AW + 0.5) / 4;
+  hang(plan.end, g, 0, F + Math.max(1.7, plan.end.h / 2 + 0.55), L - LINE, Math.PI);
+  plan.ahead.forEach((w, i) => { const k = Math.floor(i / 2); hang(w, g, (i % 2 ? 1 : -1) * pierX, mid(w), k * (RL0 + X) + RL0 - LINE, Math.PI); });
+  plan.behind.forEach((w, i) => { const k = Math.floor(i / 2); hang(w, g, (i % 2 ? 1 : -1) * pierX, mid(w), (k + 1) * (RL0 + X) + LINE, 0); });
+  for (const { room, side: sx, group, set } of plan.walls) {
+    const zc = room * (RL0 + X) + RL0 / 2, onWall = (w: Work, z: number, y: number) => hang(w, g, sx * (W / 2 - LINE), y, z, -sx * Math.PI / 2);
+    if (group) {
+      // a close hang: columns of small works round the ones for sale, which sit in the middle at eye height
+      const GAP = 0.17, tall = (c: Work[]) => c.reduce((t, w) => t + w.h + GAP, -GAP), wide = (c: Work[]) => Math.max(...c.map((w) => w.w));
+      const heart = set.filter((w) => w.status === "available"), small = (w: Work) => Math.max(w.w, w.h) <= 0.52, rest = set.filter((w) => w.status !== "available" && small(w)), ends = set.filter((w) => !small(w)); // a larger work closes the group at each end
+      const deep = Math.max(1.2, tall(heart)), columns: Work[][] = [];
+      for (const w of rest) { const c = columns.at(-1); if (c && tall(c) + GAP + w.h <= deep + 0.06) c.push(w); else columns.push([w]); }
+      const middle = Math.floor(columns.length / 2);
+      if (heart.length) columns.splice(middle, 0, heart);
+      if (ends[0]) columns.unshift([ends[0]]);
+      if (ends[1]) columns.push([ends[1]]);
+      let z = zc - columns.reduce((t, c) => t + wide(c) + GAP, -GAP) / 2;
+      for (const c of columns) {
+        const cw = wide(c); let y = F + 1.6 + tall(c) / 2;
+        for (const w of c) { onWall(w, z + cw / 2, y - w.h / 2); y -= w.h + GAP; }
+        z += cw + GAP;
+      }
+      continue;
+    }
+    // the widest in the middle, the others to either side of it
+    const row: Work[] = [];
+    [...set].sort((a, b) => b.w * b.h - a.w * a.h).forEach((w, i) => (i % 2 ? row.push(w) : row.unshift(w)));
+    const wide = row.reduce((t, w) => t + w.w, 0), gap = Math.min(0.42, (RL0 - 0.7 - wide) / Math.max(1, row.length - 1));
+    let z = zc - (wide + gap * (row.length - 1)) / 2;
+    for (const w of row) { onWall(w, z + w.w / 2, mid(w)); z += w.w + gap; }
+  }
   // colliders, in world space
   const wp = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position);
   const seg = (ax: number, az: number, bx: number, bz: number, r = 0.35) => {
@@ -1337,7 +1397,11 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   seg(-(W + T) / 2, L + T / 2, (W + T) / 2, L + T / 2);
   seg(-(W + T) / 2, -T / 2, -DOOR / 2, -T / 2);
   seg(DOOR / 2, -T / 2, (W + T) / 2, -T / 2);
-  for (const bz of [L * 0.36, L * 0.68]) seg(0, bz - 1.2, 0, bz + 1.2, 0.5);
+  for (let k = 0; k < N; k++) {
+    const z1 = k * (RL0 + X) + RL0, zc = z1 - RL0 / 2;
+    if (k < N - 1) for (const sx of [-1, 1]) seg(sx * (W + T) / 2, z1 + X / 2, sx * (AW / 2 + 0.3), z1 + X / 2, 0.3);
+    if (k % 2) for (const sx of [-1, 1]) seg(sx * 1.95, zc - 0.9, sx * 1.95, zc + 0.9, 0.35);
+  }
   for (let i = 0; i < cols; i++) {
     const c = wp(colX(i), FZ + 0.55);
     circs.push({ x: c.x, z: c.z, r: 0.45 });
@@ -2262,7 +2326,7 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat);
   face.position.z = 0.062;
   face.userData.work = w;
-  when.then(() => loader.load(w.img, (t) => {
+  when.then(() => loader.load(w.img[PHONE ? 0 : 1], (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
     mat.map = t; mat.color.set(0xffffff);
@@ -2281,7 +2345,7 @@ type Input = { fwd: number; side: number; run: boolean };
 
 export function start() {
   const canvas = document.getElementById("scene") as HTMLCanvasElement;
-  const data = JSON.parse(document.getElementById("works")!.textContent || "{}") as { rotunda: Work[]; garden: Work[]; chapel: Work };
+  const data = JSON.parse(document.getElementById("works")!.textContent || "{}") as { rotunda: Work[]; halls: HallPlan<Work>[]; chapel: Work };
   const params = new URLSearchParams(location.search);
   const shotMode = params.has("shot");
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -2294,7 +2358,8 @@ export function start() {
     document.getElementById("nowebgl")!.classList.add("show");
     return;
   }
-  const fancy = !touch;
+  const settings = loadSettings();
+  const fancy = settings.quality === "auto" ? !touch : settings.quality === "best";
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2350,7 +2415,7 @@ export function start() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const shadowT = shadowTex();
   const faces: THREE.Mesh[] = [];
-  const total = data.rotunda.length + data.garden.length + 1;
+  const total = document.getElementById("works")!.textContent!.split('"full":').length - 1;
   let loaded = 0;
   const progress = document.getElementById("progress")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
@@ -2373,7 +2438,7 @@ export function start() {
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
     const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT);
-    p.group.position.set(sx * ROT_R, Math.max(1.65, w.h / 2 + 0.55), sz * ROT_R);
+    p.group.position.set(sx * (ROT_R - 0.02), Math.max(1.65, w.h / 2 + 0.55), sz * (ROT_R - 0.02));
     p.group.rotation.y = a + Math.PI;
     scene.add(p.group);
     faces.push(p.face);
@@ -2385,10 +2450,9 @@ export function start() {
     parent.add(p.group);
     faces.push(p.face);
   };
-  const half1 = Math.ceil(data.garden.length / 2);
   makeChapel(scene, data.chapel, hang);
-  makeHall(scene, 1, data.garden.slice(0, half1), hang);
-  makeHall(scene, -1, data.garden.slice(half1), hang);
+  makeHall(scene, 1, data.halls[0], hang);
+  makeHall(scene, -1, data.halls[1], hang);
 
   makeBlobs(scene);
 
@@ -2454,7 +2518,17 @@ export function start() {
   let yaw = saved?.yaw ?? 0, pitch = saved?.pitch ?? 0.02;
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
-  addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); } });
+  addEventListener("keydown", (e) => {
+    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") ask.shut(); return; } // typing, not walking
+    keys.add(e.code);
+    if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); }
+    if (!started || e.repeat) return;
+    if (e.code === "KeyM") { if (hud.shown) hud.shut(); else openMap(); }
+    if (e.code === "KeyT") startTour();
+    if (e.code === "Escape") hud.shut();
+    if (near.on && e.code === "ArrowRight") onward(1);
+    if (near.on && e.code === "ArrowLeft") onward(-1);
+  });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
@@ -2464,8 +2538,9 @@ export function start() {
     document.body.classList.toggle("locked", locked);
   });
   const look = (dx: number, dy: number, k: number) => {
-    yaw -= dx * k;
-    pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * k));
+    yaw -= dx * k * settings.speed;
+    pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * k * settings.speed));
+    if (stroll) stroll.steer = false; // the visitor is looking around for themselves
   };
   addEventListener("mousemove", (e) => { if (locked) look(e.movementX, e.movementY, 0.0022); });
   let drag: { id: number; x: number; y: number; moved: number } | null = null;
@@ -2474,7 +2549,7 @@ export function start() {
   const knob = joyEl.firstElementChild as HTMLElement;
   const lock = () => { if (!touch) Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {}); }; // refused after Esc: a click then takes hold again
   canvas.addEventListener("pointerdown", (e) => {
-    if (near.away) return;
+    if (near.away || hud.shown) return;
     if (e.pointerType === "mouse" && !touch) {
       if (!locked) {
         const w = started ? pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) : null;
@@ -2562,31 +2637,146 @@ export function start() {
   const tapAt = (x: number, y: number) => {
     const w = pick((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
     if (w) openWork(w);
+    else walkTo(x, y);
   };
-  const savePos = () => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
+  const savePos = () => started && sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
   // the painting is looked at right here; its own page is one link away
   const near = makeCloseLook({
     canvas, camera, renderer, loader, touch,
+    calm: () => settings.calm,
+    address: (f) => `#${(f.userData.work as Work).id}`,
+    eye: (x, z) => walkH(x, z) + EYE,
+    way: (a, b) => { const s = nav.stand(b.x, b.z), p = nav.route([a.x, a.z], s); return p && [...p.slice(0, -1), [b.x, b.z] as P2]; },
+    leaveAt(at, facing, landed) {
+      const e = new THREE.Euler().setFromQuaternion(facing, "YXZ"), back = landed ? 0.7 : 0;
+      const [x, z] = nav.stand(at.x + Math.sin(e.y) * back, at.z + Math.cos(e.y) * back);
+      pos.set(x, walkH(x, z) + EYE, z); yaw = e.y; pitch = 0;
+    },
     sharp: (f) => (f.userData.work as Work).full[touch ? 0 : 1],
     margins: () => [touch ? 70 : 64, label.offsetHeight + (touch ? 44 : 52)],
     onOpen(f) {
       showLabel(f.userData.work as Work);
       document.body.classList.add("close");
-      lHint.textContent = hints[1]; lLink.textContent = "Details";
+      lHint.textContent = tour ? `Tour · ${tour.at + 1} of ${tour.stops.length} · zoom in to stay longer` : hints[1]; lLink.textContent = "Details";
       input.fwd = input.side = 0; joy = null; drag = null; knob.style.transform = "";
       document.exitPointerLock?.();
     },
     onClose() {
       document.body.classList.remove("close");
+      tour = null; ask.shut();
       lHint.textContent = hints[0]; lLink.textContent = "View painting";
       showLabel(null);
       lock();
     },
   });
-  const openWork = (w: Work, record = true) => { const f = faces.find((x) => x.userData.work === w); if (f) near.open(f, record); };
+  const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
-  addEventListener("popstate", () => { const w = byId(history.state?.work); if (w && started) openWork(w, false); });
+  addEventListener("popstate", () => {
+    const w = byId(history.state?.work);
+    if (!w) near.close(false);
+    else if (started) { const f = faceOf(w)!; if (near.on) near.go(f, false); else near.open(f, false); }
+  });
+
+  /* finding the way: doorways, bends and rooms joined up into routes */
+  const ring = (cx: number, cz: number, r: number, n: number, a0 = 0): P2[] => Array.from({ length: n }, (_, i) => [cx + Math.sin(a0 + (i / n) * 6.2832) * r, cz + Math.cos(a0 + (i / n) * 6.2832) * r]);
+  const line = (n: number, f: (t: number) => P2) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+  const nav = makeNav([
+    ...line(5, (t) => [0, 59 - t * 17]), ...ring(0, HALL_Z, 5.6, 12), ...ring(0, HALL_Z, 8.2, 12), [0, 15], [0, 12], [0, 9.4], [0, 6.8],
+    ...ring(0, 0, 5.4, 16), ...ring(0, 0, COL_R + 1.7, 24),
+    ...[-1, 1].flatMap((sx) => [9.5, 12.4, 14.75, 16.2, 19.25, 22.6, 23.4, 26.9, 30.2, 31.1, 34.5, 37.9, 38.8, 42].map((x) => [sx * x, HALL_Z] as P2)),
+    ...line(14, (t) => { const z = -COL_R - 1 - t * (39.5 - 1); return [windX(z), z]; }), [0, -52.6], [0, -54.4], [0, -57],
+    ...[-1, 1].flatMap((sx) => line(10, (t) => { const x = COL_R + 1 + t * (THOLOS.x - COL_R - 6); return [sx * x, walkZ(x)] as P2; })), ...[-1, 1].map((sx) => [sx * THOLOS.x, THOLOS.z] as P2),
+    ...HEADLAND_WALKS.flatMap((w) => w.flatMap(([x, z], i) => { // the middle of the path and both its sides, to pass a boulder that leans in
+      if (i % 8 || i + 1 >= w.length) return [];
+      const dx = w[i + 1][0] - x, dz = w[i + 1][1] - z, l = Math.hypot(dx, dz) / 1.2;
+      return [[x, z], [x - dz / l, z + dx / l], [x + dz / l, z - dx / l]] as P2[];
+    })), ...LOOKOUTS.flatMap((l) => ring(l.x, l.z, 3, 8)),
+    ...[-1, 1].flatMap((sx) => [...ring(sx * THOLOS.x, THOLOS.z, 3.75, 16), ...ring(sx * THOLOS.x, THOLOS.z, 1.7, 8, Math.PI / 8), ...ring(sx * THOLOS.x, THOLOS.z, 4.9, 16)]),
+  ], segs, circs, walkH, edge);
+
+  /* moving from painting to painting: every work in walking order, and a shorter tour of the best stops */
+  const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
+  scene.updateMatrixWorld(true);
+  const order = faces.map((f) => {
+    const p = f.getWorldPosition(new THREE.Vector3()), inHalls = Math.abs(p.z - HALL_Z) < HALL_W / 2 + 0.1 && Math.abs(p.x) > HALL_X - 1;
+    if (!inHalls) return { f, room: p.z < -40 ? 20 : 19, key: (Math.atan2(p.x, p.z) + 6.2832) % 6.2832 };
+    const along = Math.abs(p.x) - HALL_X, room = Math.min(3, Math.floor((along + 0.3) / ((HALL_L + 0.5) / 4))), mid = (room + 0.5) * ((HALL_L + 0.5) / 4) - 0.25;
+    return { f, room: room + (p.x > 0 ? 0 : 10), key: (Math.atan2((p.z - HALL_Z) * Math.sign(p.x), mid - along) + 6.2832) % 6.2832 };
+  }).sort((a, b) => a.room - b.room || a.key - b.key);
+  const highlights = [...new Set(order.map((o) => o.room))].flatMap((room) => {
+    const here = order.filter((o) => o.room === room), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
+    const best = [...here].sort((a, b) => +((b.f.userData.work as Work).status === "available") - +((a.f.userData.work as Work).status === "available") || size(b) - size(a)).slice(0, room === 19 ? 5 : 1);
+    if (room === 3 || room === 13) best.push([...here].sort((a, b) => size(b) - size(a))[0]); // the far end of each hall
+    return here.filter((o) => best.includes(o));
+  });
+  let tour: { stops: THREE.Mesh[]; at: number } | null = null;
+  const DWELL = 9;
+  function onward(by: number) {
+    const now = near.face; if (!now) return;
+    if (tour) {
+      if (by > 0 && tour.at === tour.stops.length - 1) { near.close(); return; } // the tour ends where it stands
+      tour.at = Math.max(0, tour.at + by); if (tour.stops[tour.at] !== now) near.go(tour.stops[tour.at]);
+      return;
+    }
+    const i = order.findIndex((o) => o.f === now);
+    near.go(order[(i + by + order.length) % order.length].f);
+  }
+  function startTour() {
+    if (tour || !started) return;
+    hud.shut();
+    const stops = highlights.map((o) => o.f);
+    tour = { stops, at: Math.max(0, near.face ? stops.indexOf(near.face) : 0) };
+    near.go(stops[tour.at]);
+  }
+
+  const ask = makeAsk({ onSent: () => {} });
+  document.getElementById("lAsk")!.addEventListener("click", () => { const w = near.face?.userData.work as Work | undefined; if (w) ask.open(w); });
+
+  /* the map */
+  const places: Place[] = [
+    { name: "Fountain", x: 0, z: 37, look: [0, 0], at: [0, 28] }, { name: "Rotunda", x: 0, z: 6, look: [0, -9], at: [0, 0] },
+    { name: "East gallery", x: 16.5, z: HALL_Z, look: [40, HALL_Z], at: [45, HALL_Z + 2] }, { name: "West gallery", x: -16.5, z: HALL_Z, look: [-40, HALL_Z], at: [-45, HALL_Z + 2] },
+    { name: "Chapel", x: 0, z: -48.5, look: [0, -57], at: [0, -59] }, { name: "West lookout", x: LOOKOUTS[0].x + 2.5, z: LOOKOUTS[0].z - 1, look: [0, 0], at: [-93, 81] },
+    { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [62, -84] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [23, 59] },
+  ];
+  const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
+  const hud = makeHud({
+    settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
+    goTo(p) { stroll = null; pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
+    onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
+  });
+  document.getElementById("mapBtn")!.addEventListener("click", openMap);
+  document.getElementById("tourBtn")!.addEventListener("click", startTour);
+  document.getElementById("lNext")!.addEventListener("click", () => onward(1));
+  document.getElementById("lPrev")!.addEventListener("click", () => onward(-1));
+  const share = document.getElementById("lShare")!;
+  share.addEventListener("click", async () => {
+    const w = near.face?.userData.work as Work | undefined; if (!w) return;
+    const url = `${location.origin}/gallery#${w.id}`;
+    if (touch && navigator.share) { navigator.share({ title: `${w.title} · Ari Zed`, url }).catch(() => {}); return; }
+    try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; } catch { share.textContent = "Copy failed"; }
+    setTimeout(() => { share.textContent = "Share"; }, 1800);
+  });
+
+  /* on a phone, tap the ground to walk there */
+  let stroll: { path: P2[]; i: number; steer: boolean; idle: number } | null = null;
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+  marker.visible = false; marker.renderOrder = 3; scene.add(marker);
+  function walkTo(x: number, y: number) {
+    ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
+    const p = new THREE.Vector3();
+    for (let d = 1; d < 45; d += 0.15) {
+      ray.ray.at(d, p);
+      if (p.y > walkH(p.x, p.z)) continue;
+      if (edge(p.x, p.z) < 1.2 || hidden(d - 0.3)) return;
+      const to = nav.stand(p.x, p.z), path = nav.route([pos.x, pos.z], to);
+      if (!path) return;
+      stroll = { path, i: 1, steer: true, idle: 0 };
+      marker.position.set(to[0], walkH(to[0], to[1]) + 0.06, to[1]); marker.visible = true;
+      return;
+    }
+  }
   lLink.addEventListener("click", savePos);
   addEventListener("pagehide", savePos);
 
@@ -2596,8 +2786,20 @@ export function start() {
   enter.addEventListener("click", () => {
     started = true;
     intro.classList.add("hidden");
-    const w = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
-    if (w) openWork(w, false); else lock();
+    document.body.classList.add("inside");
+    const back = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
+    const sent = byId(decodeURIComponent(location.hash.slice(1))); // or following a link to a painting: start in front of it
+    if (sent && !back) history.replaceState(null, "", location.pathname + location.search);
+    const w = back ?? sent;
+    if (w) {
+      const f = faceOf(w)!, q = f.getWorldQuaternion(new THREE.Quaternion()), p = new THREE.Vector3(0, 0, 3.2).applyQuaternion(q).add(f.getWorldPosition(new THREE.Vector3())), [x, z] = nav.stand(p.x, p.z);
+      pos.set(x, walkH(x, z) + EYE, z); yaw = new THREE.Euler().setFromQuaternion(q, "YXZ").y; pitch = 0;
+      place(t0); openWork(w, !back);
+    } else lock();
+    const from = { x: pos.x, z: pos.z, yaw }, moved = () => Math.hypot(pos.x - from.x, pos.z - from.z) > 2.5;
+    if (!w && !saved) hud.hints(touch
+      ? [{ text: "Drag anywhere to look around", done: () => Math.abs(yaw - from.yaw) > 0.35 || moved() }, { text: "Tap the ground to walk there, or use the pad", done: moved }]
+      : [{ text: "Move the mouse to look around", done: () => Math.abs(yaw - from.yaw) > 0.35 || moved() }, { text: "Walk with W A S D or the arrow keys", done: moved }]);
   });
   if (touch) document.getElementById("keys")!.textContent = "Move with the pad · drag to look · tap a painting to look closer";
 
@@ -2619,6 +2821,7 @@ export function start() {
       if (d < 1.1) { const [a, b] = inland(pos.x, pos.z); pos.x += a * (1.1 - d); pos.z += b * (1.1 - d); }
     }
   };
+  const t0 = 40;
   const fwdV = new THREE.Vector3(), sideV = new THREE.Vector3();
   let bob = 0;
   const step = (dt: number) => {
@@ -2630,6 +2833,20 @@ export function start() {
     if (keys.has("ArrowLeft")) yaw += dt * 1.8;
     if (keys.has("ArrowRight")) yaw -= dt * 1.8;
     if (keys.has("ShiftLeft") || keys.has("ShiftRight")) run = true;
+    if (f || s) stroll = null; // taking over by hand
+    if (stroll) {
+      let [x, z] = stroll.path[stroll.i];
+      if (Math.hypot(x - pos.x, z - pos.z) < (stroll.i < stroll.path.length - 1 ? 0.6 : 0.2) || stroll.idle > 0.7) {
+        if (++stroll.i >= stroll.path.length || stroll.idle > 0.7) stroll = null; else [x, z] = stroll.path[stroll.i];
+      }
+      if (stroll) {
+        const dir = Math.atan2(pos.x - x, pos.z - z), turn = Math.atan2(Math.sin(dir - yaw), Math.cos(dir - yaw));
+        if (stroll.steer) yaw += turn * (1 - Math.exp(-dt * 3));
+        const go = stroll.steer ? Math.max(0.25, Math.cos(turn)) : 1;
+        f = Math.cos(turn) * go; s = -Math.sin(turn) * go;
+      }
+    }
+    marker.visible = !!stroll;
     const l = Math.hypot(f, s);
     if (l > 1) { f /= l; s /= l; }
     const speed = run ? 8 : 4;
@@ -2640,6 +2857,7 @@ export function start() {
     collide();
     // too steep to climb: stay put
     const moved = Math.hypot(pos.x - ox, pos.z - oz);
+    if (stroll) stroll.idle = moved < dt * 0.4 ? stroll.idle + dt : 0; // stuck: give up
     if (moved > 1e-4 && (walkH(pos.x, pos.z) - oh) / moved > 0.75) { pos.x = ox; pos.z = oz; }
     bob += Math.hypot(f, s) * dt * (run ? 11 : 7);
     pos.y = walkH(pos.x, pos.z) + EYE + Math.sin(bob) * 0.035 * Math.min(1, Math.hypot(f, s));
@@ -2676,6 +2894,23 @@ export function start() {
   };
   addEventListener("resize", resize);
 
+  const sound = makeSound({ on: () => settings.sound, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
+  /** What can be heard from where the visitor is. */
+  const ears = (): Ears => {
+    const { x, z } = camera.position, d = Math.hypot(x, z), lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
+    const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_L, HALL_L + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome), height: s(d, 55, 95), ground: hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
+  };
+  const heard = new THREE.Vector3();
+  /** What the visitor does, or has done for them, in this moment. */
+  const live = (dt: number) => {
+    if (started && !near.away && !hud.shown) step(dt); // otherwise standing still, looking closely or reading the map
+    if (tour && near.rested > DWELL && !ask.shown) onward(1);
+    hud.tick(!started || near.away || hud.shown);
+    const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
+    if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
+  };
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
@@ -2690,8 +2925,23 @@ export function start() {
       },
       // look closely at a painting, zoomed by a factor about a point of the screen
       close(id: string) { started = true; openWork(byId(id)!, false); for (let i = 0; i < 60; i++) place(40, 0.05); return near.state; },
-      look: () => near.state,
-      tick(dt: number, show = true) { place(40, dt); if (show) draw(); },
+      look: () => ({ ...near.state, travelling: near.travelling, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, work: (near.face?.userData.work as Work | undefined)?.id, pos: [pos.x, pos.z].map((v) => +v.toFixed(2)) }),
+      route: (a: P2, b: P2) => nav.route(a, b),
+      islands: () => nav.islands(), near: (x: number, z: number, r = 4) => circs.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), free: (x: number, z: number) => [nav.free(x, z), +walkH(x, z).toFixed(2)],
+      stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
+      visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
+      tour: () => { started = true; startTour(); }, onward,
+      // the picture for the map, straight down from far above
+      sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
+      map() {
+        const c = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(MAP.span / 2 / 1400)), 1, 100, 1700), fog = scene.fog;
+        c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
+        place(40); bakeEnv(); scene.fog = null; sky.mesh.visible = false; scene.background = new THREE.Color(0xc9d6ea);
+        scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
+        plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
+        renderer.render(scene, c); scene.fog = fog;
+      },
+      tick(dt: number, show = true) { live(dt); place(40, dt); if (show) draw(); },
       info: () => ({ ...renderer.info.render }),
       bake: () => exportForBake(scene, PLANTED),
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean; keepShadow?: boolean }) {
@@ -2724,14 +2974,13 @@ export function start() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, clock.getDelta());
     t += dt;
-    if (near.away) { /* the visitor stands still while looking closely */ }
-    else if (started) step(dt);
-    else yaw += dt * 0.03; // slow turn behind the intro
+    live(dt);
+    if (!started) yaw += dt * 0.03; // slow turn behind the intro
     place(t, dt);
     foliageTime.value = t;
     // re-light from the sky as the creature moves (rarely on phones)
     if (t - lastEnv > 60) { lastEnv = t; bakeEnv(); }
-    if (started && !touch && !near.away && t - lastPick > 0.1) { lastPick = t; showLabel(pick(0, 0)); }
+    if (started && !touch && !near.away && !hud.shown && t - lastPick > 0.1) { lastPick = t; showLabel(pick(0, 0)); }
     draw();
   });
 }

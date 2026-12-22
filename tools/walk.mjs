@@ -12,7 +12,7 @@ const out = await p.evaluate(() => {
   route("west belvedere", [[-14, -2], [-30, -6], [-48, -14], [-52, -15]]);
   const wind = []; for (let z = -13; z >= -50; z -= 3) wind.push([3.5 * Math.sin(z * 0.15), z]);
   route("chapel", [...wind, [0, -50.5], [0, -54], [0, -58.5]]);
-  route("rotunda and halls", [[0, 40], [5, 34], [6, 27], [16, 27], [19, 29], [32, 29]]);
+  route("rotunda and halls", [[0, 40], [5, 34], [6, 27], [16, 27], [42, 27]]);
   // from the middle of the land outward in every direction: nobody may leave the island
   let far = 0; for (let a = 0; a < 6.28; a += 0.2) { const r = W(-60 * Math.sin(a) * 0.5, 40, 300 * Math.sin(a), 300 * Math.cos(a), 40); if (!Number.isFinite(r[0]) || Math.hypot(r[0], r[1]) > 130) bad.push(`left the island at ${r}`); far = Math.max(far, Math.hypot(r[0], r[1])); }
   const chapelWall = W(0, -50.5, 8, -57, 20); res.wall = chapelWall;
