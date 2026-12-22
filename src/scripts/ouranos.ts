@@ -19,6 +19,7 @@ import { makeCount } from "./ouranos/count";
 import { makeLife } from "./ouranos/life";
 import { makeOpening } from "./ouranos/opening";
 import { LIVE_URL } from "../lib/live";
+import { asset } from "../lib/asset";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -333,7 +334,7 @@ function scanTex(name: string, color = false) {
   if (!t) {
     let done: (v: unknown) => void = () => {};
     texWaits.push(new Promise((r) => { done = r; }));
-    t = texLoad.load(`/tex/${name}${PHONE && name.endsWith("_nrm") ? "-s" : ""}.webp`, done, undefined, done);
+    t = texLoad.load(asset(`/tex/${name}${PHONE && name.endsWith("_nrm") ? "-s" : ""}.webp`), done, undefined, done);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (name.startsWith("scan-")) t.flipY = false; // these sit on glTF UVs
     t.anisotropy = 8;
@@ -1970,7 +1971,7 @@ function makeRocks(scene: THREE.Scene) {
 
 /* ---------- clouds the creature glides through ---------- */
 /** Cumulus sprites rendered as real volumes in Blender (blender/clouds.py). */
-const CLOUD_FILES = [1, 2, 3, 4, 5, 6].map((i) => `/models/cloud-${i}.webp`);
+const CLOUD_FILES = [1, 2, 3, 4, 5, 6].map((i) => asset(`/models/cloud-${i}.webp`));
 const CLOUD_ASPECT = 640 / 448;
 let cloudsReady: Promise<unknown> = Promise.resolve();
 /**

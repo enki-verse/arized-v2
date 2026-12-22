@@ -4,6 +4,7 @@
  * its own every frame by distance; trees out of view are not drawn at all.
  */
 import * as THREE from "three";
+import { asset } from "../../lib/asset";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
@@ -19,7 +20,7 @@ async function unpack(url: string) {
 /** Load a model's meshes by name. `gently` spreads the work over many frames, for loading while the visitor walks about. */
 export async function loadMeshes(name: string, gently = false) {
   const out = new Map<string, THREE.BufferGeometry>();
-  const g = await gltf.parseAsync(await unpack(`/models/${name}.glbz`), "");
+  const g = await gltf.parseAsync(await unpack(asset(`/models/${name}.glbz`)), "");
   g.scene.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });

@@ -89,12 +89,16 @@
   for = "/_astro/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
-# The 3D island's models, textures and light: shown from the browser's cache on a return visit, and refreshed behind the scenes.
+# The 3D island's models, textures and light. Their addresses change with their contents (src/lib/asset.ts), so browsers can keep them.
 [[headers]]
   for = "/models/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600, stale-while-revalidate=604800"
+    Cache-Control = "public, max-age=31536000, immutable"
 [[headers]]
   for = "/tex/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600, stale-while-revalidate=604800"
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/light/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

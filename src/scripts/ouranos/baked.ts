@@ -6,6 +6,7 @@
  * Every surface to bake sits under a group with userData.area and wears a material with a name.
  */
 import * as THREE from "three";
+import { asset } from "../../lib/asset";
 import { loadMeshes, shadowOnly } from "./scanned";
 
 export const AREAS = ["court", "rotunda", "hall-e", "hall-w", "outer"] as const;
@@ -118,7 +119,7 @@ export function groundLit(m: THREE.MeshStandardMaterial) {
 
 const loader = new THREE.TextureLoader();
 export async function loadLight(name: string) {
-  const t = await loader.loadAsync(`/light/${name}.webp`);
+  const t = await loader.loadAsync(asset(`/light/${name}.webp`));
   t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   return t;
 }
@@ -150,16 +151,18 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
     const pieces = all.filter((a) => a.area === area && !a.m.userData.column && matOf(a.m).type === "MeshStandardMaterial");
     const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`baked-${area}`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
     if (!got) return; // keep the pieces built in code
-    const [map, meshes] = got;
+    const [map, meshes] = got, swapped = new Set<string>();
     map.channel = 1;
     for (const [name, geo] of meshes) {
       const src = pieces.find((p) => name.includes(`_${matOf(p.m).name}_`))?.m.material as THREE.MeshStandardMaterial | undefined;
       if (!src) { console.warn("Ouranos: no material for", name); continue; }
+      swapped.add(src.name);
       // glass and gilding are all reflection, so they keep mirroring the sky
       const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE));
       m.castShadow = m.receiveShadow = true;
       scene.add(m);
     }
-    for (const p of pieces) p.m.removeFromParent();
+    for (const p of pieces) if (swapped.has(matOf(p.m).name)) p.m.removeFromParent();
+      else console.warn("Ouranos: kept unbaked", area, matOf(p.m).name); // better plainly lit than missing
   }));
 }

@@ -1,6 +1,7 @@
 ---
 import { imageUrl, status, formatMoney, onSale, salePrice } from "../lib/data";
 import { sized, plan } from "../lib/ouranos";
+import { asset } from "../lib/asset";
 
 /*
  * Ouranos: a walkable 3D gallery. The classic site stays the default;
@@ -47,7 +48,7 @@ const data = {
     <link rel="icon" type="image/png" href="/logo.png" />
     <meta property="og:title" content="Ouranos · a gallery above the clouds" />
     <meta property="og:description" content="Walk through Ari Zed's paintings at true scale." />
-    {["scan-olive", "scan-fig", "scan-pine", "scan-laurel", "baked-court", "baked-rotunda", "baked-outer"].map((m) => <link rel="preload" as="fetch" fetchpriority="low" crossorigin="anonymous" href={`/models/${m}.glbz`} />)}
+    {["scan-olive", "scan-fig", "scan-pine", "scan-laurel", "baked-court", "baked-rotunda", "baked-outer"].map((m) => <link rel="preload" as="fetch" fetchpriority="low" crossorigin="anonymous" href={asset(`/models/${m}.glbz`)} />)}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
