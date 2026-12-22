@@ -1,0 +1,57 @@
+---
+import Base from "../layouts/Base.astro";
+import { artworks } from "../lib/data";
+import { hanging } from "../lib/ouranos";
+const names = Object.fromEntries(artworks.filter((a) => hanging.has(a.id)).map((a) => [a.id, a.title]));
+---
+<Base title="Numbers" description="Visits to Ouranos.">
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="numbers">
+    <h1>Ouranos in numbers</h1>
+    <form id="nForm"><label>Password <input id="nPass" type="password" autocomplete="current-password" required /></label> <button class="btn" type="submit">Show</button></form>
+    <p id="nSaid" role="status"></p>
+    <div id="nOut" hidden>
+      <p><label>Period <select id="nSpan"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label></p>
+      <dl id="nSum"></dl>
+      <h2>Paintings looked at closely</h2>
+      <table><thead><tr><th>Painting</th><th>Times</th><th>Average look</th></tr></thead><tbody id="nLooks"></tbody></table>
+      <h2>Visits by day</h2>
+      <table><thead><tr><th>Day</th><th>Visits</th><th>On phones</th></tr></thead><tbody id="nDays"></tbody></table>
+    </div>
+  </section>
+  <script type="application/json" id="nNames" set:html={JSON.stringify(names).replace(/</g, "\\u003c")} />
+  <style>
+    .numbers { max-width: 760px; margin: 0 auto; padding: 5rem 1.5rem; }
+    .numbers h1 { font-size: 2.2rem; margin-bottom: 1.5rem; }
+    .numbers h2 { font-size: 1.3rem; margin: 2.5rem 0 0.75rem; }
+    .numbers :is(input, select) { font: inherit; font-size: 16px; padding: 0.5rem 0.7rem; }
+    .numbers table { width: 100%; border-collapse: collapse; }
+    .numbers :is(th, td) { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid #e6e0d4; }
+    .numbers :global(:is(th, td):not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .numbers :global(td) { padding: 0.55rem 0.5rem; border-bottom: 1px solid #e6e0d4; }
+    #nSum { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin-top: 1.5rem; }
+    #nSum :global(dt) { font-size: 0.85rem; } #nSum :global(dd) { margin: 0; font-size: 1.8rem; }
+  </style>
+  <script>
+    import type { Day } from "../../netlify/functions/ouranos-numbers.mts";
+    const $ = (id: string) => document.getElementById(id)!, names = JSON.parse($("nNames").textContent!) as Record<string, string>;
+    let days: (Day & { day: string })[] = [];
+    const time = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
+    const rows = (id: string, list: (string | number)[][], none: string) => $(id).replaceChildren(...(list.length ? list : [[none]]).map((r) => { const tr = document.createElement("tr"); r.forEach((c) => { const td = document.createElement("td"); td.textContent = String(c); tr.append(td); }); return tr; }));
+    function show() {
+      const from = new Date(Date.now() - Number(($("nSpan") as HTMLSelectElement).value) * 864e5 + 8 * 36e5).toISOString().slice(0, 10), set = days.filter((d) => d.day > from);
+      const sum = (k: "visits" | "phones" | "tours" | "enquiries" | "shares") => set.reduce((t, d) => t + d[k], 0), looks: Record<string, [number, number]> = {};
+      for (const d of set) for (const [id, [n, s]] of Object.entries(d.looks)) if (Object.hasOwn(names, id)) { const l = (looks[id] ??= [0, 0]); l[0] += n; l[1] += s; }
+      $("nSum").replaceChildren(...[["Visits", sum("visits")], ["On phones", sum("phones")], ["Tours", sum("tours")], ["Enquiries sent", sum("enquiries")], ["Links shared", sum("shares")]].map(([k, v]) => { const d = document.createElement("div"), a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = String(k); b.textContent = String(v); d.append(a, b); return d; }));
+      rows("nLooks", Object.entries(looks).sort((a, b) => b[1][0] - a[1][0]).map(([id, [n, s]]) => [names[id], n, time(s / Math.max(1, n))]), "Nothing yet");
+      rows("nDays", set.map((d) => [d.day, d.visits, d.phones]), "Nothing yet");
+    }
+    $("nSpan").addEventListener("change", show);
+    $("nForm").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("nSaid").textContent = "Loading…";
+      const r = await fetch("/api/ouranos-numbers", { headers: { "x-password": ($("nPass") as HTMLInputElement).value } }).catch(() => null);
+      if (r?.ok) { days = await r.json(); $("nSaid").textContent = ""; $("nForm").hidden = true; $("nOut").hidden = false; show(); return; }
+      $("nSaid").textContent = r?.status === 401 ? "That password is not right." : r?.status === 503 ? "No password has been set in Netlify yet." : "The numbers could not be loaded. Please try again.";
+    });
+  </script>
+</Base>

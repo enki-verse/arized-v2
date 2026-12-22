@@ -15,6 +15,7 @@ import type { HallPlan } from "../lib/hang";
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
+import { makeCount } from "./ouranos/count";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -2726,11 +2727,13 @@ export function start() {
     if (tour || !started) return;
     hud.shut();
     const stops = highlights.map((o) => o.f);
+    count.add("tours");
     tour = { stops, at: Math.max(0, near.face ? stops.indexOf(near.face) : 0) };
     near.go(stops[tour.at]);
   }
 
-  const ask = makeAsk({ onSent: () => {} });
+  const count = makeCount(!shotMode && location.hostname !== "localhost");
+  const ask = makeAsk({ onSent: () => count.add("enquiries") });
   document.getElementById("lAsk")!.addEventListener("click", () => { const w = near.face?.userData.work as Work | undefined; if (w) ask.open(w); });
 
   /* the map */
@@ -2753,7 +2756,7 @@ export function start() {
   const share = document.getElementById("lShare")!;
   share.addEventListener("click", async () => {
     const w = near.face?.userData.work as Work | undefined; if (!w) return;
-    const url = `${location.origin}/gallery#${w.id}`;
+    const url = `${location.origin}/gallery#${w.id}`; count.add("shares");
     if (touch && navigator.share) { navigator.share({ title: `${w.title} · Ari Zed`, url }).catch(() => {}); return; }
     try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; } catch { share.textContent = "Copy failed"; }
     setTimeout(() => { share.textContent = "Share"; }, 1800);
@@ -2787,6 +2790,7 @@ export function start() {
     started = true;
     intro.classList.add("hidden");
     document.body.classList.add("inside");
+    count.visit(touch);
     const back = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
     const sent = byId(decodeURIComponent(location.hash.slice(1))); // or following a link to a painting: start in front of it
     if (sent && !back) history.replaceState(null, "", location.pathname + location.search);
@@ -2908,6 +2912,7 @@ export function start() {
     if (started && !near.away && !hud.shown) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown) onward(1);
     hud.tick(!started || near.away || hud.shown);
+    count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
@@ -2932,6 +2937,7 @@ export function start() {
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
+      counted: () => count.peek(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
       map() {
         const c = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(MAP.span / 2 / 1400)), 1, 100, 1700), fog = scene.fog;
