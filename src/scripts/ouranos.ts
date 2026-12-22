@@ -2035,6 +2035,8 @@ function wormPath(a: number, out: THREE.Vector3) {
   return out.set(Math.cos(a) * r, 62 + 30 * Math.sin(a * 2 + 1) + 8 * Math.sin(a * 7), Math.sin(a) * r);
 }
 const cloudTime = { value: 0 };
+/** Points along the creature, each with its strength: the light it throws on the clouds around it. */
+const GLOWS = 14, wormGlow = { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -1e4, 0, 0)) };
 function makeClouds(scene: THREE.Scene) {
   const tl = new THREE.TextureLoader();
   const waits: Promise<unknown>[] = [];
@@ -2046,7 +2048,7 @@ function makeClouds(scene: THREE.Scene) {
     return t;
   });
   cloudsReady = Promise.all(waits);
-  const quad = new THREE.PlaneGeometry(1, 1), origin = new THREE.Vector3(0, 0, 0);
+  const quad = new THREE.PlaneGeometry(1, 1, 14, 10), origin = new THREE.Vector3(0, 0, 0);
   /**
    * A fixed card in the sky facing the island (not the camera), so clouds keep their place as you look around.
    * `lean` shifts only its depth, in metres: the creature then passes wholly behind or in front of it and is never sliced.
@@ -2059,15 +2061,22 @@ function makeClouds(scene: THREE.Scene) {
         vec4 leant = projectionMatrix * vec4(mvPosition.xyz * max(0.2, 1.0 - ${lean.toFixed(1)} / length(mvPosition.xyz)), 1.0);
         gl_Position.z = leant.z / leant.w * gl_Position.w;
         vSky = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        // the creature's light: strong on cloud close by, gone a few body lengths away
+        float g = 0.0;
+        for (int i = 0; i < ${GLOWS}; i++) { vec3 to = uGlow[i].xyz - vSky; g += uGlow[i].w / (1.0 + dot(to, to) / 480.0); }
+        vGlow = g * g / (0.35 + g);
       }`);
       // the light on the clouds wanders: slow patches of cool shade cross the bright white
-      sh.uniforms.uSkyT = cloudTime;
-      sh.vertexShader = "varying vec3 vSky;\n" + sh.vertexShader;
-      sh.fragmentShader = "varying vec3 vSky; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      sh.uniforms.uSkyT = cloudTime; sh.uniforms.uGlow = wormGlow;
+      sh.vertexShader = `varying vec3 vSky; varying float vGlow; uniform vec4 uGlow[${GLOWS}];\n` + sh.vertexShader;
+      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
       {
         vec3 k = vSky * 0.021 + vec3(uSkyT * 0.012, 0.0, uSkyT * 0.009);
         float shade = 0.5 + 0.5 * sin(k.x + 1.7 * sin(k.z * 0.8)) * sin(k.z + 1.3 * sin(k.x * 0.7) + k.y * 1.6);
         diffuseColor.rgb *= mix(vec3(0.80, 0.85, 0.94), vec3(1.03, 1.01, 0.98), smoothstep(0.12, 0.8, shade));
+        // lit from beside and within: thin edges let the amber through, thick billows hold a softer blush
+        float thin = 1.0 - 0.45 * smoothstep(0.35, 1.0, diffuseColor.a), lum = dot(diffuseColor.rgb, vec3(0.333)), g = 1.0 - exp(-vGlow * thin * 2.1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(1.2, 0.46, 0.08), vec3(2.5, 1.32, 0.32), smoothstep(0.35, 1.05, lum) * (0.35 + 0.65 * g)), g * 0.9);
       }`);
     };
     mat.customProgramCacheKey = () => "cloud" + lean; // (the light below is the same for all)
@@ -2175,7 +2184,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   for (let i = 0; i < tp.count; i++) {
     const d = Math.min(1, Math.max(0, -tp.getZ(i) / 12));
     const c = new THREE.Color(0.9, 0.6, 0.33).lerp(new THREE.Color(0.78, 0.5, 0.27), smooth(0, 0.5, d)).lerp(new THREE.Color(0.98, 0.7, 0.4), smooth(0.6, 1, d));
-    c.multiplyScalar(0.72); tc.set([c.r, c.g, c.b], i * 3);
+    c.multiplyScalar(1.25); c.g *= 0.76; c.b *= 0.45; tc.set([c.r, c.g, c.b], i * 3);
   }
   throat.setAttribute("color", new THREE.BufferAttribute(tc, 3));
   const throatMesh = new THREE.Mesh(throat, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
@@ -2183,7 +2192,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
   const toothGeo = new THREE.ConeGeometry(0.3, 1.1, 6).translate(0, 0.55, 0);
   const rings = [{ n: 26, r: R * 0.9, z: -0.2, s: 1 }, { n: 20, r: R * 0.74, z: -1.8, s: 0.8 }];
   const total = rings.reduce((a, b) => a + b.n, 0);
-  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.78, 0.6, 0.4), fog: false }), total);
+  const teeth = new THREE.InstancedMesh(toothGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.62, 0.32), fog: false }), total);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   let k = 0;
   rings.forEach((ring, ri) => {
@@ -2201,6 +2210,7 @@ function makeMouth(bodyR: number, bodyMat: THREE.Material) {
 }
 
 function makeWorm(scene: THREE.Scene, M: number) {
+  const plain = M < 40; // phones draw without the film-like finish, so the same light needs to be deeper in colour and gentler round the edges
   const N = 160; // rings along the body, vertices around each ring
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array((N * M + 2) * 3);
@@ -2259,13 +2269,16 @@ function makeWorm(scene: THREE.Scene, M: number) {
         vec3 light = vec3(1.0, 0.86, 0.66) * lit + mix(vec3(0.42, 0.40, 0.40), vec3(0.30, 0.38, 0.50), 0.5 + 0.5 * b.y) * (0.55 + 0.45 * ring);
         float rim = pow(1.0 - clamp(dot(b, v), 0.0, 1.0), 3.0);
         vec3 c = col * light + vec3(1.0, 0.48, 0.22) * smoothstep(-0.5, 0.15, d) * (1.0 - smoothstep(0.1, 0.55, d)) * 0.10 * (1.2 - back); // light seeping through where it turns away
+        // its own light, welling up between the rings and through the belly, with slow waves running down the body
+        float wave = 0.78 + 0.22 * sin(vSkin.x * 0.085 + uTime * 0.7), deep = (1.0 - ring) * 1.15 + 0.17 + 0.35 * (1.0 - back);
+        c = c * 0.62 + GLOWING * deep * wave * (0.75 + 0.5 * mott) + vec3(1.0, 0.42, 0.10) * rim * 0.5;
         vec3 hv = normalize(sun + v); c += vec3(1.0, 0.93, 0.82) * pow(max(dot(b, hv), 0.0), 22.0) * 0.10 * ring * lit; c += vec3(0.75, 0.86, 1.0) * rim * 0.13;
         // the air between
         c = mix(c, vec3(0.60, 0.69, 0.80), 0.30 * smoothstep(60.0, 320.0, distance(cameraPosition, vWP)) + 0.18 * smoothstep(0.6, 1.0, vAlong));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }`.replace("SUN", `vec3(${SUN_DIR.clone().normalize().toArray().map((q) => q.toFixed(4)).join(", ")})`),
+      }`.replace("GLOWING", plain ? "vec3(1.25, 0.33, 0.02)" : "vec3(1.25, 0.40, 0.075)").replace("SUN", `vec3(${SUN_DIR.clone().normalize().toArray().map((q) => q.toFixed(4)).join(", ")})`),
   });
   const body = new THREE.Mesh(geo, mat);
   body.frustumCulled = false;
@@ -2273,7 +2286,7 @@ function makeWorm(scene: THREE.Scene, M: number) {
   const glow = glowTex();
   const halos: THREE.Sprite[] = [];
   for (let i = 16; i < N; i += 8) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffdcaa, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: plain ? 0xff7a1c : 0xff9a3c, transparent: true, opacity: plain ? 0.085 : 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     s.userData.i = i;
     scene.add(s);
     s.renderOrder = -0.5; // before the clouds, which veil it
@@ -2322,9 +2335,10 @@ function makeWorm(scene: THREE.Scene, M: number) {
     for (const s of halos) {
       const i = s.userData.i as number;
       s.position.copy(P[i]);
-      const r = radius(i / (N - 1)) * 7;
+      const r = radius(i / (N - 1)) * 11;
       s.scale.set(r, r, 1);
     }
+    wormGlow.value.forEach((g, k) => { const i = Math.round((k / (GLOWS - 1)) * (N - 1)); g.set(P[i].x, P[i].y, P[i].z, 0.25 + 0.75 * (1 - i / (N - 1))); });
     head.copy(P[0]); mid.copy(P[Math.floor(N / 3)]); tail.copy(P[N - 1]);
     // the mouth rides on the head, opening and closing slowly, its teeth turning
     mouth.position.copy(P[0]);
