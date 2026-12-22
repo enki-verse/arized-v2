@@ -112,6 +112,9 @@ function makeSky() {
 
 /* ---------- the island ---------- */
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** The paved fountain court between the halls: x0, x1, z0, z1. */
+const COURT = [-(HALL_X - 4), HALL_X - 4, COL_R + 0.4, HALL_Z + 12] as const;
+const inCourt = (x: number, z: number) => x > COURT[0] && x < COURT[1] && z > COURT[2] && z < COURT[3];
 const inHall = (x: number, z: number, pad = 0) => Math.abs(z - HALL_Z) < HALL_W / 2 + 1.5 + pad && Math.abs(x) > HALL_X - 6.5 - pad && Math.abs(x) < HALL_X + HALL_L + 1.5 + pad;
 /** Floor height inside a hall and its portico (steps ramp up at the entrance), or -1 outside. */
 function hallFloor(x: number, z: number) {
@@ -323,27 +326,64 @@ const NOISE_GLSL = `
   }
   float fbm3(vec3 p) { return n3(p) * 0.55 + n3(p * 2.03 + 7.1) * 0.3 + n3(p * 4.1 + 3.3) * 0.15; }
 `;
-function surfaceDetail(m: THREE.MeshStandardMaterial, kind: "marble" | "plaster") {
+/** Photo-scanned textures (Poly Haven, CC0), shrunk to webp in public/tex. */
+const texLoad = new THREE.TextureLoader();
+const scanCache = new Map<string, THREE.Texture>();
+const texWaits: Promise<unknown>[] = [];
+function scanTex(name: string, color = false) {
+  let t = scanCache.get(name);
+  if (!t) {
+    let done: (v: unknown) => void = () => {};
+    texWaits.push(new Promise((r) => { done = r; }));
+    t = texLoad.load(`/tex/${name}.webp`, done, undefined, done);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    scanCache.set(name, t);
+  }
+  return t;
+}
+/**
+ * Scanned surface detail projected from three sides in world space (no UVs needed): limestone-like grain
+ * on marble, hand-trowelled plaster on walls, golden strata on the sandstone crags. Colour, relief and
+ * roughness all come from the scans; marble keeps a few faint veins.
+ */
+type Surface = "marble" | "plaster" | "rock";
+function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
+  const set = kind === "rock" ? "cliff_side" : "white_plaster_02";
+  const scale = kind === "rock" ? 0.22 : kind === "marble" ? 0.55 : 0.9;
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = "varying vec3 vSWP;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
-      vSWP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    const body = kind === "marble" ? `
+    sh.uniforms.tScanC = { value: scanTex(`${set}_col`, true) };
+    sh.uniforms.tScanR = { value: scanTex(`${set}_rgh`) };
+    sh.vertexShader = "varying vec3 vSWP; varying vec3 vSWN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+      vSWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vSWN = normalize(mat3(modelMatrix) * objectNormal);`);
+    const body = kind === "rock" ? `
+      vec3 sc = tri3(tScanC, vSWP * ${scale.toFixed(2)}, tw);
+      float l = dot(sc, vec3(0.333));
+      // keep the crags' own golden colour; take light and shade, and only a little hue, from the scan
+      diffuseColor.rgb *= mix(vec3(1.0), sc / max(l, 0.05), 0.25) * (0.45 + l * 1.25);
+      float bumpH = l * 0.09;` : kind === "marble" ? `
+      vec3 sc = tri3(tScanC, vSWP * ${scale.toFixed(2)}, tw);
+      float l = dot(sc, vec3(0.299, 0.587, 0.114));
       float big = fbm3(vSWP * 0.35);
-      float vein = 1.0 - abs(sin(dot(vSWP, vec3(1.3, 0.7, 0.9)) * 1.7 + big * 9.0));
-      vein = pow(vein, 14.0) * 0.16;
-      float sd = big * 0.08 + vein;
-      diffuseColor.rgb *= 1.03 - big * 0.07 - vein * vec3(0.6, 0.55, 0.45);
-      float bumpH = fbm3(vSWP * 9.0) * 0.003;` : `
-      float big = fbm3(vSWP * 0.6);
-      float fine = n3(vSWP * 14.0);
-      diffuseColor.rgb *= 1.0 - big * 0.08 + (fine - 0.5) * 0.035;
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.93, 0.9, 0.84), smoothstep(0.55, 0.8, fbm3(vSWP * vec3(0.9, 0.25, 0.9))) * 0.6);
-      float bumpH = (big * 0.6 + fine * 0.4) * 0.012;`;
-    sh.fragmentShader = "varying vec3 vSWP;\n" + NOISE_GLSL + sh.fragmentShader
-      .replace("#include <color_fragment>", "#include <color_fragment>\n" + body)
+      float vein = pow(1.0 - abs(sin(dot(vSWP, vec3(1.3, 0.7, 0.9)) * 1.7 + big * 9.0)), 14.0) * 0.12;
+      diffuseColor.rgb *= (1.0 + (l - 0.55) * 0.35) * (1.02 - big * 0.06) - vein * vec3(0.6, 0.55, 0.45);
+      float bumpH = l * 0.006;` : `
+      vec3 sc = tri3(tScanC, vSWP * ${scale.toFixed(2)}, tw);
+      float l = dot(sc, vec3(0.299, 0.587, 0.114));
+      diffuseColor.rgb *= 1.0 + (l - 0.55) * 0.55;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.93, 0.9, 0.84), smoothstep(0.55, 0.8, fbm3(vSWP * vec3(0.9, 0.25, 0.9))) * 0.5);
+      float bumpH = l * 0.02;`;
+    sh.fragmentShader = `uniform sampler2D tScanC; uniform sampler2D tScanR; varying vec3 vSWP; varying vec3 vSWN;
+      vec3 tri3(sampler2D t, vec3 p, vec3 w) { return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }
+      ` + NOISE_GLSL + sh.fragmentShader
+      .replace("#include <color_fragment>", "#include <color_fragment>\n vec3 tw = pow(abs(normalize(vSWN)), vec3(4.0)); tw /= tw.x + tw.y + tw.z;\n" + body)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor * (0.6 + 0.8 * tri3(tScanR, vSWP * ${scale.toFixed(2)}, tw).r), 0.05, 1.0);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       {
-        // bump from the noise height, in screen space
+        // relief from the scan, in screen space
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
         float dhx = dFdx(bumpH), dhy = dFdy(bumpH);
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
@@ -355,6 +395,7 @@ function surfaceDetail(m: THREE.MeshStandardMaterial, kind: "marble" | "plaster"
   m.customProgramCacheKey = () => "detail-" + kind;
   return m;
 }
+for (const n of ["white_plaster_02", "cliff_side"]) { scanTex(`${n}_col`, true); scanTex(`${n}_rgh`); }
 surfaceDetail(marble, "marble");
 const stone = new THREE.MeshStandardMaterial({ color: 0xcdbba0, roughness: 0.85 });
 surfaceDetail(stone, "plaster");
@@ -886,7 +927,9 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, works: Work[], hang: Hang) {
   const eave = W / 2 + T + 0.7, rise = 2.3;
   const slope = Math.hypot(eave, rise);
   const ang = Math.atan2(rise, eave);
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, map: roofTiles(slope / 0.9, RL / 1.12), bumpMap: roofTiles(slope / 0.9, RL / 1.12, true), bumpScale: 3 });
+  // scanned clay roof tiles; the scan's tile courses run down its height, so turn it to run down the slope
+  const rt = (n: string, color = false) => { const t = scanTex(n, color).clone(); t.repeat.set(slope / 2.5, RL / 2.5); t.rotation = Math.PI / 2; t.needsUpdate = true; return t; };
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: rt("clay_roof_tiles_02_col", true), normalMap: rt("clay_roof_tiles_02_nrm"), roughnessMap: rt("clay_roof_tiles_02_rgh") });
   const r1 = add(new THREE.BoxGeometry(slope, 0.25, RL), roofMat, -eave / 2, H + 0.45 + rise / 2, rz); r1.rotation.z = ang;
   const r2 = add(new THREE.BoxGeometry(slope, 0.25, RL), roofMat, eave / 2, H + 0.45 + rise / 2, rz); r2.rotation.z = -ang;
   add(new THREE.BoxGeometry(1.0, 0.7, RL), marble, -(W / 2 + T), H + 0.2, rz); // entablature along each side
@@ -1053,11 +1096,9 @@ function rockTex() {
   rockTexCache = t;
   return t;
 }
-const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const rockMat = surfaceDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), "rock");
 const initRockMat = () => {
-  if (rockMat.map) return;
-  const m = rockTex().clone(); m.repeat.set(3, 2);
-  rockMat.map = m; rockMat.bumpMap = m; rockMat.bumpScale = 1.4; rockMat.needsUpdate = true;
+  // the crags take their colour and relief from the scanned sandstone in surfaceDetail
 };
 function cragGeometry(h: number, rb: number, seed: number, stalactite = false) {
   const rr = mulberry32(seed);
@@ -1237,6 +1278,7 @@ function makePaving(scene: THREE.Scene) {
   for (let z = -ISLAND_R; z < ISLAND_R; z += SD, row++) {
     for (let x = -ISLAND_R + (row % 2) * SW * 0.5; x < ISLAND_R; x += SW) {
       const r = Math.hypot(x, z);
+      if (inCourt(x, z)) continue;
       if (r < COL_R + 1.25 || r > ISLAND_R - 4 || !isPath(x, z) || inHall(x, z, 0.4) || Math.hypot(Math.abs(x) - THOLOS.x, z - THOLOS.z) < 4.6) continue;
       const w = SW * (0.93 + rand() * 0.05), d = SD * (0.92 + rand() * 0.05);
       const e = 0.3;
@@ -1256,6 +1298,22 @@ function makePaving(scene: THREE.Scene) {
     }
     g.putImageData(img, 0, 0);
   });
+  // the fountain court: laid with large limestone slabs (a photo scan), on a surface that follows the ground
+  {
+    const [x0, x1, z0, z1] = COURT;
+    const nx = 44, nz = 56, geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2);
+    const pp = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pp.count; i++) {
+      const x = pp.getX(i) + (x0 + x1) / 2, z = pp.getZ(i) + (z0 + z1) / 2;
+      pp.setXYZ(i, x, groundH(x, z) + 0.035, z);
+      uv.setXY(i, x / 2.4, z / 2.4);
+    }
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xe9e6ea, roughness: 1, map: scanTex("marble_01_col", true), normalMap: scanTex("marble_01_nrm"), roughnessMap: scanTex("marble_01_rgh"), normalScale: new THREE.Vector2(1.5, 1.5) });
+    const court = new THREE.Mesh(geo, mat);
+    court.receiveShadow = true;
+    scene.add(court);
+  }
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 1), new THREE.MeshStandardMaterial({ roughness: 0.85, map: grain, bumpMap: grain, bumpScale: 0.6 }), ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.receiveShadow = true;
@@ -1602,6 +1660,60 @@ function makeRocks(scene: THREE.Scene) {
 const CLOUD_FILES = [1, 2, 3, 4, 5, 6].map((i) => `/models/cloud-${i}.webp`);
 const CLOUD_ASPECT = 640 / 448;
 let cloudsReady: Promise<unknown> = Promise.resolve();
+/**
+ * Screen-space ambient occlusion from the depth buffer: soft darkening in corners, under ledges and
+ * where things meet the ground, the contact shading that makes a game-engine image feel solid.
+ */
+function makeAOPass(camera: THREE.PerspectiveCamera) {
+  class AOPass extends ShaderPass {
+    render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, dt: number, mask: boolean) {
+      this.uniforms.tDepth.value = readBuffer.depthTexture;
+      this.uniforms.uProj.value.copy(camera.projectionMatrix);
+      this.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+      this.uniforms.uRes.value.set(readBuffer.width, readBuffer.height);
+      super.render(renderer, writeBuffer, readBuffer, dt, mask);
+    }
+  }
+  return new AOPass({
+    uniforms: {
+      tDiffuse: { value: null }, tDepth: { value: null },
+      uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() },
+    },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform mat4 uProj; uniform mat4 uInvProj; uniform vec2 uRes; varying vec2 vUv;
+      vec3 viewPos(vec2 uv) {
+        float d = texture2D(tDepth, uv).r;
+        vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+        return p.xyz / p.w;
+      }
+      void main() {
+        vec4 col = texture2D(tDiffuse, vUv);
+        float d0 = texture2D(tDepth, vUv).r;
+        if (d0 >= 0.9999) { gl_FragColor = col; return; }
+        vec3 P = viewPos(vUv);
+        vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+        if (dot(N, P) > 0.0) N = -N;
+        float R = 1.6;                                   // world radius, metres
+        float rUv = R * uProj[1][1] / -P.z * 0.5;
+        float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float ao = 0.0;
+        const int S = 16;
+        for (int i = 0; i < S; i++) {
+          float f = (float(i) + 0.5) / float(S);
+          float a = float(i) * 2.399963 + noise * 6.2831853;
+          vec2 o = vec2(cos(a), sin(a) * uRes.x / uRes.y) * rUv * mix(0.15, 1.0, f * f);
+          vec3 v = viewPos(vUv + o) - P;
+          float dd = dot(v, v);
+          float h = max(0.0, dot(v, N) - 0.012 * -P.z) / (dd + 0.02);
+          ao += h * (1.0 - smoothstep(R * R, R * R * 4.0, dd));
+        }
+        ao = clamp(1.0 - ao / float(S) * 1.6, 0.0, 1.0);
+        ao = mix(1.0, ao, 1.0 - smoothstep(30.0, 90.0, -P.z));   // fade with distance
+        col.rgb *= mix(0.35, 1.0, ao);
+        gl_FragColor = col;
+      }`,
+  });
+}
 function makeClouds(scene: THREE.Scene) {
   const tl = new THREE.TextureLoader();
   const waits: Promise<unknown>[] = [];
@@ -1959,8 +2071,8 @@ export function start() {
 
   const sky = makeSky();
   scene.add(sky.mesh);
-  scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.5));
-  const sun = new THREE.DirectionalLight(0xffdaa8, 3.0);
+  scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36));
+  const sun = new THREE.DirectionalLight(0xffd6a0, 3.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(fancy ? 4096 : 2048, fancy ? 4096 : 2048);
   sun.shadow.radius = fancy ? 4 : 3;
@@ -2049,8 +2161,11 @@ export function start() {
   let composer: EffectComposer | null = null;
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+    rt.depthTexture.type = THREE.FloatType;
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(makeAOPass(camera));
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.5, 0.95));
     composer.addPass(new ShaderPass({
       uniforms: { tDiffuse: { value: null } },
@@ -2059,7 +2174,7 @@ export function start() {
         void main(){ vec4 c = texture2D(tDiffuse, vUv);
           float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
           c.rgb = mix(vec3(l), c.rgb, 1.14);
-          c.rgb = (c.rgb - 0.18) * 1.06 + 0.18;            // a little contrast               // a touch more colour
+          c.rgb = (c.rgb - 0.18) * 1.1 + 0.18;            // a little contrast               // a touch more colour
           c.rgb *= mix(vec3(0.97, 0.98, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.8, l)); // cool shadows, warm lights
           float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.6);
           c.rgb *= mix(0.78, 1.0, v);
@@ -2262,7 +2377,7 @@ export function start() {
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
-      ready: Promise.all([ready, treesReady, cloudsReady]),
+      ready: Promise.all([ready, treesReady, cloudsReady, ...texWaits]),
       h: walkH,
       info: () => ({ ...renderer.info.render }),
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean }) {
