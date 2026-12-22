@@ -14,5 +14,5 @@ ok = az2 < 1.0; az2 = np.clip(az2, -1.2, 1.2)
 x = np.tan(az2) * f + W / 2; y = H / 2 - el / np.cos(az2) * f
 ok &= (x > 2) & (x < W - 3) & (y > 2) & (y < H - 3)
 d = np.abs(A[Y[ok], X[ok]] - B[y[ok].astype(int), x[ok].astype(int)]).mean()
-print(f"sky difference when turning: {d:.2f} (limit 3)"); sys.exit(d > 3)
+print(f"sky difference when turning: {d:.2f} (limit 3)"); sys.exit(int(d > 3))
 PY
