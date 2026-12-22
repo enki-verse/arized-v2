@@ -10,6 +10,6 @@ const marks = Object.fromEntries(["models", "tex", "light"].flatMap((dir) => rea
 export default defineConfig({
   site: "https://arized.art",
   devToolbar: { enabled: false },
-  integrations: [sitemap({ filter: (page) => !/\/(thanks|numbers|host)/.test(page) })],
+  integrations: [sitemap({ filter: (page) => !/\/(thanks|desk|host)/.test(page) })],
   vite: { define: { __ASSETS__: JSON.stringify(marks) } },
 });

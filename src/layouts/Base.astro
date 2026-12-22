@@ -150,7 +150,7 @@ const navExhibitions = exhibitions.slice(0, 8);
 
     <script>
       import { countPage } from "../scripts/visit";
-      if (!/^\/(numbers|host)/.test(location.pathname)) countPage();
+      if (!/^\/(desk|host)/.test(location.pathname)) countPage();
       const toggle = document.getElementById("menuToggle");
       const nav = document.getElementById("navigation")!;
       const overlay = document.getElementById("navOverlay")!;

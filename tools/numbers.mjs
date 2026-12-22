@@ -1,6 +1,6 @@
 // The counting, against a pretend store with two visitors leaving at once, and with rubbish sent to it. node --experimental-strip-types tools/numbers.mjs
 import assert from "node:assert/strict";
-import { record, add, addPage } from "../netlify/functions/ouranos-numbers.mts";
+import { record, add, addPage } from "../netlify/shared/numbers.ts";
 const kept = new Map(); let tag = 0; const wait = () => new Promise((r) => setTimeout(r, Math.random() * 6));
 const store = {
   async getWithMetadata(k) { await wait(); const v = kept.get(k); return v ? { data: structuredClone(v.data), etag: v.etag } : null; },

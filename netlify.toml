@@ -102,3 +102,7 @@
   for = "/light/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+[[redirects]]
+  from = "/numbers"
+  to = "/desk#numbers"
+  status = 302

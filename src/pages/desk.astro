@@ -1,0 +1,112 @@
+---
+import "../styles/site.css";
+import HostOpening from "../components/HostOpening.astro";
+import { artworks, formatMoney, imageUrl, onSale, salePrice, status, statusLabel } from "../lib/data";
+const works = Object.fromEntries(artworks.map((a) => [a.id, [a.title, imageUrl(a.images.thumbnail, 240), statusLabel[status(a)] + (a.price && status(a) === "available" ? `, ${formatMoney(onSale(a) ? salePrice(a) : a.price)}` : "")]]));
+const tabs = [["today", "Today"], ["enquiries", "Enquiries"], ["numbers", "Numbers"], ["openings", "Openings"], ["letters", "Letters"]];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <title>Studio desk · Ari Zed</title>
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <form id="in" class="in" hidden>
+      <h1>Studio desk</h1>
+      <input type="text" name="username" value="Ari" autocomplete="username" hidden />
+      <label>Password<input id="inPass" type="password" autocomplete="current-password" required /></label>
+      <button class="btn" type="submit">Sign in</button>
+      <p id="inSaid" role="status"></p>
+    </form>
+
+    <div id="desk" class="desk" hidden>
+      <nav class="side" aria-label="Studio desk">
+        <p class="brand">Studio desk</p>
+        {tabs.map(([id, name]) => <a href={`#${id}`} data-tab={id}>{name}{id === "enquiries" && <span class="fresh" id="count" hidden></span>}</a>)}
+        <p class="foot"><a href="/">See the site</a><button type="button" id="out">Sign out</button></p>
+      </nav>
+      <main id="main">
+        <p id="said" role="status" hidden></p>
+        <section id="today"><h1>Today</h1><div id="tOut" class="cards"></div></section>
+        <section id="enquiries" hidden>
+          <h1>Enquiries</h1>
+          <p class="pick" role="group" aria-label="Show"><button type="button" data-show="open" aria-pressed="true">Open</button><button type="button" data-show="all" aria-pressed="false">All</button></p>
+          <div id="eOut"></div>
+        </section>
+        <section id="numbers" hidden>
+          <h1>Numbers</h1>
+          <p><label>Period <select id="nSpan"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label></p>
+          <h2>The whole site</h2>
+          <dl id="sSum" class="sums"></dl>
+          <div class="pair">
+            <table><thead><tr><th>Came from</th><th>Visits</th></tr></thead><tbody id="sFrom"></tbody></table>
+            <table><thead><tr><th>Country</th><th>Visits</th></tr></thead><tbody id="sLands"></tbody></table>
+          </div>
+          <table><thead><tr><th>Page</th><th>Views</th></tr></thead><tbody id="sPages"></tbody></table>
+          <h2>Ouranos</h2>
+          <dl id="nSum" class="sums"></dl>
+          <h3>Paintings looked at closely</h3>
+          <table><thead><tr><th>Painting</th><th>Times</th><th>Average look</th></tr></thead><tbody id="nLooks"></tbody></table>
+          <h2>Day by day</h2>
+          <table><thead><tr><th>Day</th><th>Whole site</th><th>Ouranos</th></tr></thead><tbody id="nDays"></tbody></table>
+          <p class="note">Your own visits in this browser are no longer counted. "Not known" means no site was named: a typed address, a message, an email or some apps.</p>
+        </section>
+        <section id="openings" hidden><h1>Openings</h1><HostOpening /></section>
+        <section id="letters" hidden>
+          <h1>Letters</h1>
+          <p id="lSum"></p>
+          <p><button class="btn ghost" type="button" id="lCopy">Copy all addresses</button></p>
+          <table><thead><tr><th>Person</th><th>Joined</th><th></th></tr></thead><tbody id="lOut"></tbody></table>
+        </section>
+      </main>
+    </div>
+    <script type="application/json" id="works" set:html={JSON.stringify(works).replace(/</g, "\\u003c")} />
+    <script>import "../scripts/desk/desk";</script>
+  </body>
+</html>
+<style is:global>
+  [hidden] { display: none !important; }
+  body { font-size: 16px; line-height: 1.55; }
+  h1 { font-size: 2.1rem; margin-bottom: 1.4rem; } h2 { font-size: 1.4rem; margin: 2.6rem 0 0.8rem; } h3 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+  .btn { padding: 14px 22px; }
+  .in { max-width: 380px; margin: 0 auto; padding: 18vh 1.5rem 2rem; }
+  .in label { display: block; margin-bottom: 1rem; }
+  :is(.in, .desk) :is(input, textarea, select) { font: inherit; font-size: 16px; padding: 0.7rem 0.8rem; border: 1px solid #cfc7b8; border-radius: 6px; background: #fff; color: inherit; }
+  .in input, .desk textarea { display: block; width: 100%; margin-top: 0.3rem; }
+  :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--brown); outline-offset: 2px; }
+  .side { position: fixed; inset: 0 auto 0 0; width: 220px; padding: 2rem 1rem 1.2rem; background: var(--ink); color: #f4ead8; display: flex; flex-direction: column; gap: 0.2rem; }
+  .brand { font: 400 1.35rem/1.2 var(--serif); padding: 0 0.8rem; margin-bottom: 1.4rem; }
+  .side a, .side button { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.8rem; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+  .side a[aria-current] { background: rgba(255, 255, 255, 0.13); } .side :is(a, button):hover { background: rgba(255, 255, 255, 0.08); }
+  .side .foot { margin: auto 0 0; font-size: 0.92rem; }
+  .fresh { min-width: 1.5em; padding: 0 0.4em; border-radius: 1em; background: var(--gold); color: var(--ink); font-size: 0.82rem; font-weight: 600; text-align: center; }
+  .desk main { margin-left: 220px; padding: 3rem clamp(1.2rem, 4vw, 3.5rem) 5rem; } .desk section { max-width: 820px; }
+  #said { position: fixed; z-index: 5; right: 1rem; bottom: 1rem; margin: 0; padding: 0.7rem 1rem; border-radius: 6px; background: var(--ink); color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+  .cards a { display: block; padding: 1.2rem 1.3rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-decoration: none; }
+  .cards a:hover { border-color: var(--gold); } .cards span { display: block; } .cards .big { font: 400 2.2rem/1.2 var(--serif); margin: 0.2rem 0; } .cards small { color: #5f5a52; font-size: 0.92rem; }
+  .pick { display: flex; gap: 0.4rem; } .pick button, .states button { min-height: 40px; padding: 0 1rem; border: 1px solid #cfc7b8; border-radius: 20px; background: #fff; color: inherit; font: inherit; font-size: 0.95rem; cursor: pointer; }
+  :is(.pick, .states) button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .paper { padding: 1.4rem; margin-bottom: 1.2rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .paper header { display: flex; gap: 1rem; align-items: flex-start; } .paper header > div { flex: 1; min-width: 0; } .paper header img { width: 84px; height: 84px; object-fit: cover; border-radius: 4px; }
+  .paper h2 { font: 600 1.05rem/1.4 var(--sans); letter-spacing: 0; margin: 0; } .paper header p { margin: 0; font-size: 0.95rem; color: #5f5a52; overflow-wrap: anywhere; }
+  .paper .words { margin: 1rem 0 1.2rem; white-space: pre-wrap; overflow-wrap: anywhere; } .paper label { display: block; margin-bottom: 1rem; font-size: 0.95rem; }
+  .states { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.2rem; padding: 0; border: 0; } .states legend { margin-bottom: 0.4rem; font-size: 0.95rem; }
+  .does { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0; }
+  .plain { min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .desk table { width: 100%; border-collapse: collapse; } .desk :is(th, td) { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid #e6e0d4; overflow-wrap: anywhere; }
+  .desk :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1.5rem 2rem; margin-bottom: 1.5rem; align-items: start; }
+  .sums { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin: 1rem 0 1.5rem; } .sums dt { font-size: 0.9rem; } .sums dd { font-size: 1.8rem; }
+  .note { margin-top: 2rem; font-size: 0.92rem; }
+  @media (max-width: 760px) {
+    .side { position: static; width: auto; flex-flow: row wrap; gap: 0; padding: 0.4rem 0.5rem; } .side a, .side button { flex: none; padding: 0 0.75rem; } .brand { display: none; }
+    .side .foot { display: flex; margin: 0; } .desk main { margin-left: 0; padding: 1.8rem 1.1rem 4rem; } h1 { font-size: 1.8rem; }
+  }
+</style>

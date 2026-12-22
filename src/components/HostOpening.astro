@@ -1,0 +1,58 @@
+---
+import { LIVE_URL } from "../lib/live";
+---
+<div class="host">
+  {LIVE_URL ? null : <p>Live openings are not connected yet.</p>}
+  <form id="hForm" data-live={LIVE_URL} hidden={!LIVE_URL}>
+    <label>Title<input id="hTitle" maxlength="80" required placeholder="Solstice opening" /></label>
+    <label>Date and time<input id="hWhen" type="datetime-local" required /></label>
+    <label>Host password<input id="hPass" type="password" autocomplete="current-password" required /></label>
+    <button class="btn" type="submit">Create the opening</button>
+    <p id="hSaid" role="status"></p>
+  </form>
+  <div id="hOut" hidden>
+    <h2 id="hName"></h2>
+    <p>Send this link to your guests:</p>
+    <p class="link"><input id="hLink" readonly aria-label="Link for guests" /><button class="btn" id="hCopy" type="button">Copy</button></p>
+    <p>Your own way in, on this device. Come back to this page on the day.</p>
+    <p><a class="btn" id="hGo">Enter as host</a></p>
+    <ul>
+      <li>Guests walk with you and see each painting you open.</li>
+      <li>Move your mouse or finger over a painting to point at something.</li>
+      <li>Guests can't hear you here, so run a phone or video call beside it if you want to talk.</li>
+    </ul>
+    <p><button class="again" id="hAgain" type="button">Create another opening</button></p>
+  </div>
+</div>
+  <style>
+    .host { max-width: 620px; }
+    .host h2 { font-size: 1.5rem; margin-bottom: 1rem; }
+    .host label { display: block; margin-bottom: 1.1rem; } .host input { display: block; width: 100%; font: inherit; font-size: 16px; padding: 0.7rem 0.8rem; margin-top: 0.3rem; border: 1px solid #cfc7b8; border-radius: 6px; background: #fff; }
+    .host p { margin-bottom: 1rem; } .link { display: flex; gap: 0.6rem; } .link input { margin: 0; flex: 1; min-width: 0; }
+    .host ul { margin: 1.5rem 0; padding-left: 1.2rem; } .host li { margin-bottom: 0.5rem; }
+    .again { font: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0.6rem 0; color: inherit; }
+  </style>
+  <script>
+    const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T, form = $<HTMLFormElement>("hForm"), KEY = "ouranos-openings";
+    const next = new Date(Date.now() + 36e5); next.setMinutes(0); $("hWhen").value = new Date(next.getTime() - next.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    type Made = { code: string; title: string; start: number };
+    const show = (m: Made) => {
+      form.hidden = true; $("hOut").hidden = false;
+      $("hName").textContent = `${m.title}, ${new Date(m.start).toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}`;
+      $("hLink").value = `${location.origin}/gallery?opening=${m.code}`;
+      $<HTMLAnchorElement>("hGo").href = `/gallery?opening=${m.code}&host`;
+    };
+    // the last opening made here, for coming back on the day; the password is asked for again
+    const last: Made | null = (() => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } })();
+    if (form.dataset.live && last && last.start > Date.now() - 864e5) show(last);
+    $("hAgain").addEventListener("click", () => { $("hOut").hidden = true; form.hidden = false; });
+    $("hGo").addEventListener("click", (e) => { if (!sessionStorage.getItem("ouranos-host")) { const p = prompt("Host password"); if (!p) { e.preventDefault(); return; } sessionStorage.setItem("ouranos-host", p); } });
+    $("hCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("hLink").value); $("hCopy").textContent = "Copied"; } catch { $("hLink").select(); } setTimeout(() => { $("hCopy").textContent = "Copy"; }, 1800); });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); $("hSaid").textContent = "Creating…";
+      const title = $("hTitle").value, start = new Date($("hWhen").value).getTime(), r = await fetch(`${form.dataset.live}/openings`, { method: "POST", headers: { "content-type": "application/json", "x-key": $("hPass").value }, body: JSON.stringify({ title, start }) }).catch(() => null);
+      if (!r?.ok) { $("hSaid").textContent = r?.status === 401 ? "That password is not right." : r?.status === 429 ? "Too many tries. Please wait a minute." : "That did not work. Please try again."; return; }
+      const made: Made = { code: (await r.json()).code, title, start };
+      sessionStorage.setItem("ouranos-host", $("hPass").value); localStorage.setItem(KEY, JSON.stringify(made)); $("hSaid").textContent = ""; show(made);
+    });
+  </script>
