@@ -145,7 +145,7 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
   }
   await Promise.all(AREAS.map(async (area) => {
     const pieces = all.filter((a) => a.area === area && !a.m.userData.column && matOf(a.m).type === "MeshStandardMaterial");
-    const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`/models/baked-${area}.glb`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
+    const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`baked-${area}`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
     if (!got) return; // keep the pieces built in code
     const [map, meshes] = got;
     map.channel = 1;

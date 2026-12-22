@@ -56,6 +56,7 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
     <link rel="icon" type="image/png" href="/logo.png" />
     <meta property="og:title" content="Ouranos · a gallery above the clouds" />
     <meta property="og:description" content="Walk through Ari Zed's paintings at true scale." />
+    {["scan-olive", "scan-fig", "scan-pine", "scan-laurel", "baked-court", "baked-rotunda", "baked-outer"].map((m) => <link rel="preload" as="fetch" fetchpriority="low" crossorigin="anonymous" href={`/models/${m}.glbz`} />)}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
@@ -131,7 +132,7 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
         <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer</div>
         <div class="progress"><span id="progress"></span></div>
         <div class="actions">
-          <button class="btn-gold" id="enter" disabled>Gathering paintings…</button>
+          <button class="btn-gold" id="enter" disabled>Preparing the island…</button>
           <a class="btn-ghost" href="/artworks">Classic gallery</a>
         </div>
       </div>

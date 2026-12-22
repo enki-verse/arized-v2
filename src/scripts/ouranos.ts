@@ -318,12 +318,13 @@ const NOISE_GLSL = `
 const texLoad = new THREE.TextureLoader();
 const scanCache = new Map<string, THREE.Texture>();
 const texWaits: Promise<unknown>[] = [];
+const PHONE = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches; // relief maps come at half size on phones
 function scanTex(name: string, color = false) {
   let t = scanCache.get(name);
   if (!t) {
     let done: (v: unknown) => void = () => {};
     texWaits.push(new Promise((r) => { done = r; }));
-    t = texLoad.load(`/tex/${name}.webp`, done, undefined, done);
+    t = texLoad.load(`/tex/${name}${PHONE && name.endsWith("_nrm") ? "-s" : ""}.webp`, done, undefined, done);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (name.startsWith("scan-")) t.flipY = false; // these sit on glTF UVs
     t.anisotropy = 8;
@@ -888,7 +889,7 @@ function makeCourt(scene: THREE.Scene) {
   const potMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.85, 1.0, 1.15), map: scanTex("scan-pot_col", true), normalMap: scanTex("scan-pot_nrm"), roughness: 0.85 });
   const pots = new THREE.InstancedMesh(new THREE.BufferGeometry(), potMat, POTS.length);
   pots.castShadow = pots.receiveShadow = true; pots.frustumCulled = false;
-  texWaits.push(loadMeshes("/models/scan-pot.glb").then((m) => { pots.geometry = m.get("r0")!; }));
+  texWaits.push(loadMeshes("scan-pot").then((m) => { pots.geometry = m.get("r0")!; }));
   const pm = new THREE.Matrix4();
   POTS.forEach(([x, z], i) => { pots.setMatrixAt(i, pm.makeScale(2.2, 1.9, 2.2).setPosition(x, 0.03, z)); circs.push({ x, z, r: 0.75 }); });
   const soil = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 1 }), POTS.length);
@@ -1394,7 +1395,7 @@ function makeBoulders(scene: THREE.Scene) {
   PLANTED.rock = ms;
   // three scanned boulders, each scaled to about two units across
   const size = [1.35, 1.6, 1.0];
-  texWaits.push(loadMeshes("/models/scan-rocks.glb").then((geos) => {
+  texWaits.push(loadMeshes("scan-rocks").then((geos) => {
     for (let k = 0; k < 3; k++) {
       const mine = ms.map((_, i) => i).filter((i) => i % 3 === k);
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
@@ -1846,7 +1847,11 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     plantScanned(scene, { model: "scan-fig", ms: fig, leaf: oliveLeaf, bark: scanMat("scan-fig-bark"), twigs, radius: 3 }, near[0], near[1]),
     plantScanned(scene, { model: "scan-pine", ms: pine, leaf: needleMat, bark: pineBark, radius: 6.5 }, fancy ? 26 : 8, fancy ? 70 : 24),
     plantScanned(scene, { model: "scan-laurel", ms: laurel, leaf: leafMat("scan-laurel_col", [0.75, 1.0, 0.7]), bark: laurelMat, radius: 1.3 }, fancy ? 22 : 8, fancy ? 45 : 26),
-  ]).then((u) => { plantUpdate = (cam) => u.forEach((f) => f(cam)); });
+  ]).then((trees) => {
+    plantUpdate = (cam) => trees.forEach((t) => t.update(cam));
+    // the finest leaves, one kind after another, once everything else is in
+    return async () => { for (const t of trees) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
+  });
   const planted = { olive, fig, laurel, pine };
   Object.assign(PLANTED, planted);
   // soft contact shadows under every tree
@@ -2233,7 +2238,7 @@ function makeWorm(scene: THREE.Scene) {
 }
 
 /* ---------- paintings ---------- */
-function makePainting(w: Work, loader: THREE.TextureLoader, maxAniso: number, onLoad: () => void, shadowT: THREE.Texture) {
+function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader, maxAniso: number, onLoad: () => void, shadowT: THREE.Texture) {
   const g = new THREE.Group();
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.045), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
   edge.position.z = 0.03; // canvas edge: z 0.0075 to 0.0525
@@ -2257,13 +2262,13 @@ function makePainting(w: Work, loader: THREE.TextureLoader, maxAniso: number, on
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat);
   face.position.z = 0.062;
   face.userData.work = w;
-  loader.load(w.img, (t) => {
+  when.then(() => loader.load(w.img, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;
     mat.map = t; mat.color.set(0xffffff);
     mat.needsUpdate = true;
     onLoad();
-  }, undefined, () => onLoad());
+  }, undefined, () => onLoad()));
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(w.w * 1.6 + 0.5, w.h * 1.6 + 0.5), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   sh.position.set(0, -0.05 - w.h * 0.02, 0.006);
   g.add(sh, edge, face);
@@ -2345,7 +2350,7 @@ export function start() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const shadowT = shadowTex();
   const faces: THREE.Mesh[] = [];
-  const total = data.rotunda.length + data.garden.length;
+  const total = data.rotunda.length + data.garden.length + 1;
   let loaded = 0;
   const progress = document.getElementById("progress")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
@@ -2353,25 +2358,28 @@ export function start() {
   const ready = new Promise<void>((r) => (readyResolve = r));
   const onLoad = () => {
     loaded++;
-    progress.style.width = `${Math.round((loaded / total) * 100)}%`;
-    if (loaded >= Math.ceil(total * 0.6)) { enter.disabled = false; enter.textContent = "Enter Ouranos"; }
     if (loaded === total) { readyResolve(); renderer.shadowMap.needsUpdate = true; }
   };
-  setTimeout(() => { enter.disabled = false; enter.textContent = "Enter Ouranos"; }, 9000);
+  // What the visitor sees first (trees, buildings, ground, sky) loads first; the paintings, all indoors, follow; the finest leaves come last.
+  let begin: () => void;
+  const islandUp = new Promise<void>((r) => (begin = r));
+  setTimeout(() => begin(), 12000); // on a slow connection, do not keep anyone waiting longer than this
+  islandUp.then(() => { enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos"; });
+  const treesFine = Promise.all([treesReady, ready]).then(([refine]) => refine());
 
   const half = Math.PI / ROT_SIDES;
   data.rotunda.forEach((w, i) => {
     const k = i + 1;
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
-    const p = makePainting(w, loader, maxAniso, onLoad, shadowT);
+    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT);
     p.group.position.set(sx * ROT_R, Math.max(1.65, w.h / 2 + 0.55), sz * ROT_R);
     p.group.rotation.y = a + Math.PI;
     scene.add(p.group);
     faces.push(p.face);
   });
   const hang: Hang = (w, parent, x, y, z, rotY) => {
-    const p = makePainting(w, loader, maxAniso, onLoad, shadowT);
+    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT);
     p.group.position.set(x, y, z);
     p.group.rotation.y = rotY;
     parent.add(p.group);
@@ -2389,6 +2397,12 @@ export function start() {
     applyBake(scene, !fancy, chapelIndoors()),
     loadLight("ground").then((t) => { groundLight.value = t; }),
   ]).then(() => { renderer.shadowMap.needsUpdate = true; }).catch((e) => console.warn("Ouranos: baked light missing", e));
+
+  {
+    const first: Promise<unknown>[] = [treesReady, baked, cloudsReady, ...texWaits];
+    let done = 0;
+    for (const p of first) p.catch(() => {}).then(() => { done++; progress.style.width = `${Math.round((done / first.length) * 100)}%`; if (done === first.length) begin(); });
+  }
 
   /* light from the sky itself: the cloud cocoon becomes an environment map */
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -2585,7 +2599,6 @@ export function start() {
     const w = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
     if (w) openWork(w, false); else lock();
   });
-  if (saved) { enter.textContent = "Return to Ouranos"; }
   if (touch) document.getElementById("keys")!.textContent = "Move with the pad · drag to look · tap a painting to look closer";
 
   /* movement + collisions */
@@ -2666,7 +2679,7 @@ export function start() {
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
-      ready: Promise.all([ready, baked, treesReady, cloudsReady, ...texWaits]),
+      ready: Promise.all([ready, baked, treesFine, cloudsReady, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
       walk(x: number, z: number, tx: number, tz: number, secs = 60) {

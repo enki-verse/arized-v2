@@ -1,5 +1,5 @@
 """An umbrella pine (Pinus pinea) with needles as real geometry, in three weights.
-  python stone_pine.py [out folder, default /tmp]    writes scan-pine-hi.glb (lod 0) and scan-pine.glb (lods 1, 2); then tools/pack.mjs
+  python stone_pine.py [out folder, default /tmp]    writes scan-pine-hi.glb (lod 0) and scan-pine.glb (lods 1, 2); then tools/pack.mjs, to .glbz
 Meshes are named like the scans (leavesN, barkN) so src/scripts/ouranos/scanned.ts can plant them."""
 import bpy, sys, math, numpy as np
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp"
