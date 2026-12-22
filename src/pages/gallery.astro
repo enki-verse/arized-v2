@@ -1,41 +1,15 @@
 ---
-import { imageUrl, status, formatMoney, onSale, salePrice } from "../lib/data";
-import { sized, plan } from "../lib/ouranos";
+import { hangNow } from "../lib/data";
+import { hanging, missed, packs, plan } from "../lib/ouranos";
 import { asset } from "../lib/asset";
 
 /*
  * Ouranos: a walkable 3D gallery. The classic site stays the default;
  * this is an optional way in. Works are hung at true scale (1 cm = 1 cm).
- * What hangs where is worked out in lib/hang.ts.
+ * What hangs where comes from the desk, or from lib/hang.ts until Ari opens an exhibition there.
  */
-const byId = new Map(sized.map((x) => [x.a.id, x]));
-if (plan.missed.length) console.warn("Ouranos: no room for", plan.missed.map((x) => x.id));
-
-const pack = (x: (typeof sized)[number]) => {
-  const st = status(x.a);
-  const price = st === "available" && x.a.price
-    ? onSale(x.a) ? formatMoney(salePrice(x.a)!) : formatMoney(x.a.price)
-    : null;
-  const [phone, computer] = Math.max(x.size.w, x.size.h) <= 52 ? [384, 640] : [768, 1024];
-  return {
-    id: x.a.id,
-    title: x.a.title,
-    year: String(x.a.year),
-    dims: x.a.dimensions,
-    medium: x.a.medium,
-    w: x.size.w / 100,
-    h: x.size.h / 100,
-    img: [imageUrl(x.a.images.medium, phone), imageUrl(x.a.images.medium, computer)], // phone, computer
-    full: [imageUrl(x.a.images.large, 2048), imageUrl(x.a.images.large, 3000)], // phone, computer
-    status: st,
-    price,
-  };
-};
-const put = (x: { id: string }) => pack(byId.get(x.id)!);
-const data = {
-  rotunda: plan.rotunda.map(put), chapel: put(plan.chapel),
-  halls: plan.halls.map((h) => ({ end: put(h.end), ahead: h.ahead.map(put), behind: h.behind.map(put), walls: h.walls.map((w) => ({ ...w, set: w.set.map(put) })) })),
-};
+if (!hangNow && missed.length) console.warn("Ouranos: no room for", missed.map((x) => x.id));
+const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: hangNow?.title ?? "", words: hangNow?.words ?? "", plan, works: Object.fromEntries([...hanging].map((id) => [id, packs[id]])) };
 ---
 <!doctype html>
 <html lang="en">
@@ -49,6 +23,7 @@ const data = {
     <meta property="og:title" content="Ouranos · a gallery above the clouds" />
     <meta property="og:description" content="Walk through Ari Zed's paintings at true scale." />
     {["scan-olive", "scan-fig", "scan-pine", "scan-laurel", "baked-court", "baked-rotunda", "baked-outer"].map((m) => <link rel="preload" as="fetch" fetchpriority="low" crossorigin="anonymous" href={asset(`/models/${m}.glbz`)} />)}
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/hang" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
@@ -67,6 +42,11 @@ const data = {
       .intro-kicker { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
       .intro h1 { font: 400 clamp(3rem, 9vw, 5.5rem)/1 "Playfair Display", serif; letter-spacing: -0.01em; text-shadow: 0 4px 30px rgba(0,0,0,0.4); }
       .intro p { margin: 18px auto 0; max-width: 420px; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,0.82); }
+      .intro .showing { display: none; }
+      .intro.titled .showing { display: block; } .intro.titled .island { display: none; }
+      .intro .showing h2 { margin-top: 20px; font: 400 clamp(1.4rem, 4vw, 2rem)/1.25 "Playfair Display", serif; } .intro .showing p { white-space: pre-line; } .intro .showing p:empty { display: none; }
+      .draft { position: fixed; z-index: 21; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px; background: #ffe2ad; color: #2c1810; font-size: 0.85rem; pointer-events: none; }
+      .draft[hidden] { display: none; }
       .intro .keys { margin-top: 22px; font: 400 0.78rem "Space Grotesk", sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.6); }
       .intro .actions { margin-top: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
       .btn-gold { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 30px; border-radius: 999px; border: 0; cursor: pointer; color: #fff; background: linear-gradient(135deg, #DAA520, #B8860B); box-shadow: 0 10px 30px rgba(218,165,32,0.35); text-decoration: none; }
@@ -101,10 +81,13 @@ const data = {
         body.close #label .steps button { padding: 9px 12px; }
         body.close #label .hint { order: 1; }
         body.close #label .row { order: 2; gap: 18px; }
+        body.close #label .hear { order: 1; margin: 0; }
         body.close #label h2 { overflow: hidden; text-overflow: ellipsis; }
       }
       @media (min-width: 860px) and (max-width: 1340px) { body.close #label .hint { display: none; } }
       @media (min-width: 860px) and (max-width: 1100px) { body.close #label .meta { display: none; } }
+      .label .hear, .hear { display: none; }
+      body.close .label .hear:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; padding: 0 14px; border: 1px solid #d9cfbd; border-radius: 999px; background: #fff; color: #333; font: 500 0.78rem "Space Grotesk", sans-serif; white-space: nowrap; cursor: pointer; }
       .label .steps { display: none; }
       body.close .label .steps { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
       .label .steps button { flex: 1; font: 500 0.75rem "Space Grotesk", sans-serif; color: #333; background: #f3efe6; border: 0; border-radius: 4px; padding: 11px 8px; cursor: pointer; white-space: nowrap; }
@@ -163,6 +146,7 @@ const data = {
   </head>
   <body>
     <canvas id="scene"></canvas>
+    <p class="draft" id="draft" role="status" hidden>Draft. Only you can see this.</p>
     <a class="hud-link" href="/artworks">← Classic gallery</a>
     <button class="hud-link hud-back" id="back" type="button">← Step back</button>
     <form class="ask" id="ask" name="enquiry" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company" aria-label="Enquire about this painting">
@@ -203,7 +187,8 @@ const data = {
       <div class="intro-card">
         <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
         <h1>Ouranos</h1>
-        <p>An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
+        <div class="showing"><h2 id="showTitle"></h2><p id="showWords"></p></div>
+        <p class="island">An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
         <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer · M for the map · T for a tour</div>
         <div class="progress"><span id="progress"></span></div>
         <div class="actions">
@@ -217,6 +202,7 @@ const data = {
       <h2 id="lTitle"></h2>
       <div class="meta" id="lMeta"></div>
       <div class="row"><span class="price" id="lPrice"></span><a id="lLink" href="#">View painting</a></div>
+      <button class="hear" type="button" id="lVoice" hidden></button>
       <div class="hint" id="lHint">Click to open</div>
       <div class="steps"><button type="button" id="lPrev">‹ Previous</button><button type="button" id="lShare">Share</button><button type="button" id="lAsk">Enquire</button><button type="button" id="lNext">Next ›</button></div>
     </div>
@@ -224,10 +210,11 @@ const data = {
     <div class="joy" id="joy"><span></span></div>
     <div class="nowebgl" id="nowebgl"><div><h1 style="font:400 2rem 'Playfair Display',serif">Ouranos needs WebGL</h1><p style="margin:12px 0 24px;color:#ccc">Your browser can't show the 3D gallery. The classic gallery has every painting.</p><a class="btn-gold" href="/artworks">Classic gallery</a></div></div>
 
-    <script type="application/json" id="works" set:html={JSON.stringify(data)}></script>
+    <script type="application/json" id="works" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
     <script>
       import { start } from "../scripts/ouranos";
-      start();
+      import { chosen } from "../scripts/ouranos/chosen";
+      chosen<Parameters<typeof start>[0]["chapel"] & {}>().then(start);
     </script>
   </body>
 </html>

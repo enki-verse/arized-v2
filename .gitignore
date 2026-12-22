@@ -5,3 +5,4 @@ dist/
 .env
 .netlify/
 .wrangler/
+src/data/desk.json

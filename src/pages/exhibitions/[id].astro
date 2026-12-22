@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ArtCard from "../../components/ArtCard.astro";
-import { exhibitions, artworksIn, imageUrl, IMAGE_ORIGIN, type Exhibition } from "../../lib/data";
+import { exhibitions, artworksIn, imageUrl, type Exhibition } from "../../lib/data";
 
 export function getStaticPaths() {
   return exhibitions.map((e) => ({ params: { id: e.id }, props: { e } }));
@@ -12,16 +12,20 @@ const docs = e.documentation || [];
 const photos = docs.filter((d) => d.type !== "document");
 const files = docs.filter((d) => d.type === "document");
 const paras = (e.description || "").split(/\n\s*\n/).filter(Boolean);
+const day = (d: string) => new Date(`${d}T00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dates = e.startDate && e.endDate ? `${day(e.startDate)} to ${day(e.endDate)}` : e.startDate ? `Opened ${day(e.startDate)}` : "";
+const credit = [dates, e.curator && !/^ari zed$/i.test(e.curator.trim()) ? `Curated by ${e.curator}` : ""].filter(Boolean).join(". ");
 const heroPath = works[0]?.images.large || e.thumbnailImage;
 ---
 <Base title={e.name} description={paras[0]?.slice(0, 160) || `${e.name}, ${e.year}`}
   image={e.thumbnailImage ? imageUrl(e.thumbnailImage, 1200) : undefined}
   heroTitle={e.name} heroSubtitle={`${e.year}${e.location ? ` · ${e.location}` : ""}`} heroImage={heroPath}>
-  {(paras.length > 0 || files.length > 0) && (
+  {(paras.length > 0 || files.length > 0 || credit) && (
     <div class="ex-text reveal">
       {paras.map((p) => <p>{p}</p>)}
+      {credit && <p>{credit}.</p>}
       {files.length > 0 && (
-        <p>{files.map((f) => <a class="btn dark" href={IMAGE_ORIGIN + f.path.split("/").map(encodeURIComponent).join("/")}>{f.caption || f.filename}</a>)}</p>
+        <p>{files.map((f) => <a class="btn dark" href={imageUrl(f.path)}>{f.caption || f.filename}</a>)}</p>
       )}
     </div>
   )}

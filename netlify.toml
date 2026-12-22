@@ -106,3 +106,7 @@
   from = "/numbers"
   to = "/desk#numbers"
   status = 302
+
+# Before each build, take in what has been published from the studio desk.
+[[plugins]]
+  package = "/plugins/desk"

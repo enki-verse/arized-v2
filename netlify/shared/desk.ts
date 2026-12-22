@@ -49,4 +49,4 @@ export function change(old: Enquiry, b: any): Enquiry {
   if (typeof b.draft === "string") next.draft = b.draft.slice(0, 12000);
   return next;
 }
-export const KEY = /^(enquiry\/\d{10,16}-[0-9a-f]{8}|letter\/[0-9a-f]{24})$/;
+export const KEY = /^(enquiry\/\d{10,16}-[0-9a-f]{8}|letter\/[0-9a-f]{24}|note\/\d{10,16})$/;

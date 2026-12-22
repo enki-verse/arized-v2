@@ -1,0 +1,46 @@
+/*
+ * How paintings sit on a wall, in metres. Shared by Ouranos itself and by the desk, so what Ari arranges is what visitors see.
+ */
+export type Sized = { w: number; h: number; status?: string };
+/** Room for paintings in each kind of place. */
+export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, end: { w: 6, h: 3.2 }, pier: { w: 2.8, h: 3.2 }, wall: { w: 6.42, h: 3.2 } };
+export const PLACES = 15, PIERS = 6, WALL_MOST = 24;
+/** The centre of a painting hung by itself or in a row, above the floor. */
+export const mid = (h: number) => Math.max(1.55, h / 2 + 0.5);
+export type Spot<T> = { w: T; x: number; y: number };
+
+/** One wall: where each painting's centre is, measured from the middle of the wall and up from the floor. */
+export function hangWall<T extends Sized>(set: T[], group: boolean): { spots: Spot<T>[]; wide: number; tall: number } {
+  const spots: Spot<T>[] = [];
+  if (!set.length) return { spots, wide: 0, tall: 0 };
+  const done = (wide: number) => ({ spots, wide, tall: Math.max(...spots.map((s) => s.y + s.w.h / 2)) });
+  if (group) {
+    // a close hang: columns of small works round the ones for sale, which sit in the middle at eye height
+    const GAP = 0.17, tall = (c: T[]) => c.reduce((t, w) => t + w.h + GAP, -GAP), widest = (c: T[]) => Math.max(...c.map((w) => w.w));
+    const small = (w: T) => Math.max(w.w, w.h) <= 0.52, sale = set.filter((w) => w.status === "available" && small(w)), ends = set.filter((w) => !small(w));
+    const heart: T[] = []; for (const w of sale) if (!heart.length || tall(heart) + GAP + w.h <= 1.6) heart.push(w); // never a column taller than people can look at
+    const rest = set.filter((w) => small(w) && !heart.includes(w)), deep = Math.max(1.2, tall(heart)), columns: T[][] = [];
+    for (const w of rest) { const c = columns.at(-1); if (c && tall(c) + GAP + w.h <= deep + 0.06) c.push(w); else columns.push([w]); }
+    if (heart.length) columns.splice(Math.floor(columns.length / 2), 0, heart);
+    ends.forEach((w, i) => (i % 2 ? columns.push([w]) : columns.unshift([w]))); // larger works close the group at each end
+    const wide = columns.reduce((t, c) => t + widest(c) + GAP, -GAP);
+    let x = -wide / 2;
+    for (const c of columns) {
+      const cw = widest(c); let y = Math.max(1.6, tall(c) / 2 + 0.5) + tall(c) / 2;
+      for (const w of c) { spots.push({ w, x: x + cw / 2, y: y - w.h / 2 }); y -= w.h + GAP; }
+      x += cw + GAP;
+    }
+    return done(wide);
+  }
+  const sum = set.reduce((t, w) => t + w.w, 0), gap = Math.max(0.12, Math.min(0.42, (ROOM.wall.w - sum) / Math.max(1, set.length - 1))), wide = sum + gap * (set.length - 1);
+  let x = -wide / 2;
+  for (const w of set) { spots.push({ w, x: x + w.w / 2, y: mid(w.h) }); x += w.w + gap; }
+  return done(wide);
+}
+export const fits = (s: { wide: number; tall: number }, room = ROOM.wall) => s.wide <= room.w + 0.005 && s.tall <= room.h + 0.6;
+/** The widest in the middle, the others to either side of it. */
+export function centred<T extends { w: number; h: number }>(set: T[]) {
+  const row: T[] = [];
+  [...set].sort((a, b) => b.w * b.h - a.w * a.h).forEach((w, i) => (i % 2 ? row.push(w) : row.unshift(w)));
+  return row;
+}

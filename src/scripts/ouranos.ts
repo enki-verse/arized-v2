@@ -12,6 +12,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { HallPlan } from "../lib/hang";
+import { hangWall, mid } from "../lib/wall";
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
@@ -21,6 +22,8 @@ import { makeOpening } from "./ouranos/opening";
 import { LIVE_URL } from "../lib/live";
 import { asset } from "../lib/asset";
 import { countPage, uncounted } from "./visit";
+import type { Shown } from "./ouranos/chosen";
+import { makeVoice } from "./voice";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -1084,7 +1087,7 @@ function chapelIndoors() {
   const f = (n: number) => n.toFixed(3), p = `(vRoom - vec3(${f(CHAPEL.x)}, ${f(CHAPEL.h)}, ${f(CHAPEL.z)}))`;
   return `(${p}.y > 0.29 && (${p}.y < 4.0 ? max(abs(${p}.x), abs(${p}.z)) < 3.45 : length(vec3(${p}.xz, max(${p}.y - 5.12, 0.0))) < 2.92))`;
 }
-function makeChapel(scene: THREE.Scene, work: Work, hang: Hang) {
+function makeChapel(scene: THREE.Scene, work: Work | null, hang: Hang) {
   const g = new THREE.Group();
   g.userData.area = "outer";
   g.position.set(CHAPEL.x, CHAPEL.h, CHAPEL.z);
@@ -1201,7 +1204,7 @@ function makeChapel(scene: THREE.Scene, work: Work, hang: Hang) {
     for (const f of [-1, 1]) block(box(0.3, 4, 0.3), e * 3.34, 2, f * 3.34);
   }
   block(lid, 0, 3.92, 0);
-  hang(work, g, 0, FLOOR + 1.55, -IN + 0.02, 0);
+  if (work) hang(work, g, 0, FLOOR + 1.55, -IN + 0.02, 0);
   const wallTo = (ax: number, az: number, bx: number, bz: number, r = 0.2) => segs.push({ ax: CHAPEL.x + ax, az: CHAPEL.z + az, bx: CHAPEL.x + bx, bz: CHAPEL.z + bz, r });
   const M = 3.5 - T / 2;
   wallTo(-M, -M, M, -M);
@@ -1405,37 +1408,12 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: 
   scene.add(shadowed(g));
   for (const l of lights) l.castShadow = false;
   // Paintings, as planned in lib/hang.ts, hung to a common centre line
-  const mid = (w: Work) => F + Math.max(1.55, w.h / 2 + 0.5), pierX = (W + AW + 0.5) / 4;
-  hang(plan.end, g, 0, F + Math.max(1.7, plan.end.h / 2 + 0.55), L - LINE, Math.PI);
-  plan.ahead.forEach((w, i) => { const k = Math.floor(i / 2); hang(w, g, (i % 2 ? 1 : -1) * pierX, mid(w), k * (RL0 + X) + RL0 - LINE, Math.PI); });
-  plan.behind.forEach((w, i) => { const k = Math.floor(i / 2); hang(w, g, (i % 2 ? 1 : -1) * pierX, mid(w), (k + 1) * (RL0 + X) + LINE, 0); });
-  for (const { room, side: sx, group, set } of plan.walls) {
-    const zc = room * (RL0 + X) + RL0 / 2, onWall = (w: Work, z: number, y: number) => hang(w, g, sx * (W / 2 - LINE), y, z, -sx * Math.PI / 2);
-    if (group) {
-      // a close hang: columns of small works round the ones for sale, which sit in the middle at eye height
-      const GAP = 0.17, tall = (c: Work[]) => c.reduce((t, w) => t + w.h + GAP, -GAP), wide = (c: Work[]) => Math.max(...c.map((w) => w.w));
-      const heart = set.filter((w) => w.status === "available"), small = (w: Work) => Math.max(w.w, w.h) <= 0.52, rest = set.filter((w) => w.status !== "available" && small(w)), ends = set.filter((w) => !small(w)); // a larger work closes the group at each end
-      const deep = Math.max(1.2, tall(heart)), columns: Work[][] = [];
-      for (const w of rest) { const c = columns.at(-1); if (c && tall(c) + GAP + w.h <= deep + 0.06) c.push(w); else columns.push([w]); }
-      const middle = Math.floor(columns.length / 2);
-      if (heart.length) columns.splice(middle, 0, heart);
-      if (ends[0]) columns.unshift([ends[0]]);
-      if (ends[1]) columns.push([ends[1]]);
-      let z = zc - columns.reduce((t, c) => t + wide(c) + GAP, -GAP) / 2;
-      for (const c of columns) {
-        const cw = wide(c); let y = F + 1.6 + tall(c) / 2;
-        for (const w of c) { onWall(w, z + cw / 2, y - w.h / 2); y -= w.h + GAP; }
-        z += cw + GAP;
-      }
-      continue;
-    }
-    // the widest in the middle, the others to either side of it
-    const row: Work[] = [];
-    [...set].sort((a, b) => b.w * b.h - a.w * a.h).forEach((w, i) => (i % 2 ? row.push(w) : row.unshift(w)));
-    const wide = row.reduce((t, w) => t + w.w, 0), gap = Math.min(0.42, (RL0 - 0.7 - wide) / Math.max(1, row.length - 1));
-    let z = zc - (wide + gap * (row.length - 1)) / 2;
-    for (const w of row) { onWall(w, z + w.w / 2, mid(w)); z += w.w + gap; }
-  }
+  const at = (w: Work) => F + mid(w.h), pierX = (W + AW + 0.5) / 4;
+  if (plan.end) hang(plan.end, g, 0, F + Math.max(1.7, plan.end.h / 2 + 0.55), L - LINE, Math.PI);
+  plan.ahead.forEach((w, i) => { const k = Math.floor(i / 2); if (w) hang(w, g, (i % 2 ? 1 : -1) * pierX, at(w), k * (RL0 + X) + RL0 - LINE, Math.PI); });
+  plan.behind.forEach((w, i) => { const k = Math.floor(i / 2); if (w) hang(w, g, (i % 2 ? 1 : -1) * pierX, at(w), (k + 1) * (RL0 + X) + LINE, 0); });
+  // on the side walls the order runs from the door inwards; lib/wall.ts places them, for the desk as well
+  for (const { room, side: sx, group, set } of plan.walls) for (const { w, x, y } of hangWall(set, group).spots) hang(w, g, sx * (W / 2 - LINE), F + y, room * (RL0 + X) + RL0 / 2 + x, -sx * Math.PI / 2);
   // colliders, in world space
   const wp = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position);
   const seg = (ax: number, az: number, bx: number, bz: number, r = 0.35) => {
@@ -2459,9 +2437,8 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
 /* ---------- controls ---------- */
 type Input = { fwd: number; side: number; run: boolean };
 
-export function start() {
+export function start(data: Shown<Work>) {
   const canvas = document.getElementById("scene") as HTMLCanvasElement;
-  const data = JSON.parse(document.getElementById("works")!.textContent || "{}") as { rotunda: Work[]; halls: HallPlan<Work>[]; chapel: Work };
   const params = new URLSearchParams(location.search);
   const shotMode = params.has("shot");
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -2532,7 +2509,6 @@ export function start() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const shadowT = shadowTex();
   const faces: THREE.Mesh[] = [];
-  const total = document.getElementById("works")!.textContent!.split('"full":').length - 1;
   let loaded = 0;
   const progress = document.getElementById("progress")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
@@ -2540,7 +2516,7 @@ export function start() {
   const ready = new Promise<void>((r) => (readyResolve = r));
   const onLoad = () => {
     loaded++;
-    if (loaded === total) { readyResolve(); renderer.shadowMap.needsUpdate = true; }
+    if (loaded === faces.length) { readyResolve(); renderer.shadowMap.needsUpdate = true; }
   };
   // What the visitor sees first (trees, buildings, ground, sky) loads first; the paintings, all indoors, follow; the finest leaves come last.
   let begin: () => void;
@@ -2551,6 +2527,7 @@ export function start() {
 
   const half = Math.PI / ROT_SIDES;
   data.rotunda.forEach((w, i) => {
+    if (!w) return;
     const k = i + 1;
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
@@ -2759,6 +2736,8 @@ export function start() {
   };
   const savePos = () => started && sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
   // the painting is looked at right here; its own page is one link away
+  const voice = makeVoice(document.getElementById("lVoice") as HTMLButtonElement, { playing: (on) => { speaking = on; } });
+  let speaking = false; // the island goes quiet, and the tour waits, while Ari talks
   const near = makeCloseLook({
     canvas, camera, renderer, loader, touch,
     calm: () => settings.calm,
@@ -2776,12 +2755,13 @@ export function start() {
       showLabel(f.userData.work as Work);
       document.body.classList.add("close");
       lHint.textContent = tour ? `Tour · ${tour.at + 1} of ${tour.stops.length} · zoom in to stay longer` : hints[1]; lLink.textContent = "Details";
+      if (!shotMode) voice.at((f.userData.work as Work).id);
       input.fwd = input.side = 0; joy = null; drag = null; knob.style.transform = "";
       document.exitPointerLock?.();
     },
     onClose() {
       document.body.classList.remove("close");
-      tour = null; ask.shut();
+      tour = null; ask.shut(); voice.at(null);
       if (!guided) opening?.own();
       lHint.textContent = hints[0]; lLink.textContent = "View painting";
       showLabel(null);
@@ -3053,7 +3033,7 @@ export function start() {
   };
   addEventListener("resize", resize);
 
-  const sound = makeSound({ on: () => settings.sound, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
   for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
@@ -3065,7 +3045,7 @@ export function start() {
   /** What the visitor does, or has done for them, in this moment. */
   const live = (dt: number) => {
     if (started && !near.away && !hud.shown) step(dt); // otherwise standing still, looking closely or reading the map
-    if (tour && near.rested > DWELL && !ask.shown) onward(1);
+    if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
     hud.tick(!started || near.away || hud.shown);
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
