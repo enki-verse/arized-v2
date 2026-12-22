@@ -5,7 +5,7 @@
  */
 export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood" };
 
-export function makeSound(o: { on: () => boolean; fountains: { x: number; z: number; gain: number }[] }) {
+export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: { x: number; z: number; gain: number }[] }) {
   let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode;
   let noise: AudioBuffer, nextBird = 3, nextGust = 0, gust = 0.5, walked = 0, foot = 1;
   const falls: { g: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode; x: number; z: number; gain: number }[] = [];
@@ -73,7 +73,7 @@ export function makeSound(o: { on: () => boolean; fountains: { x: number; z: num
   function update(dt: number, e: Ears, moved: number) {
     if (!ac) return;
     const t = ac.currentTime, to = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, t, s), open = 1 - e.indoors;
-    to(out.gain, o.on() && !document.hidden ? 0.9 : 0, 0.25);
+    to(out.gain, o.on() && !document.hidden ? (o.hush?.() ? 0.2 : 0.9) : 0, 0.25);
     if (!o.on()) return;
     if ((nextGust -= dt) < 0) { nextGust = 2.5 + Math.random() * 5; gust = 0.35 + Math.random() * 0.65; }
     to(windGain.gain, (0.1 + 0.17 * gust * (1 + e.height)) * (0.16 + 0.84 * open), 1.6); to(windTone.frequency, 260 + 420 * gust, 1.8);

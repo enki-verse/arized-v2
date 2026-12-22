@@ -4,7 +4,11 @@
  */
 import { getStore } from "@netlify/blobs";
 import { change, isIn, KEY, ours } from "../shared/desk.ts";
+import { hangings } from "../shared/hang.ts";
+import { ready } from "../shared/claude.ts";
 import { numbers } from "../shared/numbers.ts";
+import { noEdits } from "../shared/site.ts";
+import { voices } from "../shared/voice.ts";
 
 const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
 export default async (req: Request) => {
@@ -15,8 +19,11 @@ export default async (req: Request) => {
       const keys = (await store.list({ prefix })).blobs.map((b) => b.key).sort().reverse().slice(0, most);
       return (await Promise.all(keys.map(async (key) => { const v = await store.get(key, { type: "json" }); return v && { key, ...v }; }))).filter(Boolean).sort((a, b) => b.at - a.at);
     };
-    const [enquiries, letters, counted] = await Promise.all([read("enquiry/", 300), read("letter/", 2000), numbers(getStore("ouranos-numbers"))]);
-    return json({ enquiries, letters, ...counted });
+    const site = getStore({ name: "site", consistency: "strong" });
+    const [enquiries, letters, notes, counted, edits, sent, hangs, spoken] = await Promise.all([read("enquiry/", 300), read("letter/", 2000), read("note/", 12), numbers(getStore("ouranos-numbers")),
+      site.get("edits", { type: "json" }), site.list({ prefix: "publish/" }), hangings(site), voices(getStore({ name: "voice", consistency: "strong" }))]);
+    const published = Math.max(0, ...sent.blobs.map((b) => Number(b.key.slice(8)))), sentRev = published ? (await site.get(`publish/${published}`, { type: "json" }))?.rev ?? 0 : 0;
+    return json({ enquiries, letters, notes, ...counted, edits: edits ?? noEdits(), published, sentRev, hangs, voices: spoken, can: { claude: ready(), build: Boolean(process.env.DESK_BUILD_HOOK) } });
   }
   if (req.method !== "POST" || !ours(req)) return json({ error: "no" }, 405);
   const b: any = await req.json().catch(() => null);

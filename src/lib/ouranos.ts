@@ -1,10 +1,30 @@
-import { artworksSorted, parseSize, status } from "./data";
+import { artworksSorted, formatMoney, hangNow, imageUrl, onSale, parseSize, salePrice, status } from "./data";
 import { planHang } from "./hang";
+import { all, type PlanIds } from "../../netlify/shared/hang";
 
 /** Works that can hang in Ouranos: anything with a known size and a picture. They hang at true scale. */
 export const sized = artworksSorted
   .map((a) => ({ a, size: parseSize(a.dimensions)! }))
   .filter((x) => x.size && x.size.w > 0 && x.size.h > 0 && x.a.images?.medium);
-export const plan = planHang(sized.map((x) => ({ id: x.a.id, w: x.size.w, h: x.size.h, year: Number(x.a.year), status: status(x.a) })));
+const first = planHang(sized.map((x) => ({ id: x.a.id, w: x.size.w, h: x.size.h, year: Number(x.a.year), status: status(x.a) })));
+const id = (x: { id: string } | null | undefined) => x?.id ?? null;
+/** The hang the site works out by itself (lib/hang.ts), which shows until Ari opens an exhibition of their own from the desk. */
+export const firstPlan: PlanIds = {
+  rotunda: first.rotunda.map(id), chapel: id(first.chapel),
+  halls: first.halls.map((h) => ({ end: id(h.end), ahead: h.ahead.map(id), behind: h.behind.map(id), walls: h.walls.map((w) => ({ ...w, set: w.set.map((x) => x.id) })) })),
+};
+export const missed = first.missed;
+export const plan = hangNow?.plan ?? firstPlan;
+
+/** What the 3D gallery needs to know about a painting. */
+export const packs = Object.fromEntries(sized.map(({ a, size }) => {
+  const st = status(a), [phone, computer] = Math.max(size.w, size.h) <= 52 ? [384, 640] : [768, 1024];
+  return [a.id, {
+    id: a.id, title: a.title, year: String(a.year), dims: a.dimensions, medium: a.medium, w: size.w / 100, h: size.h / 100,
+    img: [imageUrl(a.images.medium, phone), imageUrl(a.images.medium, computer)], // phone, computer
+    full: [imageUrl(a.images.large, 2048), imageUrl(a.images.large, 3000)], // phone, computer
+    status: st, price: st === "available" && a.price ? formatMoney(onSale(a) ? salePrice(a)! : a.price) : null,
+  }];
+}));
 /** Every work that hangs there now. */
-export const hanging = new Set([...plan.rotunda, plan.chapel, ...plan.halls.flatMap((h) => [h.end, ...h.ahead, ...h.behind, ...h.walls.flatMap((w) => w.set)])].map((x) => x.id));
+export const hanging = new Set(all(plan).filter((x) => packs[x]));
