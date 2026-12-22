@@ -20,6 +20,7 @@ import { makeLife } from "./ouranos/life";
 import { makeOpening } from "./ouranos/opening";
 import { LIVE_URL } from "../lib/live";
 import { asset } from "../lib/asset";
+import { countPage, uncounted } from "./visit";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
@@ -2773,7 +2774,8 @@ export function start() {
     near.go(stops[tour.at]);
   }
 
-  const count = makeCount(!shotMode && location.hostname !== "localhost");
+  if (!shotMode) countPage();
+  const count = makeCount(!shotMode && location.hostname !== "localhost" && !uncounted());
   const ask = makeAsk({ onSent: () => count.add("enquiries") });
   document.getElementById("lAsk")!.addEventListener("click", () => { const w = near.face?.userData.work as Work | undefined; if (w) ask.open(w); });
 
