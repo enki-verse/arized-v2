@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -1235,28 +1236,8 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     cyp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.1, z), new THREE.Quaternion(), new THREE.Vector3(0.85, 1.05, 0.85)));
     circs.push({ x, z, r: 0.55 });
   }
-  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 2.2, 8).translate(0, 1.1, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x75604c, roughness: 1 });
-  const leafTex = leafTexture();
-  const leafMat = foliageMaterial(leafTex);
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0x4f7038, roughness: 1, emissive: 0x1e2e14 });
-  // Round trees: leaf cards scattered over a cluster of spheres, normals pointing out.
-  const blobs: [number, number, number, number][] = [[0, 3.6, 0, 2.0], [1.3, 3.1, 0.4, 1.5], [-1.2, 3.2, -0.6, 1.4], [0.2, 4.7, -0.3, 1.3], [-0.4, 3.0, 1.2, 1.3]];
-  const roundLeaves = cardCloud(190, () => {
-    const [bx, by, bz, br] = blobs[Math.floor(rand() * blobs.length)];
-    const v = randomDir().multiplyScalar(br * (0.6 + rand() * 0.45));
-    return { p: v.clone().add(new THREE.Vector3(bx, by, bz)), n: v.normalize() };
-  }, 1.3, 2.1);
-  const roundCore = mergeGeometries(blobs.map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r * 0.55, 2).translate(x, y, z)))!;
-  // Cypress: cards over a slim flame-shaped volume.
-  const prof = (y: number) => 0.95 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - 0.6) / 7.4))) ** 0.8 * (1 - 0.35 * (y / 8));
-  const cypLeaves = cardCloud(170, () => {
-    const y = 0.9 + rand() * 7.2;
-    const a = rand() * Math.PI * 2, r = prof(y) * (0.6 + rand() * 0.45);
-    const n = new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a)).normalize();
-    return { p: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), n };
-  }, 0.8, 1.25);
-  const cypCore = new THREE.LatheGeometry(Array.from({ length: 12 }, (_, i) => { const y = 0.7 + (i / 11) * 7.5; return new THREE.Vector2(prof(y) * 0.55, y); }), 10);
+  // Trees modelled in Blender (scripts in blender/): a branching bark mesh plus leaf cards textured
+  // with leaf sprays rendered in Cycles. Two variants per species, instanced over the matrices above.
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, ms: THREE.Matrix4[], tint?: () => THREE.Color, cast = fancy) => {
     const im = new THREE.InstancedMesh(geo, mat, ms.length);
     ms.forEach((m, i) => { im.setMatrixAt(i, m); if (tint) im.setColorAt(i, tint()); });
@@ -1264,33 +1245,71 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     scene.add(im);
     return im;
   };
-  inst(trunkGeo, trunkMat, [...cyp, ...round]);
-  // Umbrella pines: a tall leaning trunk under a wide flat crown.
-  const bend = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.3, 2.5, 0), new THREE.Vector3(1.1, 5, 0), new THREE.Vector3(1.6, 7.2, 0)]);
-  const pineTrunk = mergeGeometries([
-    new THREE.TubeGeometry(bend, 12, 0.24, 7),
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(1.1, 5, 0), new THREE.Vector3(0.2, 6.4, 0.6), new THREE.Vector3(-0.8, 7.3, 0.9)]), 8, 0.13, 6),
-  ])!;
-  const crown = (cx: number, cy: number, cz: number, rx: number, ry: number) => () => {
-    const d = randomDir();
-    d.y = (rand() < 0.3 ? -Math.abs(d.y) * 0.55 : Math.abs(d.y) * 0.9) - 0.05;
-    const v = new THREE.Vector3(d.x * rx * (0.6 + rand() * 0.45), d.y * ry, d.z * rx * (0.6 + rand() * 0.45));
-    return { p: v.clone().add(new THREE.Vector3(cx, cy, cz)), n: new THREE.Vector3(d.x * 0.6, 0.8, d.z * 0.6).normalize() };
-  };
-  const c1 = crown(1.6, 7.9, 0, 3.6, 1.2), c2 = crown(-0.6, 7.6, 0.9, 2.4, 0.9);
-  const pineLeaves = cardCloud(200, () => (rand() < 0.68 ? c1() : c2()), 1.3, 2.0);
-  const pineCore = mergeGeometries([new THREE.SphereGeometry(1, 16, 8).scale(2.1, 0.45, 2.1).translate(1.6, 7.95, 0), new THREE.SphereGeometry(1, 12, 6).scale(1.3, 0.35, 1.3).translate(-0.6, 7.65, 0.9)])!;
-  inst(pineTrunk, trunkMat, pine);
-  inst(pineCore, coreMat, pine, undefined, false);
-  inst(pineLeaves, leafMat, pine, () => new THREE.Color().setHSL(0.26 + rand() * 0.05, 0.4, 0.38 + rand() * 0.08), true);
-  for (const m of pine) blobAt(new THREE.Vector3().setFromMatrixPosition(m).add(new THREE.Vector3(1, 0, 0)), 6.5);
-  inst(cypCore, coreMat, cyp, undefined, false);
-  inst(roundCore, coreMat, round, undefined, false);
-  inst(cypLeaves, leafMat, cyp, () => new THREE.Color().setHSL(0.30 + rand() * 0.04, 0.38, 0.36 + rand() * 0.06), true);
-  inst(roundLeaves, leafMat, round, () => new THREE.Color().setHSL(0.22 + rand() * 0.08, 0.45, 0.5 + rand() * 0.1), true);
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x9a8470, roughness: 1, map: barkTexture(), bumpMap: barkTexture(), bumpScale: 2 });
+  const texLoader = new THREE.TextureLoader();
+  const leafTex = (n: string) => { const t = texLoader.load(`/models/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const loader = new GLTFLoader();
+  const tint = () => { const k = 1.05 + rand() * 0.35; return new THREE.Color(k * (0.95 + rand() * 0.1), k, k * (0.9 + rand() * 0.15)); };
+  const species: { files: string[]; ms: THREE.Matrix4[]; tex: string; sway: number }[] = [
+    { files: ["tree-pine-0", "tree-pine-1"], ms: pine, tex: "leaf-pine", sway: 0.012 },
+    { files: ["tree-round-0", "tree-round-1"], ms: round, tex: "leaf-broad", sway: 0.02 },
+    { files: ["tree-cypress-0"], ms: cyp, tex: "leaf-cypress", sway: 0.012 },
+  ];
+  const treesReady = Promise.all(species.map(async (sp) => {
+    const mat = foliageMaterial(leafTex(sp.tex), sp.sway);
+    mat.alphaTest = 0.45;
+    const models = await Promise.all(sp.files.map((f) => loader.loadAsync(`/models/${f}.glb`)));
+    models.forEach((gltf, vi) => {
+      const ms = sp.ms.filter((_, i) => i % models.length === vi);
+      if (!ms.length) return;
+      let bark: THREE.BufferGeometry | null = null, leaves: THREE.BufferGeometry | null = null;
+      gltf.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        if (m.name.startsWith("bark")) bark = m.geometry; else if (m.name.startsWith("leaves")) leaves = m.geometry;
+      });
+      if (!bark || !leaves) return;
+      // soft canopy lighting: leaf normals point out from the crown's centre, tilted to the sky
+      const lg = leaves as THREE.BufferGeometry;
+      lg.computeBoundingBox();
+      const c = lg.boundingBox!.getCenter(new THREE.Vector3());
+      const lp = lg.attributes.position as THREE.BufferAttribute, ln = lg.attributes.normal as THREE.BufferAttribute;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < lp.count; i++) {
+        v.set(lp.getX(i) - c.x, (lp.getY(i) - c.y) * 0.6, lp.getZ(i) - c.z).normalize();
+        v.y += 0.35; v.normalize();
+        ln.setXYZ(i, v.x, v.y, v.z);
+      }
+      ln.needsUpdate = true;
+      inst(bark, barkMat, ms);
+      inst(lg, mat, ms, tint, true);
+    });
+  }));
   // soft contact shadows under every tree
   for (const m of cyp) blobAt(m, 2.2);
   for (const m of round) blobAt(m, 4.4);
+  for (const m of pine) blobAt(new THREE.Vector3().setFromMatrixPosition(m).add(new THREE.Vector3(1, 0, 0)), 6.5);
+  return treesReady;
+}
+
+/** Bark: long vertical fissures over a rough grain. */
+let barkCache: THREE.Texture | null = null;
+function barkTexture() {
+  if (barkCache) return barkCache;
+  const t = canvasTex(256, (g, S) => {
+    const nz = tileNoise(61, 64);
+    const img = g.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const u = i / S, v = j / S;
+      const fiss = Math.abs(Math.sin((u * 7 + nz(u, v * 0.25, 4, 3) * 1.5) * Math.PI));
+      const l = 0.55 + 0.35 * Math.pow(fiss, 0.4) + 0.15 * (nz(u, v, 16, 3) - 0.5);
+      const k = (j * S + i) * 4; img.data[k] = 255 * l; img.data[k + 1] = 238 * l; img.data[k + 2] = 220 * l; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  barkCache = t;
+  return t;
 }
 
 function makeBalustrade(scene: THREE.Scene) {
@@ -1700,7 +1719,7 @@ export function start() {
   makeCrags(scene);
   makeBoulders(scene);
   makePaving(scene);
-  makePlants(scene, fancy);
+  const treesReady = makePlants(scene, fancy);
   makeGrass(scene, fancy ? 17000 : 8000, fancy ? 18 : 12);
   makeFlowers(scene, fancy ? 3500 : 1800);
   const rocks = makeRocks(scene);
@@ -1981,7 +2000,7 @@ export function start() {
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
-      ready,
+      ready: Promise.all([ready, treesReady]),
       h: walkH,
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean }) {
         pos.set(o.x ?? pos.x, 0, o.z ?? pos.z); pos.y = walkH(pos.x, pos.z) + (o.y ?? EYE);
