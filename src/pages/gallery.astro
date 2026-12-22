@@ -38,6 +38,7 @@ const pack = (x: (typeof sized)[number]) => {
     w: x.size!.w / 100,
     h: x.size!.h / 100,
     img: imageUrl(x.a.images.medium, 1024),
+    full: [imageUrl(x.a.images.large, 2048), imageUrl(x.a.images.large, 3000)], // phone, computer
     status: st,
     price,
   };
@@ -91,6 +92,23 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
       .label .price.sold .dot { background: #f44336; }
       .label a { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; background: var(--gold); padding: 8px 14px; border-radius: 4px; text-decoration: none; white-space: nowrap; }
       .label .hint { font-size: 0.72rem; color: #999; margin-top: 6px; }
+      .label .hint:empty { display: none; }
+      .hud-back { display: none; cursor: pointer; color: #fff; padding: 13px 20px; background: rgba(20, 12, 40, 0.7); }
+      body.close .hud-back { display: block; }
+      body.close .hud-link:not(.hud-back), body.close #joy { display: none; }
+      body.close.zoomed #label { opacity: 0; visibility: hidden; }
+      body.touch.close #label { width: calc(100vw - 32px); }
+      .label .price { white-space: nowrap; }
+      body.close #label { bottom: max(18px, env(safe-area-inset-bottom)); }
+      @media (min-width: 860px) {
+        /* on a wide screen the caption is a single slim line, leaving the height to the painting */
+        body.close #label { display: flex; align-items: center; gap: 22px; max-width: calc(100vw - 48px); padding: 9px 10px 9px 20px; white-space: nowrap; }
+        body.close #label :is(.meta, .row, .hint) { margin: 0; }
+        body.close #label .hint { order: 1; }
+        body.close #label .row { order: 2; gap: 18px; }
+        body.close #label h2 { overflow: hidden; text-overflow: ellipsis; }
+      }
+      @media (min-width: 860px) and (max-width: 1100px) { body.close #label .meta { display: none; } }
       .joy { position: fixed; left: 24px; bottom: max(28px, env(safe-area-inset-bottom)); width: 120px; height: 120px; border-radius: 50%; z-index: 9; border: 1px solid rgba(255,255,255,0.35); background: rgba(20,12,40,0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; touch-action: none; }
       .joy span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255,255,255,0.75); }
       body.touch .joy { display: block; }
@@ -102,6 +120,7 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
   <body>
     <canvas id="scene"></canvas>
     <a class="hud-link" href="/artworks">← Classic gallery</a>
+    <button class="hud-link hud-back" id="back" type="button">← Step back</button>
     <div class="crosshair"></div>
 
     <div class="intro" id="intro">
@@ -109,7 +128,7 @@ const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pac
         <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
         <h1>Ouranos</h1>
         <p>An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
-        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to open it</div>
+        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer</div>
         <div class="progress"><span id="progress"></span></div>
         <div class="actions">
           <button class="btn-gold" id="enter" disabled>Gathering paintings…</button>

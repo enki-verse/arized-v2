@@ -11,13 +11,14 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
 import { applyBake, exportForBake, groundLight, groundLit, loadLight } from "./ouranos/baked";
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
-  w: number; h: number; img: string; status: string; price: string | null;
+  w: number; h: number; img: string; full: string[]; status: string; price: string | null;
 };
 
 const EXPOSURE = 0.8;
@@ -2439,7 +2440,7 @@ export function start() {
   let yaw = saved?.yaw ?? 0, pitch = saved?.pitch ?? 0.02;
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
-  addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "KeyE" && hover) openWork(hover); });
+  addEventListener("keydown", (e) => { keys.add(e.code); if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); } });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
@@ -2457,11 +2458,13 @@ export function start() {
   let joy: { id: number; cx: number; cy: number } | null = null;
   const joyEl = document.getElementById("joy")!;
   const knob = joyEl.firstElementChild as HTMLElement;
+  const lock = () => { if (!touch) Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {}); }; // refused after Esc: a click then takes hold again
   canvas.addEventListener("pointerdown", (e) => {
+    if (near.away) return;
     if (e.pointerType === "mouse" && !touch) {
-      if (!locked && canvas.requestPointerLock) {
-        if (hover && started) { openWork(hover); return; }
-        canvas.requestPointerLock();
+      if (!locked) {
+        const w = started ? pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) : null;
+        if (w) openWork(w); else lock();
         return;
       }
       if (locked && hover) { openWork(hover); return; }
@@ -2506,9 +2509,11 @@ export function start() {
   const lTitle = document.getElementById("lTitle")!, lMeta = document.getElementById("lMeta")!;
   const lPrice = document.getElementById("lPrice")!, lLink = document.getElementById("lLink") as HTMLAnchorElement;
   const lHint = document.getElementById("lHint")!;
-  lHint.textContent = touch ? "Tap another painting, or keep walking" : "Click or press E to open";
+  const hints = touch
+    ? ["", "Tap or pinch to zoom · tap the wall to step back"]
+    : ["Click or press E to look closer", "Click or scroll to zoom · Esc or click the wall to step back"];
+  lHint.textContent = hints[0];
   let hover: Work | null = null;
-  let pinned = false;
   const ray = new THREE.Raycaster();
   ray.far = 11;
   const showLabel = (w: Work | null) => {
@@ -2527,15 +2532,47 @@ export function start() {
   const pick = (ndcX: number, ndcY: number) => {
     ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
     const hit = ray.intersectObjects(faces, false)[0];
-    return hit ? (hit.object.userData.work as Work) : null;
+    if (!hit) return null;
+    const w = hit.object.userData.work as Work;
+    return w === hover || !hidden(hit.distance) ? w : null;
+  };
+  /** Does a wall or column stand between the visitor and a painting this far along the ray? */
+  const hidden = (far: number) => {
+    const solid: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.receiveShadow && !(m.material as THREE.Material).transparent && !(o as THREE.InstancedMesh).isInstancedMesh) solid.push(o); });
+    const reach = ray.far; ray.far = far - 0.2;
+    const hit = ray.intersectObjects(solid, false).length > 0;
+    ray.far = reach;
+    return hit;
   };
   const tapAt = (x: number, y: number) => {
     const w = pick((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
-    pinned = !!w;
-    showLabel(w);
+    if (w) openWork(w);
   };
   const savePos = () => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
-  const openWork = (w: Work) => { savePos(); document.exitPointerLock?.(); location.href = `/artworks/${w.id}`; };
+  // the painting is looked at right here; its own page is one link away
+  const near = makeCloseLook({
+    canvas, camera, renderer, loader, touch,
+    sharp: (f) => (f.userData.work as Work).full[touch ? 0 : 1],
+    margins: () => [touch ? 70 : 64, label.offsetHeight + (touch ? 44 : 52)],
+    onOpen(f) {
+      showLabel(f.userData.work as Work);
+      document.body.classList.add("close");
+      lHint.textContent = hints[1]; lLink.textContent = "Details";
+      input.fwd = input.side = 0; joy = null; drag = null; knob.style.transform = "";
+      document.exitPointerLock?.();
+    },
+    onClose() {
+      document.body.classList.remove("close");
+      lHint.textContent = hints[0]; lLink.textContent = "View painting";
+      showLabel(null);
+      lock();
+    },
+  });
+  const openWork = (w: Work, record = true) => { const f = faces.find((x) => x.userData.work === w); if (f) near.open(f, record); };
+  const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
+  document.getElementById("back")!.addEventListener("click", () => near.close());
+  addEventListener("popstate", () => { const w = byId(history.state?.work); if (w && started) openWork(w, false); });
   lLink.addEventListener("click", savePos);
   addEventListener("pagehide", savePos);
 
@@ -2545,10 +2582,11 @@ export function start() {
   enter.addEventListener("click", () => {
     started = true;
     intro.classList.add("hidden");
-    if (!touch) canvas.requestPointerLock?.();
+    const w = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
+    if (w) openWork(w, false); else lock();
   });
   if (saved) { enter.textContent = "Return to Ouranos"; }
-  if (touch) document.getElementById("keys")!.textContent = "Move with the pad · drag to look · tap a painting to see it";
+  if (touch) document.getElementById("keys")!.textContent = "Move with the pad · drag to look · tap a painting to look closer";
 
   /* movement + collisions */
   const collide = () => {
@@ -2596,9 +2634,10 @@ export function start() {
 
   const sunDir = new THREE.Vector3();
   let sunInit = false;
-  const place = (t: number) => {
+  const place = (t: number, dt = 0) => {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
+    near.update(dt);
     const w = worm(t);
     // a fixed afternoon sun from the south-west: steady, believable shadows (the creature no longer drives the light)
     if (!sunInit) {
@@ -2636,6 +2675,10 @@ export function start() {
         input.fwd = 0;
         return [pos.x, pos.z, Math.hypot(tx - pos.x, tz - pos.z)].map((v) => +v.toFixed(1));
       },
+      // look closely at a painting, zoomed by a factor about a point of the screen
+      close(id: string) { started = true; openWork(byId(id)!, false); for (let i = 0; i < 60; i++) place(40, 0.05); return near.state; },
+      look: () => near.state,
+      tick(dt: number, show = true) { place(40, dt); if (show) draw(); },
       info: () => ({ ...renderer.info.render }),
       bake: () => exportForBake(scene, PLANTED),
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean; keepShadow?: boolean }) {
@@ -2668,21 +2711,14 @@ export function start() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, clock.getDelta());
     t += dt;
-    if (started) step(dt);
+    if (near.away) { /* the visitor stands still while looking closely */ }
+    else if (started) step(dt);
     else yaw += dt * 0.03; // slow turn behind the intro
-    place(t);
+    place(t, dt);
     foliageTime.value = t;
     // re-light from the sky as the creature moves (rarely on phones)
     if (t - lastEnv > 60) { lastEnv = t; bakeEnv(); }
-    if (started && t - lastPick > 0.1) {
-      lastPick = t;
-      if (!touch) showLabel(pick(0, 0));
-      else if (pinned && hover) {
-        // let a tapped label go once you walk away from the painting
-        const still = faces.find((f) => f.userData.work === hover);
-        if (still && still.getWorldPosition(new THREE.Vector3()).distanceTo(pos) > 12) { pinned = false; showLabel(null); }
-      }
-    }
+    if (started && !touch && !near.away && t - lastPick > 0.1) { lastPick = t; showLabel(pick(0, 0)); }
     draw();
   });
 }

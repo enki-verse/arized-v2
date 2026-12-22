@@ -1,0 +1,21 @@
+// The real page with its draw loop: enter, click a painting, step back in each way, visit its page and return.
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
+const p = await (await b.newContext({ viewport: { width: 320, height: 240 } })).newPage();
+const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+await p.addInitScript(() => { if (!sessionStorage.getItem("ouranos-pos2")) sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: 0, z: -3, yaw: 0, pitch: 0 })); });
+const is = () => p.evaluate(() => document.body.classList.contains("close"));
+const wait = (v) => p.waitForFunction((v) => document.body.classList.contains("close") === v, v, { timeout: 15000 });
+const go = async () => { await p.goto("http://localhost:4321/gallery?raw", { waitUntil: "load" }); };
+const enter = async () => { await p.waitForFunction(() => !document.getElementById("enter").disabled, null, { timeout: 40000 }); await p.evaluate(() => document.getElementById("enter").click()); };
+const step = (n) => console.log("ok:", n);
+await go(); await enter(); await p.waitForTimeout(2500);
+const openIt = async () => { for (let i = 0; i < 6 && !(await is()); i++) { await p.mouse.click(160, 120); await p.waitForTimeout(1500); } await wait(true); await p.waitForTimeout(4000); };
+await openIt(); step("click opens, address " + new URL(p.url()).pathname);
+await p.goBack(); await wait(false); step("Back steps back, still on " + new URL(p.url()).pathname); await p.waitForTimeout(4000);
+await openIt(); await p.keyboard.press("Escape"); await wait(false); step("Esc steps back"); await p.waitForTimeout(4000);
+await openIt(); await p.evaluate(() => document.getElementById("back").click()); await wait(false); step("button steps back"); await p.waitForTimeout(4000);
+await openIt(); await p.evaluate(() => document.getElementById("lLink").click()); await p.waitForURL("**/artworks/**"); step("details page " + new URL(p.url()).pathname);
+await p.waitForSelector("#lbOuranos:not([hidden])"); await p.screenshot({ path: "/tmp/o/l-page.jpg" }); await p.click("#lbOuranos"); await p.waitForURL("**/gallery**");
+await enter(); await wait(true); step("back from the page to the same painting: " + await p.textContent("#lTitle"));
+console.log("errors", errs); await b.close();

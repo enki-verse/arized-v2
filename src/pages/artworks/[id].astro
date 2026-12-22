@@ -23,6 +23,8 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
   <div class="lightbox" id="lightbox">
     <a class="lb-close" href="/artworks" id="lbClose" aria-label="Back to all artworks">×</a>
 
+    <a class="lb-ouranos" href="/gallery" id="lbOuranos" hidden>← Back to Ouranos</a>
+
     <div class="lightbox-content">
       <div class="lightbox-image-wrap">
         <div class="lightbox-loader" id="lbLoader" aria-hidden="true">
@@ -85,6 +87,13 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
     const loader = document.getElementById("lbLoader")!;
     const zin = document.getElementById("zoomIn") as HTMLButtonElement;
     const zout = document.getElementById("zoomOut") as HTMLButtonElement;
+
+    // Visitors who came from the 3D gallery get a way straight back to the painting there.
+    if (document.referrer && new URL(document.referrer).pathname.replace(/\/$/, "") === "/gallery") {
+      const home = document.getElementById("lbOuranos")!;
+      home.hidden = false;
+      home.addEventListener("click", (e) => { e.preventDefault(); history.back(); });
+    }
 
     // Loading state: spinner only if the painting takes a moment.
     const showLoader = setTimeout(() => loader.classList.add("visible"), 250);

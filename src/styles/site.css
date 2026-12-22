@@ -387,6 +387,8 @@ body.viewer .main { max-width: none; padding: 0; }
   transition: background 0.3s ease;
 }
 .lb-close:hover { background: #fff; }
+.lb-ouranos { position: absolute; top: 1.5rem; left: 50%; transform: translateX(-50%); z-index: 10; padding: 0.7rem 1.2rem; border-radius: 999px; background: #1a1230; color: #fff; font: 500 0.75rem "Space Grotesk", sans-serif; letter-spacing: 0.1em; text-decoration: none; white-space: nowrap; }
+.lb-ouranos[hidden] { display: none; }
 .zoom-controls { position: fixed; bottom: 2rem; left: 2rem; display: flex; flex-direction: column; gap: 0.5rem; z-index: 20; }
 .zoom-btn { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.4rem; color: #333; transition: all 0.3s ease; }
 .zoom-btn:hover { background: #fff; border-color: rgba(0, 0, 0, 0.3); }
