@@ -63,6 +63,7 @@ const shadowTex = () => canvasTex(256, (g, s) => {
   g.fillRect(s * 0.22, s * 0.2, s * 0.56, s * 0.6);
 });
 
+THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;", "vFogDepth = length( mvPosition.xyz );");
 /** Direction toward the sun: south-west, about 40 degrees up. */
 const SUN_DIR = new THREE.Vector3(-0.55, 0.66, 0.52).normalize();
 /* ---------- sky: a cocoon of moving cloud ---------- */
@@ -1276,10 +1277,26 @@ function grassTexture() {
   });
 }
 /** Leaves and grass: alpha-cut cards, lit from both sides the same way, with a little wind. */
-function foliageMaterial(map: THREE.Texture, sway = 0.05) {
+function foliageMaterial(map: THREE.Texture, sway = 0.05, edgeFade = false) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
+  m.customProgramCacheKey = () => "foliage" + (edgeFade ? "-fade" : "");
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = foliageTime;
+    if (edgeFade) {
+      // a card seen edge-on gives itself away as a flat sheet: let it fade out and its neighbours fill in
+      sh.vertexShader = "attribute vec3 cardN; varying float vEdge;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+        {
+          #ifdef USE_INSTANCING
+            mat4 im4 = modelMatrix * instanceMatrix;
+          #else
+            mat4 im4 = modelMatrix;
+          #endif
+          vec3 wn = normalize(mat3(im4) * cardN);
+          vec3 vd = normalize(cameraPosition - (im4 * vec4(transformed, 1.0)).xyz);
+          vEdge = smoothstep(0.12, 0.4, abs(dot(wn, vd)));
+        }`);
+      sh.fragmentShader = "varying float vEdge;\n" + sh.fragmentShader.replace("#include <alphatest_fragment>", "diffuseColor.a *= vEdge;\n#include <alphatest_fragment>");
+    }
     sh.vertexShader = "uniform float uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ip = instanceMatrix[3].xyz;
@@ -1596,9 +1613,9 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   const loader = new GLTFLoader();
   const tint = () => { const k = 1.35 + rand() * 0.4; return new THREE.Color(k * (0.95 + rand() * 0.1), k, k * (0.9 + rand() * 0.15)); };
   const species: { files: string[]; ms: THREE.Matrix4[]; tex: string; sway: number }[] = [
-    { files: ["tree-pine-0", "tree-pine-1"], ms: pine, tex: "leaf-pine", sway: 0.012 },
-    { files: ["tree-round-0", "tree-round-1"], ms: round, tex: "leaf-broad", sway: 0.02 },
-    { files: ["tree-cypress-0"], ms: cyp, tex: "leaf-cypress", sway: 0.012 },
+    { files: ["tree-pine-0", "tree-pine-1"], ms: pine, tex: "leaf-pine-s", sway: 0.012 },
+    { files: ["tree-round-0", "tree-round-1"], ms: round, tex: "leaf-broad-s", sway: 0.02 },
+    { files: ["tree-cypress-0"], ms: cyp, tex: "leaf-cypress-s", sway: 0.012 },
   ];
   {
     const v = new THREE.Vector3();
@@ -1615,7 +1632,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     inst(geo, mat, shrubs, tint);
   }
   const treesReady = Promise.all(species.map(async (sp) => {
-    const mat = foliageMaterial(leafTex(sp.tex), sp.sway);
+    const mat = foliageMaterial(leafTex(sp.tex), sp.sway, true);
     mat.alphaTest = 0.45; mat.vertexColors = true; mat.roughness = 0.62;
     const models = await Promise.all(sp.files.map((f) => loader.loadAsync(`/models/${f}.glb`)));
     models.forEach((gltf, vi) => {
@@ -1628,8 +1645,27 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
         if (m.name.startsWith("bark")) bark = m.geometry; else if (m.name.startsWith("leaves")) leaves = m.geometry;
       });
       if (!bark || !leaves) return;
-      // soft canopy lighting: leaf normals point out from the crown's centre, tilted to the sky
       const lg = leaves as THREE.BufferGeometry;
+      // each card's true facing, kept for the edge-on fade before the normals are softened below
+      {
+        const pa = lg.attributes.position as THREE.BufferAttribute, cn = new Float32Array(pa.count * 3);
+        const idx = lg.index, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+        const tri = idx ? idx.count / 3 : pa.count / 3;
+        for (let t = 0; t < tri; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          A.fromBufferAttribute(pa, i0); B.fromBufferAttribute(pa, i1); C.fromBufferAttribute(pa, i2);
+          const n = B.sub(A).cross(C.sub(A)).normalize();
+          for (const i of [i0, i1, i2]) cn.set([n.x, n.y, n.z], i * 3);
+        }
+        lg.setAttribute("cardN", new THREE.BufferAttribute(cn, 3));
+      }
+      // phones draw every other card, each grown a little, to keep the canopy light to render
+      if (!fancy && lg.index) {
+        const src = lg.index.array, keep: number[] = [];
+        for (let t = 0; t < src.length / 3; t++) if ((t >> 1) % 3 === 0) keep.push(src[t * 3], src[t * 3 + 1], src[t * 3 + 2]);
+        lg.setIndex(keep);
+      }
+      // soft canopy lighting: leaf normals point out from the crown's centre, tilted to the sky
       lg.computeBoundingBox();
       const c = lg.boundingBox!.getCenter(new THREE.Vector3());
       const lp = lg.attributes.position as THREE.BufferAttribute, ln = lg.attributes.normal as THREE.BufferAttribute;
@@ -1772,7 +1808,7 @@ function makeAOPass(camera: THREE.PerspectiveCamera) {
           ao += h * (1.0 - smoothstep(R * R, R * R * 4.0, dd));
         }
         ao = clamp(1.0 - ao / float(S) * 1.6, 0.0, 1.0);
-        ao = mix(1.0, ao, 1.0 - smoothstep(30.0, 90.0, -P.z));   // fade with distance
+        ao = mix(1.0, ao, 1.0 - smoothstep(30.0, 90.0, length(P)));   // fade with distance
         col.rgb *= mix(0.35, 1.0, ao);
         gl_FragColor = col;
       }`,
@@ -1789,7 +1825,9 @@ function makeClouds(scene: THREE.Scene) {
     return t;
   });
   cloudsReady = Promise.all(waits);
-  type Puff = { s: THREE.Sprite; base: number; size: number; v: THREE.Vector3; alpha: number };
+  type Puff = { s: THREE.Mesh; base: number; size: number; v: THREE.Vector3; alpha: number };
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const origin = new THREE.Vector3(0, 0, 0);
   const puffs: Puff[] = [];
   const centre = new THREE.Vector3();
   const pickCentre = (bank: boolean) => {
@@ -1808,10 +1846,13 @@ function makeClouds(scene: THREE.Scene) {
     const n = rand() < 0.4 ? 2 : 1;
     const size = bank ? 70 + rand() * 50 : 100 + rand() * 120;
     for (let i = 0; i < n; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texes[Math.floor(rand() * texes.length)], color: new THREE.Color(1.18, 1.17, 1.14), transparent: true, opacity: 0.95, depthWrite: false, fog: true }));
+      // a fixed card in the sky facing the island (not the camera), so clouds keep their place as you look around
+      const s = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: texes[Math.floor(rand() * texes.length)], color: new THREE.Color(1.18, 1.17, 1.14), transparent: true, opacity: 0.95, depthWrite: false, fog: true, side: THREE.DoubleSide }));
+      s.userData.cloud = true;
       const base = size * (0.75 + rand() * 0.4);
       s.position.copy(c).add(new THREE.Vector3((rand() - 0.5) * size * 0.9 * (n - 1), (rand() - 0.3) * size * 0.15 * (n - 1), (rand() - 0.5) * size * 0.9 * (n - 1)));
       s.scale.set(base * CLOUD_ASPECT, base, 1);
+      s.lookAt(origin);
       scene.add(s);
       puffs.push({ s, base, size: 1, v: new THREE.Vector3(), alpha: 1 });
     }
@@ -1842,7 +1883,8 @@ function makeClouds(scene: THREE.Scene) {
       p.v.multiplyScalar(0.997);
       const k = p.base * p.size;
       p.s.scale.set(k * CLOUD_ASPECT, k, 1);
-      (p.s.material as THREE.SpriteMaterial).opacity = 0.95 * p.alpha * smooth(0.35, 0.7, p.size);
+      p.s.lookAt(origin);
+      (p.s.material as THREE.MeshBasicMaterial).opacity = 0.95 * p.alpha * smooth(0.35, 0.7, p.size);
     }
     return feeding;
   };
@@ -2456,7 +2498,7 @@ export function start() {
         place(o.t ?? 40);
         bakeEnv();
         renderer.shadowMap.needsUpdate = true;
-        scene.traverse((ob) => { if ((ob as THREE.Sprite).isSprite && (ob as THREE.Sprite).material.blending !== THREE.AdditiveBlending) ob.visible = !o.noClouds; });
+        scene.traverse((ob) => { if (ob.userData.cloud) ob.visible = !o.noClouds; });
         if (o.near) {
           // test view: hover beside the creature's head, looking back at the mouth
           const wv = worm(o.t ?? 40);

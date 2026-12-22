@@ -83,7 +83,7 @@ class Builder:
 def jitter(c, amt=0.08):
     return tuple(max(0, min(1, x * (1 + (random.random() - 0.5) * amt * 2))) for x in c)
 
-def broadleaf(seed=1):
+def broadleaf(seed=1, small=False):
     # holm-oak / olive spray: a forked twig with small glossy elliptic leaves
     random.seed(seed); B = Builder()
     up = Vector((0, 0, 1))
@@ -110,17 +110,22 @@ def broadleaf(seed=1):
             a = k / 5 * 6.283 + random.random()
             ld = (d * 0.8 + Vector((math.cos(a), math.sin(a), 0)) * 0.6).normalized()
             B.leaf(prev, ld, up + Vector(((random.random() - .5), (random.random() - .5), 0)), 0.055 + random.random() * 0.02, 0.012, jitter((0.2, 0.34, 0.1), 0.15))
+    if small:
+        # one twig: a single sprig of a few leaves, for small cards
+        twig(Vector((0, -0.17, 0)), Vector((0.05, 1, 0)).normalized(), 0.26, 0)
+        return B, 0.42
     for k in range(5):
         twig(Vector(((k - 2) * 0.04, -0.27, (k % 3) * 0.04)), Vector(((k - 2) * 0.3, 1, 0.06 - (k % 3) * 0.05)).normalized(), 0.34, 1)
     for k in range(0):
         twig(Vector((0, -0.24, 0)) + Vector(((k - 1) * 0.05, 0, 0)), Vector((math.cos(a + 3.14159 / 2 * 2), math.sin(-a), 0)).normalized() if False else Vector(((k - 1) * 0.45, 1, 0)).normalized(), 0.42, 1)
     return B, 0.62
 
-def pine(seed=2):
+def pine(seed=2, small=False):
     # stone-pine needle tufts: bundles of long thin needles fanning from twig tips
     random.seed(seed); B = Builder()
-    for t in range(16):
-        c = Vector(((random.random() - .5) * 0.5, (random.random() - .5) * 0.5, random.random() * 0.12))
+    for t in range(2 if small else 16):
+        sp = 0.06 if small else 0.5
+        c = Vector(((random.random() - .5) * sp, (random.random() - .5) * sp, random.random() * 0.12))
         B.stem(c - Vector((0.03, 0.03, 0)), c, 0.008, (0.35, 0.26, 0.18))
         for n in range(70):
             a = random.random() * 6.283
@@ -131,9 +136,9 @@ def pine(seed=2):
             pts = [c + d * (ln * i / 4) + Vector((0, 0, -0.01 * (i / 4) ** 2)) for i in range(5)]
             side = d.cross(Vector((0, 0, 1))).normalized()
             B.quad_strip(pts, [0.0022, 0.002, 0.0017, 0.0012, 0.0004], [side] * 5, tuple(x * 0.7 for x in col), col)
-    return B, 0.72
+    return B, (0.36 if small else 0.72)
 
-def cypress(seed=3):
+def cypress(seed=3, small=False):
     # Italian-cypress spray: irregular, feathery branchlets clothed in tiny overlapping scales
     random.seed(seed); B = Builder()
     up = Vector((0, 0, 1))
@@ -153,17 +158,25 @@ def cypress(seed=3):
                 nd = (d + d.cross(up) * side * (0.6 + random.random() * 0.7)).normalized()
                 frond(q, nd, length * (0.35 + random.random() * 0.25) * (1 - t * 0.4), depth - 1, z + 0.004 * (random.random() - 0.3))
             prev = q
+    if small:
+        frond(Vector((0, -0.2, 0)), Vector((0, 1, 0)), 0.36, 3, 0)
+        return B, 0.46
     for k in range(6):
         a = (k - 2.5) * 0.16 + (random.random() - .5) * 0.15
         frond(Vector(((k - 2.5) * 0.03, -0.33, 0)), Vector((math.sin(a), math.cos(a), 0)), 0.4 + random.random() * 0.06, 3, (k % 3) * 0.02)
     return B, 0.66
 
-for name, fn in (("leaf-broad", broadleaf), ("leaf-pine", pine), ("leaf-cypress", cypress)):
+import functools
+JOBS = [("leaf-broad", broadleaf), ("leaf-pine", pine), ("leaf-cypress", cypress)]
+JOBS += [(n + "-s", functools.partial(f, small=True)) for n, f in JOBS]
+if "--small" in sys.argv: JOBS = JOBS[3:]
+for name, fn in JOBS:
     sc, cam = reset()
     B, size = fn()
-    mat = leaf_material("leaf", *(((0.42, 0.46, 0.36, 1), 0.38) if name == "leaf-broad" else ((0.2, 0.3, 0.14, 1), 0.55)))
+    mat = leaf_material("leaf", *(((0.42, 0.46, 0.36, 1), 0.38) if name.startswith("leaf-broad") else ((0.2, 0.3, 0.14, 1), 0.55)))
     add_mesh(name, B.v, B.f, B.c, mat)
     cam.data.ortho_scale = size * (1.18 if name == "leaf-broad" else 1.0)
+    if name.endswith("-s"): sc.render.resolution_x = sc.render.resolution_y = 512
     sc.render.filepath = OUT + name + ".png"
     bpy.ops.render.render(write_still=True)
     print("rendered", name, len(B.f), "faces")

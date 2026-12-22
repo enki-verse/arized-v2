@@ -27,7 +27,16 @@ class Mesh:
             for j in range(sides):
                 a = base + i * (sides + 1) + j; b = a + sides + 1
                 s.f.append((a, a + 1, b + 1, b))
+    K = 4  # small cards per old big card
     def card(s, c, nrm, up, size):
+        # Small sprig cards scattered through the volume one big spray card used to fill: no leaf
+        # "sheets", and each card shows only a single twig of leaves.
+        for i in range(Mesh.K):
+            off = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 0.7))) * size * 0.22
+            n2 = (nrm.normalized() + Vector((rnd(-1, 1), rnd(-1, 1), rnd(-0.6, 1))) * 0.9).normalized()
+            s.one_card(c + off, n2, Vector((rnd(-1, 1), rnd(-1, 1), rnd(-1, 1))).normalized(), size * rnd(0.36, 0.48))
+    def one_card(s, c, nrm, up, size):
+        if abs(up.normalized().dot(nrm.normalized())) > 0.95: up = Vector((0, 0, 1)) if abs(nrm.z) < 0.9 else Vector((1, 0, 0))
         nrm = nrm.normalized(); right = up.cross(nrm).normalized(); up2 = nrm.cross(right).normalized()
         h = size / 2; base = len(s.v)
         for (x, y, u, v) in ((-1, -1, 0, 0), (1, -1, 1, 0), (1, 1, 1, 1), (-1, 1, 0, 1)):
@@ -132,6 +141,7 @@ def cypress(seed):
 for name, fn, seeds in (("pine", stone_pine, (11, 12)), ("round", holm_oak, (21, 22)), ("cypress", cypress, (31,))):
     for vi, seed in enumerate(seeds):
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        Mesh.K = {"pine": 5, "round": 5, "cypress": 4}[name]
         bark, leaves = fn(seed)
         bark.obj("bark"); leaves.obj("leaves")
         path = f"{OUT}tree-{name}-{vi}.glb"
