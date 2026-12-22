@@ -63,6 +63,8 @@ const shadowTex = () => canvasTex(256, (g, s) => {
   g.fillRect(s * 0.22, s * 0.2, s * 0.56, s * 0.6);
 });
 
+/** Direction toward the sun: south-west, about 40 degrees up. */
+const SUN_DIR = new THREE.Vector3(-0.55, 0.66, 0.52).normalize();
 /* ---------- sky: a cocoon of moving cloud ---------- */
 function makeSky() {
   const mat = new THREE.ShaderMaterial({
@@ -179,19 +181,7 @@ function makeGround() {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const speck = canvasTex(256, (g2, sz) => {
-    g2.fillStyle = "#fff"; g2.fillRect(0, 0, sz, sz);
-    const rr = mulberry32(11);
-    for (let i = 0; i < 5000; i++) {
-      const v = 200 + Math.floor(rr() * 55);
-      g2.fillStyle = `rgb(${v},${v},${v})`;
-      g2.fillRect(rr() * sz, rr() * sz, 1 + rr() * 2, 1 + rr() * 2);
-    }
-  });
-  speck.wrapS = speck.wrapT = THREE.RepeatWrapping;
-  // RingGeometry UVs span the disc once; tile the speckle across it.
-  speck.repeat.set(70, 70);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: speck }));
+  const mesh = new THREE.Mesh(geo, surfaceDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), "ground"));
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -348,17 +338,23 @@ function scanTex(name: string, color = false) {
  * on marble, hand-trowelled plaster on walls, golden strata on the sandstone crags. Colour, relief and
  * roughness all come from the scans; marble keeps a few faint veins.
  */
-type Surface = "marble" | "plaster" | "rock";
+type Surface = "marble" | "plaster" | "rock" | "ground";
 function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
-  const set = kind === "rock" ? "cliff_side" : "white_plaster_02";
-  const scale = kind === "rock" ? 0.22 : kind === "marble" ? 0.55 : 0.9;
+  const set = kind === "rock" ? "cliff_side" : kind === "ground" ? "sparse_grass" : "white_plaster_02";
+  const scale = kind === "rock" ? 0.22 : kind === "marble" ? 0.55 : kind === "ground" ? 0.45 : 0.9;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tScanC = { value: scanTex(`${set}_col`, true) };
     sh.uniforms.tScanR = { value: scanTex(`${set}_rgh`) };
     sh.vertexShader = "varying vec3 vSWP; varying vec3 vSWN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
       vSWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vSWN = normalize(mat3(modelMatrix) * objectNormal);`);
-    const body = kind === "rock" ? `
+    const body = kind === "ground" ? `
+      // meadow floor: the scan of real grass thatch under the blades, coloured by the island's own patches
+      vec3 sc = texture2D(tScanC, vSWP.xz * ${scale.toFixed(2)}).rgb * 0.6 + texture2D(tScanC, vSWP.zx * 0.13 + 0.37).rgb * 0.4;
+      float green = smoothstep(1.05, 1.5, vColor.g / max(vColor.r, 0.01));
+      vec3 det = sc / vec3(0.31, 0.24, 0.083);
+      diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(dot(det, vec3(0.33))), det, 0.35), green * 0.85);
+      float bumpH = dot(sc, vec3(0.33)) * 0.03 * green;` : kind === "rock" ? `
       vec3 sc = tri3(tScanC, vSWP * ${scale.toFixed(2)}, tw);
       float l = dot(sc, vec3(0.333));
       // keep the crags' own golden colour; take light and shade, and only a little hue, from the scan
@@ -395,7 +391,7 @@ function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
   m.customProgramCacheKey = () => "detail-" + kind;
   return m;
 }
-for (const n of ["white_plaster_02", "cliff_side"]) { scanTex(`${n}_col`, true); scanTex(`${n}_rgh`); }
+for (const n of ["white_plaster_02", "cliff_side", "sparse_grass"]) { scanTex(`${n}_col`, true); scanTex(`${n}_rgh`); }
 surfaceDetail(marble, "marble");
 const stone = new THREE.MeshStandardMaterial({ color: 0xcdbba0, roughness: 0.85 });
 surfaceDetail(stone, "plaster");
@@ -411,6 +407,17 @@ function shadowed<T extends THREE.Object3D>(o: T) {
  * and a capital with carved scrolls (volutes) on its front and back. Cached by size.
  */
 const columnCache = new Map<string, THREE.BufferGeometry>();
+/** Reverse each triangle of a non-indexed geometry (after mirroring it). */
+function flipWinding(g: THREE.BufferGeometry) {
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name] as THREE.BufferAttribute, n = a.itemSize, arr = a.array as Float32Array;
+    for (let t = 0; t < a.count; t += 3) for (let c = 0; c < n; c++) {
+      const i1 = (t + 1) * n + c, i2 = (t + 2) * n + c, tmp = arr[i1]; arr[i1] = arr[i2]; arr[i2] = tmp;
+    }
+    a.needsUpdate = true;
+  }
+  return g;
+}
 function columnGeometry(h: number, r: number) {
   const key = `${h.toFixed(2)}:${r.toFixed(2)}`;
   const hit = columnCache.get(key);
@@ -421,19 +428,19 @@ function columnGeometry(h: number, r: number) {
   parts.push(new THREE.BoxGeometry(r * 2.7, 0.12, r * 2.7).translate(0, 0.06, 0));
   parts.push(new THREE.LatheGeometry([V(0, 0.12), V(r * 1.3, 0.12), V(r * 1.34, 0.16), V(r * 1.3, 0.2), V(r * 1.18, 0.21), V(r * 1.08, 0.235), V(r * 1.1, 0.25), V(r * 1.15, 0.27), V(r * 1.12, 0.3), V(r * 1.0, 0.31), V(0, 0.31)], 32));
   // shaft: 24 flutes separated by narrow fillets
-  const FL = 24, AS = FL * 6, RINGS = 14, y0 = 0.3;
+  const FL = 24, AS = FL * 4, RINGS = 8, y0 = 0.3;
   const pos: number[] = [], idx: number[] = [];
   for (let j = 0; j <= RINGS; j++) {
     const t = j / RINGS, y = y0 + h * t;
     const R = r * (1 - 0.13 * t + 0.035 * Math.sin(Math.PI * Math.min(1, t * 1.4))); // tapers, with a slight swell low down
     const end = Math.min(1, Math.min(t, 1 - t) * RINGS * 0.5); // flutes die out into plain rings at top and bottom
     for (let i = 0; i <= AS; i++) {
-      const u = (i % 6) / 6, th = (i / AS) * Math.PI * 2;
-      const depth = u < 1 / 6 ? 0 : Math.sin(((u - 1 / 6) / (5 / 6)) * Math.PI) * 0.06 * end; // concave flute after a fillet
+      const u = (i % 4) / 4, th = (i / AS) * Math.PI * 2;
+      const depth = u < 0.25 ? 0 : Math.sin(((u - 0.25) / 0.75) * Math.PI) * 0.06 * end; // concave flute after a fillet
       const rr = R * (1 - depth);
       pos.push(Math.sin(th) * rr, y, Math.cos(th) * rr);
     }
-    if (j < RINGS) for (let i = 0; i < AS; i++) { const k = j * (AS + 1) + i, k2 = k + AS + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1); }
+    if (j < RINGS) for (let i = 0; i < AS; i++) { const k = j * (AS + 1) + i, k2 = k + AS + 1; idx.push(k, k + 1, k2, k + 1, k2 + 1, k2); } // wound so faces point outward
   }
   const shaft = new THREE.BufferGeometry();
   shaft.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -459,7 +466,7 @@ function columnGeometry(h: number, r: number) {
     parts.push(cush.translate(sx * vx, vy, 0));
     for (const sz of [-1, 1]) {
       const b = band.clone();
-      if (sx < 0) b.scale(-1, 1, 1);
+      if (sx < 0) flipWinding(b.scale(-1, 1, 1)); // a mirror turns faces inside out; turn them back
       if (sz < 0) b.rotateY(Math.PI);
       parts.push(b.translate(sx * vx, vy, sz * D));
       parts.push(new THREE.CylinderGeometry(vr * 0.16, vr * 0.16, r * 0.08, 10).rotateX(Math.PI / 2).translate(sx * vx, vy, sz * (D + r * 0.03)));
@@ -533,22 +540,61 @@ function makeRotunda(scene: THREE.Scene) {
   roof.rotation.x = -Math.PI / 2; roof.position.y = H + 0.8;
   const roofUnder = new THREE.Mesh(new THREE.RingGeometry(ROT_R + 0.3, COL_R + 0.6, 64), marble);
   roofUnder.rotation.x = Math.PI / 2; roofUnder.position.y = H;
-  const DRUM = 3.3;
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(ROT_R + 0.6, ROT_R + 0.6, DRUM, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0xefe7d8, roughness: 0.6, side: THREE.DoubleSide }));
+  const DRUM = 4.4;
+  const plasterDS = surfaceDetail(new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.9, side: THREE.DoubleSide }), "plaster");
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(ROT_R + 0.6, ROT_R + 0.6, DRUM, 64, 1, true), plasterDS);
   drum.position.y = H + DRUM / 2;
+  const DR = ROT_R + 0.6, V2 = (x: number, y: number) => new THREE.Vector2(x, y);
+  // mouldings: a sill course under the windows and a cornice with dentils where the dome springs
+  g.add(new THREE.Mesh(new THREE.LatheGeometry([V2(DR, H + 1.2), V2(DR + 0.16, H + 1.22), V2(DR + 0.18, H + 1.33), V2(DR + 0.1, H + 1.39), V2(DR, H + 1.41)], 96), marble));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry([V2(DR, H + DRUM - 0.42), V2(DR + 0.1, H + DRUM - 0.4), V2(DR + 0.12, H + DRUM - 0.3), V2(DR + 0.32, H + DRUM - 0.22), V2(DR + 0.36, H + DRUM - 0.06), V2(DR + 0.42, H + DRUM - 0.02), V2(DR + 0.42, H + DRUM + 0.06), V2(DR, H + DRUM + 0.06)], 96), marble));
+  {
+    const N = 150, dent = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.13, 0.14), marble, N), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion();
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      m4.compose(new THREE.Vector3(Math.sin(a) * (DR + 0.13), H + DRUM - 0.36, Math.cos(a) * (DR + 0.13)), q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(1, 1, 1));
+      dent.setMatrixAt(i, m4);
+    }
+    g.add(dent);
+  }
+  // windows: glazed, set in moulded marble surrounds with a keystone and sill, pilasters between
   const glowWin = new THREE.MeshBasicMaterial({ color: 0xfff1d8 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.08, metalness: 0.2, envMapIntensity: 2.2 });
+  const WW = 1.0, WH = 1.95, WY = H + 1.5;
+  const frameShape = new THREE.Shape();
+  {
+    const o = 0.17, wo = WW / 2 + o, ho = WH + o;
+    frameShape.moveTo(-wo, -0.02); frameShape.lineTo(-wo, ho - wo); frameShape.absarc(0, ho - wo, wo, Math.PI, 0, true); frameShape.lineTo(wo, -0.02); frameShape.lineTo(-wo, -0.02);
+    const hole = new THREE.Path(), wi = WW / 2;
+    hole.moveTo(-wi, 0); hole.lineTo(wi, 0); hole.lineTo(wi, WH - wi); hole.absarc(0, WH - wi, wi, 0, Math.PI, false); hole.lineTo(-wi, 0);
+    frameShape.holes.push(hole);
+  }
+  const frameGeo = new THREE.ExtrudeGeometry(frameShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 16 });
   for (let k = 0; k < ROT_SIDES; k++) {
     const a = (k + 0.5) * 2 * half;
     const [sx, sz] = dirOf(a);
-    const out = new THREE.Mesh(archShape(0.95, 1.6), darkArch);
-    out.position.set(sx * (ROT_R + 0.63), H + 1.35, sz * (ROT_R + 0.63));
-    out.rotation.y = a;
-    const inn = new THREE.Mesh(archShape(0.95, 1.6), glowWin);
-    inn.position.set(sx * (ROT_R + 0.57), H + 1.35, sz * (ROT_R + 0.57));
-    inn.rotation.y = a + Math.PI;
-    g.add(out, inn);
+    const at = (r: number, y: number, obj: THREE.Object3D, rot = a) => { obj.position.set(sx * r, y, sz * r); obj.rotation.y = rot; g.add(obj); return obj; };
+    at(DR + 0.012, WY, new THREE.Mesh(archShape(WW, WH), glass)); // the drum is solid, so the glass sits on its face inside a deep frame
+    at(DR + 0.01, WY, new THREE.Mesh(frameGeo, marble));
+    // the deep reveal: the wall's thickness seen around the glass
+    // glazing bars
+    const bars = new THREE.Group();
+    bars.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, WH - 0.05, 0.03), marble).translateY((WH - 0.05) / 2));
+    bars.add(new THREE.Mesh(new THREE.BoxGeometry(WW, 0.035, 0.03), marble).translateY(WH - WW / 2));
+    bars.add(new THREE.Mesh(new THREE.BoxGeometry(WW, 0.035, 0.03), marble).translateY((WH - WW / 2) * 0.5));
+    at(DR + 0.03, WY, bars);
+    at(DR + 0.14, WY + WH + 0.08, new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.12), marble)); // keystone
+    at(DR + 0.12, WY - 0.06, new THREE.Mesh(new THREE.BoxGeometry(WW + 0.5, 0.1, 0.22), marble)); // sill
+    const inn = new THREE.Mesh(archShape(WW, WH), glowWin);
+    at(DR - 0.14, WY, inn, a + Math.PI);
+    // a pilaster between this window and the next
+    const pa = (k + 1) * 2 * half, [px, pz] = dirOf(pa);
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.42, DRUM - 1.87, 0.12), plasterDS);
+    pil.position.set(px * (DR + 0.06), H + 1.41 + (DRUM - 1.87) / 2, pz * (DR + 0.06)); pil.rotation.y = pa; g.add(pil);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.18), marble);
+    cap.position.set(px * (DR + 0.08), H + DRUM - 0.5, pz * (DR + 0.08)); cap.rotation.y = pa; g.add(cap);
   }
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.55, side: THREE.DoubleSide });
+  const domeMat = plasterDS;
   const R = ROT_R + 0.6, OC = 0.2;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 24, 0, Math.PI * 2, OC, Math.PI / 2 - OC), domeMat);
   dome.position.y = H + DRUM;
@@ -584,9 +630,25 @@ function makeRotunda(scene: THREE.Scene) {
   floorDisc.rotation.x = -Math.PI / 2; floorDisc.position.y = 0.095;
   floorDisc.receiveShadow = true;
   g.add(floorDisc);
-  const oculus = new THREE.Mesh(new THREE.TorusGeometry(R * Math.sin(OC), 0.18, 10, 48), gold);
-  oculus.rotation.x = Math.PI / 2;
-  oculus.position.y = H + DRUM + R * Math.cos(OC);
+  // sixteen ribs rising over the dome, and a little lantern of columns crowning the oculus
+  for (let k = 0; k < 16; k++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(R + 0.03, 0.09, 6, 40, Math.PI / 2 - OC), marble);
+    rib.position.y = H + DRUM; rib.rotation.y = (k / 16) * Math.PI * 2;
+    g.add(rib);
+  }
+  const LY = H + DRUM + R * Math.cos(OC), LR = R * Math.sin(OC);
+  const oculus = new THREE.Group();
+  oculus.add(new THREE.Mesh(new THREE.CylinderGeometry(LR + 0.15, LR + 0.25, 0.4, 48, 1, true), marble).translateY(0.1));
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2, c = column(1.15, 0.1);
+    c.position.set(Math.sin(a) * (LR - 0.15), 0.3, Math.cos(a) * (LR - 0.15)); c.rotation.y = a; oculus.add(c);
+  }
+  oculus.add(new THREE.Mesh(new THREE.CylinderGeometry(LR + 0.05, LR + 0.05, 0.28, 48), marble).translateY(1.85));
+  const cupola = new THREE.Mesh(new THREE.SphereGeometry(LR, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), plasterDS);
+  cupola.position.y = 1.98; oculus.add(cupola);
+  oculus.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 10), gold).translateY(1.98 + LR + 0.15));
+  oculus.add(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.7, 8), gold).translateY(1.98 + LR + 0.6));
+  oculus.position.y = LY - 0.05;
   const rim = new THREE.Mesh(new THREE.LatheGeometry([[0.01, 0], [2.3, 0], [2.32, 0.38], [2.22, 0.47], [2.02, 0.46], [1.96, 0.4], [1.96, 0.08], [0.01, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 48), marble);
   const water = new THREE.Mesh(new THREE.CircleGeometry(1.97, 48), getWater());
   water.rotation.x = -Math.PI / 2; water.position.y = 0.33;
@@ -1339,7 +1401,7 @@ function grassClump(blades: number) {
   const SEG = 4;
   const C = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b);
   for (let b = 0; b < blades; b++) {
-    const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 0.24;
+    const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 0.32;
     const bx = Math.cos(a) * d, bz = Math.sin(a) * d;
     const kind = rr();
     const seed = kind > 0.93, dry = !seed && kind > 0.8;
@@ -1347,7 +1409,7 @@ function grassClump(blades: number) {
     const tip = seed ? C(0.62, 0.55, 0.32) : dry ? C(0.66, 0.6, 0.36).multiplyScalar(0.85 + rr() * 0.3)
       : C(0.3 + rr() * 0.16, 0.46 + rr() * 0.12, 0.14 + rr() * 0.06).multiplyScalar(0.8 + rr() * 0.4);
     const root = dry ? C(0.3, 0.28, 0.14) : C(0.06, 0.12, 0.03);
-    const h = seed ? 0.5 + rr() * 0.25 : 0.16 + rr() ** 1.5 * 0.42, w = seed ? 0.004 : 0.009 + rr() * 0.01;
+    const h = seed ? 0.5 + rr() * 0.25 : 0.1 + rr() ** 1.6 * 0.46, w = seed ? 0.004 : 0.006 + rr() * 0.008;
     const face = a + Math.PI / 2 + (rr() - 0.5) * 0.8, fx = Math.cos(face), fz = Math.sin(face); // width across the lean
     const lean = seed ? 0.1 + rr() * 0.15 : 0.12 + rr() * 0.5, lx = Math.cos(a), lz = Math.sin(a); // bends outward
     const droop = seed ? 0 : h > 0.38 ? 0.5 + rr() * 0.6 : 0.1; // long blades arch over
@@ -1414,8 +1476,10 @@ function makeGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
       const s = 0.7 + rand() * 0.7;
       m.compose(v.set(x, groundH(x, z) - 0.02, z), q.setFromEuler(e.set(0, rand() * 6.28, 0)), sc.set(s, s * (0.75 + rand() * 0.5), s));
       im.setMatrixAt(i, m);
-      const dry = Math.max(0, Math.min(1, groundH(x, z) * 0.08 + (rand() - 0.5) * 0.4));
-      im.setColorAt(i, c.setRGB(0.95 + dry * 0.3, 1.0 - dry * 0.05, 0.85 - dry * 0.25));
+      const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05);
+      const dry = Math.max(0, Math.min(1, groundH(x, z) * 0.08 + patch * 0.5 - 0.15 + (rand() - 0.5) * 0.12));
+      const lush = 0.9 + rand() * 0.15;
+      im.setColorAt(i, c.setRGB((0.92 + dry * 0.38) * lush, (1.0 - dry * 0.06) * lush, (0.8 - dry * 0.3) * lush));
     });
     im.computeBoundingSphere();
     im.receiveShadow = true;
@@ -2064,6 +2128,7 @@ export function start() {
   renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // the sun is fixed: draw the shadow map only when something changes
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xb4c2da, 150, 720);
@@ -2093,7 +2158,8 @@ export function start() {
   makeBoulders(scene);
   makePaving(scene);
   const treesReady = makePlants(scene, fancy);
-  const grass = makeGrass(scene, fancy ? 5 : 2.6, fancy ? 22 : 13, fancy ? 24 : 16);
+  treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
+  const grass = makeGrass(scene, fancy ? 5 : 2.4, fancy ? 30 : 13, fancy ? 24 : 15);
   makeFlowers(scene, fancy ? 3500 : 1800);
   const rocks = makeRocks(scene);
   const clouds = makeClouds(scene);
@@ -2116,7 +2182,7 @@ export function start() {
     loaded++;
     progress.style.width = `${Math.round((loaded / total) * 100)}%`;
     if (loaded >= Math.ceil(total * 0.6)) { enter.disabled = false; enter.textContent = "Enter Ouranos"; }
-    if (loaded === total) readyResolve();
+    if (loaded === total) { readyResolve(); renderer.shadowMap.needsUpdate = true; }
   };
   setTimeout(() => { enter.disabled = false; enter.textContent = "Enter Ouranos"; }, 9000);
 
@@ -2346,17 +2412,19 @@ export function start() {
     pos.y = walkH(pos.x, pos.z) + EYE + Math.sin(bob) * 0.035 * Math.min(1, Math.hypot(f, s));
   };
 
-  const lightDir = new THREE.Vector3(), sunDir = new THREE.Vector3();
+  const sunDir = new THREE.Vector3();
   let sunInit = false;
   const place = (t: number) => {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     const w = worm(t);
-    // ease the light toward the creature's smoothed path; jumps would make the shadows crawl
-    lightDir.copy(w.sunPath).normalize();
-    if (sunInit) sunDir.lerp(lightDir, 0.02).normalize(); else { sunDir.copy(lightDir); sunInit = true; }
-    sun.position.copy(sunDir).multiplyScalar(200);
-    sky.mat.uniforms.uWorm.value.copy(w.mid).normalize();
+    // a fixed afternoon sun from the south-west: steady, believable shadows (the creature no longer drives the light)
+    if (!sunInit) {
+      sunDir.copy(SUN_DIR); sunInit = true;
+      sun.position.copy(sunDir).multiplyScalar(200);
+      sky.mat.uniforms.uWorm.value.copy(sunDir);
+      renderer.shadowMap.needsUpdate = true;
+    }
     sky.mat.uniforms.uTime.value = t;
     w.setFeeding(clouds(w.head, w.headDir, w.tail));
     fountain(t);
@@ -2387,6 +2455,7 @@ export function start() {
         if (o.fov) { camera.fov = o.fov; camera.updateProjectionMatrix(); }
         place(o.t ?? 40);
         bakeEnv();
+        renderer.shadowMap.needsUpdate = true;
         scene.traverse((ob) => { if ((ob as THREE.Sprite).isSprite && (ob as THREE.Sprite).material.blending !== THREE.AdditiveBlending) ob.visible = !o.noClouds; });
         if (o.near) {
           // test view: hover beside the creature's head, looking back at the mouth
@@ -2415,7 +2484,7 @@ export function start() {
     place(t);
     foliageTime.value = t;
     // re-light from the sky as the creature moves (rarely on phones)
-    if (t - lastEnv > (fancy ? 4 : 20)) { lastEnv = t; bakeEnv(); }
+    if (t - lastEnv > 60) { lastEnv = t; bakeEnv(); }
     if (started && t - lastPick > 0.1) {
       lastPick = t;
       if (!touch) showLabel(pick(0, 0));
