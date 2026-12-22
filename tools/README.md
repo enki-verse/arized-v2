@@ -8,12 +8,12 @@ Needs `npm i --no-save playwright-core`, Google Chrome, and Python with Pillow a
 
 ## Baking the light
 
-The court, both halls and the rotunda carry light calculated in Blender; the sun itself is drawn live. Redo this after changing the shape of those buildings (colours and textures don't need it).
+All the buildings carry light calculated in Blender; the sun itself is drawn live. Redo this after changing the shape of those buildings (colours and textures don't need it).
 
 1. `python3 -m venv ~/bvenv && ~/bvenv/bin/pip install bpy scipy pillow`
 2. With the dev server running: `node tools/export-bake.mjs /tmp/bake`
 3. Copy `scan-olive.glb`, `scan-fig.glb`, `scan-laurel.glb` and `scan-rocks.glb`, as written by `blender/scan_trees.py` and `blender/scan_rocks.py`, into `/tmp/bake`.
-4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|ground|columns> 1536 24` (about two minutes each on four cores).
+4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24` (`outer` is the chapel and the two round temples; the rotunda is baked at 2048) (about two minutes each on four cores).
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glb`.
 
 `/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0).

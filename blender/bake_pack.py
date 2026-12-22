@@ -23,7 +23,7 @@ def fill(x, mask):
     i = distance_transform_edt(~mask, return_distances=False, return_indices=True); return x[i[0], i[1]]
 srgb = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-8) ** (1 / 2.4) - .055)
 
-for area in ("court", "rotunda", "hall-e", "hall-w", "ground"):
+for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground"):
     f = f"{DIR}/{area}_sun.npy"
     if not os.path.exists(f): continue
     sky, sun = np.load(f"{DIR}/{area}_sky.npy"), np.load(f)
@@ -44,6 +44,7 @@ if os.path.exists(f"{DIR}/columns_sun.npy"):
     N = int(at[-1, 0]) + 1; out = np.zeros((N * H, W, 3))
     for i in range(N):
         m = at[:, 0] == i; p = at[m]; ok = np.isfinite(c[m]).all(1)
+        l = c[m].sum(1); ok &= l > .25 * np.median(l[ok & (l > 0)])      # stone buried inside the base or capital is black: leave it out
         u = ((p[:, 1] / (2 * np.pi)) % 1 * W).astype(int) % W; v = np.clip(p[:, 2] * H, 0, H - 1).astype(int)
         s, n = np.zeros((H, W, 3)), np.zeros((H, W))
         np.add.at(s, (v[ok], u[ok]), c[m][ok]); np.add.at(n, (v[ok], u[ok]), 1)

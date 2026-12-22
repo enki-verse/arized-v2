@@ -5,7 +5,7 @@ calculates two kinds of light on every surface with Cycles: light from the open 
 sunlight bounced off everything around it. Direct sun is left out: the website draws that live.
 
   python bake.py court [size] [samples] [folder, default /tmp/bake]
-      areas: court rotunda hall-e hall-w ground columns
+      areas: court rotunda hall-e hall-w outer ground columns
   python bake_pack.py          mixes the two lights and writes public/light and public/models/baked-*.glb
 """
 import bpy, bmesh, sys, os, json, math, time
@@ -21,9 +21,10 @@ GROUND_SPAN = 144
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.72, .64, .50), "dado": (.76, .72, .66), "frieze": (.74, .68, .56),
-          "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03)}
-EMIT = {"skylight": (3.0, 3.05, 3.1), "glow": (9.0, 8.4, 7.4)}       # brighter than the eye sees them, so the rooms feel day-lit
-BEVEL = {"marble", "stone", "wall", "plaster", "dado", "frieze", "slabs"}
+          "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
+          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05)}
+EMIT = {"skylight": (3.0, 3.05, 3.1), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
+BEVEL = {"marble", "stone", "wall", "plaster", "dado", "frieze", "slabs", "whitewash", "blue"}
 t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:5.0f}s]", *a, flush=True)
 
@@ -36,7 +37,10 @@ def material(name, color, emit=None, vcol=False, through=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     if emit:
-        e = nt.nodes.new("ShaderNodeEmission"); e.inputs[0].default_value = (*emit, 1); nt.links.new(e.outputs[0], out.inputs[0]); return m
+        e = nt.nodes.new("ShaderNodeEmission"); e.inputs[0].default_value = (*emit, 1); 
+        # shines one way only, into the room; from behind it is not there
+        geo, clear, mix = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(geo.outputs["Backfacing"], mix.inputs[0]); nt.links.new(e.outputs[0], mix.inputs[1]); nt.links.new(clear.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0]); return m
     d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs[0].default_value = (*color, 1); last = d
     if vcol:
         a = nt.nodes.new("ShaderNodeVertexColor"); nt.links.new(a.outputs[0], d.inputs[0])
@@ -49,21 +53,25 @@ mats = {k: material(k, v) for k, v in ALBEDO.items()}
 mats.update({k: material(k, None, emit=v) for k, v in EMIT.items()})
 mats["ground"] = material("ground", (.3, .3, .2), vcol=True)
 
-groups = {}
+groups, strips = {}, {}
 for o in objs:
     ar, mat, kind, n = o.name.split("|")
     n = int(n.split(".")[0])
     if o.data.users > 1 and kind != "column": o.data = o.data.copy()
     o.data.materials.clear(); o.data.materials.append(mats[mat])
+    if kind.startswith("strip"): strips[o] = int(kind[5:])
     groups.setdefault("columns" if kind == "column" else "lights" if mat in EMIT else ar, []).append((n, o, mat))
 
 def soften(o, mat):
     """Weld the piece, then give its hard edges a small worn bevel."""
     me = o.data; me.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    if mat == "coffer": bmesh.ops.reverse_faces(bm, faces=bm.faces)      # the inside of the dome
+    if mat in ("coffer", "lining"): bmesh.ops.reverse_faces(bm, faces=bm.faces)      # the inside of the dome
     dim = np.ptp(np.array([v.co for v in bm.verts]), axis=0)
-    if mat in BEVEL and len(bm.faces) < 900 and dim.min() > 0.05 and sorted(dim)[1] > 0.15:
+    if o in strips:                                                       # remember which strip each face belongs to
+        tag = bm.faces.layers.int.new("strip"); k = 1 + list(strips).index(o)
+        for f in bm.faces: f[tag] = k
+    elif mat in BEVEL and len(bm.faces) < 900 and dim.min() > 0.05 and sorted(dim)[1] > 0.15:
         bm.normal_update()
         hard = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(38)]
         if hard: bmesh.ops.bevel(bm, geom=hard, offset=min(0.018, 0.2 * dim.min()), segments=2, profile=0.6, affect="EDGES", clamp_overlap=True)
@@ -103,7 +111,7 @@ sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 4; sc.cycles.transparent_
 sc.render.bake.margin = 6
 
 for ar, lst in groups.items():
-    if ar in ("court", "rotunda", "hall-e", "hall-w"):
+    if ar in ("court", "rotunda", "hall-e", "hall-w", "outer"):
         for _, o, mat in lst: soften(o, mat)
 say("scene ready,", len(bpy.data.objects), "objects")
 
@@ -147,9 +155,26 @@ else:
     only([o for _, o, _ in groups[area]]); bpy.ops.object.join(); ob = bpy.context.view_layer.objects.active; ob.name = area
     mod = ob.modifiers.new("wn", "WEIGHTED_NORMAL"); mod.keep_sharp = True; mod.weight = 60; bpy.ops.object.modifier_apply(modifier="wn")
     me = ob.data; uv = me.uv_layers.new(name="Light"); me.uv_layers.active = uv
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    tag = me.attributes.get("strip"); tags = np.zeros(len(me.polygons), np.int32)
+    if tag: tag.data.foreach_get("value", tags)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="FACE"); bpy.ops.mesh.select_all(action="DESELECT"); bpy.ops.object.mode_set(mode="OBJECT")
+    me.polygons.foreach_set("select", tags == 0); me.update()
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="FACE")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=2.5 / SIZE, margin_method="FRACTION", area_weight=0, correct_aspect=False, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if tags.any():
+        # round things get a band of their own at the top of the picture, so their light runs around them unbroken
+        def loops(l): a = np.zeros(len(l.data) * 2, np.float32); l.data.foreach_get("uv", a); return a.reshape(-1, 2)
+        uv = me.uv_layers["Light"]; own, new = loops(me.uv_layers[0]), loops(uv)
+        lt = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", lt); lt = np.repeat(tags, lt)
+        px, gap, rows = 1 / SIZE, 4 / SIZE, [r * SIZE / 1536 for r in strips.values()]
+        here = [k for k in range(1, len(rows) + 1) if (tags == k).any()]
+        y = 1 - gap; free = 1 - sum(rows[k - 1] * px + gap for k in here) - gap
+        new[lt == 0, 1] *= free
+        for k in here:
+            h = rows[k - 1] * px; m = lt == k; y -= h
+            new[m, 0] = 2 * px + own[m, 0] * (1 - 4 * px); new[m, 1] = y + px + own[m, 1] * (h - 2 * px); y -= gap
+        uv.data.foreach_set("uv", new.ravel())
     say(area, len(me.polygons), "faces unwrapped")
 uv = me.uv_layers["Light"]; me.uv_layers.active = uv; uv.active_render = True
 

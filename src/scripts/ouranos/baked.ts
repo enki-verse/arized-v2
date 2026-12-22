@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { loadMeshes, shadowOnly } from "./scanned";
 
-export const AREAS = ["court", "rotunda", "hall-e", "hall-w"] as const;
+export const AREAS = ["court", "rotunda", "hall-e", "hall-w", "outer"] as const;
 const areaOf = (o: THREE.Object3D | null): string | undefined => (o ? o.userData.area ?? areaOf(o.parent) : undefined);
 const matOf = (m: THREE.Mesh) => m.material as THREE.Material;
 function bakeable(scene: THREE.Scene) {
@@ -29,7 +29,7 @@ export async function exportForBake(scene: THREE.Scene, planted: Record<string, 
   const root = new THREE.Scene(), plain = new THREE.MeshStandardMaterial(), im4 = new THREE.Matrix4();
   let n = 0;
   for (const { area, m } of bakeable(scene)) {
-    const kind = m.userData.column ? "column" : "piece";
+    const kind = m.userData.column ? "column" : m.userData.strip ? "strip" + m.userData.strip : "piece"; // a strip keeps its own unwrapping: around, and along the profile
     const inst = m as THREE.InstancedMesh, count = inst.isInstancedMesh ? inst.count : 1;
     for (let i = 0; i < count; i++) {
       const c = new THREE.Mesh(m.geometry, plain);
