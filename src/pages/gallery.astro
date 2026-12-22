@@ -21,6 +21,8 @@ const inRot = new Set(rotunda.map((x) => x.a.id));
 const avail = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) === "available");
 const more = sized.filter((x) => !inRot.has(x.a.id) && status(x.a) !== "available").sort((p, q) => area(q) - area(p));
 const garden = [...avail, ...more].slice(0, 26);
+// One more, small enough for the recess in the chapel.
+const chapel = [...avail, ...more].slice(26).filter((x) => x.size!.w <= 200 && x.size!.h <= 200).sort((p, q) => area(q) - area(p))[0];
 
 const pack = (x: (typeof sized)[number]) => {
   const st = status(x.a);
@@ -40,7 +42,7 @@ const pack = (x: (typeof sized)[number]) => {
     price,
   };
 };
-const data = { rotunda: rotunda.map(pack), garden: garden.map(pack) };
+const data = { rotunda: rotunda.map(pack), garden: garden.map(pack), chapel: pack(chapel) };
 ---
 <!doctype html>
 <html lang="en">

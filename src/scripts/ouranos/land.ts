@@ -1,0 +1,218 @@
+/*
+ * The shape of the island: a main body with bays bitten out of its rim, and two long headlands that hook
+ * back so you can stand at their tips and see the whole island hanging in the sky.
+ * Everything that needs to know "how far am I from the edge" asks edge().
+ */
+import * as THREE from "three";
+
+const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bump = (a: number, at: number, w: number) => { const d = Math.atan2(Math.sin(a - at), Math.cos(a - at)) / w; return Math.exp(-d * d); };
+
+/** The two headlands: x, z and half-width at points along their spines. */
+const HEADLANDS = [
+  [[-26, 48, 15], [-46, 62, 12], [-66, 70, 9.5], [-88, 67, 9], [-106, 55, 9], [-116, 40, 11.5]],
+  [[55, -14, 13], [72, -30, 10], [86, -47, 9], [94, -66, 9], [94, -82, 11.5]],
+];
+/** Paved lookouts at the tips. */
+export const LOOKOUTS = [{ x: -110.5, z: 38.5, r: 4.6 }, { x: 88.5, z: -80.5, r: 4.6 }];
+/** Walks out to them: points for a smooth curve, joining the approach from the south and the east belvedere. */
+const WALKS = [
+  [[0, 58], [-9, 61], [-26, 56], [-46, 62], [-66, 70], [-88, 67], [-106, 55], [-111.5, 43.5]],
+  [[60, -18.5], [72, -30], [86, -47], [93, -66], [90.5, -76.5]],
+];
+
+/** Rough signed distance: negative inside. Angles run from south (+z) towards east (+x). */
+function shape(x: number, z: number) {
+  const r = Math.hypot(x, z), a = Math.atan2(x, z);
+  let R = 63.5 + 2.2 * Math.sin(3 * a + 1) + 1.8 * Math.sin(5 * a + 0.3) + 1.1 * Math.sin(11 * a + 2) + 0.5 * Math.sin(23 * a);
+  R += 11 * bump(a, Math.PI, 0.17) + 5 * bump(a, 0, 0.35) + 8 * bump(a, 0.72, 0.2) + 5 * bump(a, 1.83, 0.14) + 6 * bump(a, -1.83, 0.14); // capes
+  R -= 9 * bump(a, 2.72, 0.15) + 9 * bump(a, -2.68, 0.2) + 8 * bump(a, -1.42, 0.13) + 5 * bump(a, 1.42, 0.1); // bays
+  let d = r - R;
+  for (const pts of HEADLANDS) {
+    let h = 1e9;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az, ar] = pts[i - 1], [bx, bz, br] = pts[i], vx = bx - ax, vz = bz - az;
+      const t = Math.min(1, Math.max(0, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+      h = Math.min(h, Math.hypot(x - ax - vx * t, z - az - vz * t) - (ar + (br - ar) * t));
+    }
+    h += 0.9 * Math.sin(x * 0.23 + z * 0.11) + 0.8 * Math.sin(z * 0.31 - x * 0.13);
+    const k = 9, m = Math.max(0, k - Math.abs(d - h)) / k;
+    d = Math.min(d, h) - m * m * k * 0.25; // a soft shoulder where the headland leaves the body
+  }
+  return d;
+}
+
+/** Half the width of the square the island fits in. */
+export const REACH = 136;
+/** The rim as a closed ring of evenly spaced points, anticlockwise seen from above, with the direction pointing inland at each. */
+export const RIM = (() => {
+  // walk along the zero line of shape()
+  const g = (x: number, z: number) => { const e = 0.2, a = shape(x + e, z) - shape(x - e, z), b = shape(x, z + e) - shape(x, z - e), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+  const settle = (p: number[]) => { for (let i = 0; i < 6; i++) { const [a, b] = g(p[0], p[1]), d = shape(p[0], p[1]); p[0] -= a * d * 0.8; p[1] -= b * d * 0.8; } return p; };
+  const pts = [settle([30, 58])];
+  for (let i = 0; i < 4000; i++) {
+    const p = pts[pts.length - 1], [a, b] = g(p[0], p[1]);
+    const q = settle([p[0] - b * 1.4, p[1] + a * 1.4]);
+    if (i > 20 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 1.2) break;
+    pts.push(q);
+  }
+  return pts.map(([x, z]) => { const [a, b] = g(x, z); return { x, z, ix: -a, iz: -b }; });
+})();
+
+const CELL = 2, SIDE = (2 * REACH) / CELL + 1;
+const field = (() => {
+  const f = new Float32Array(SIDE * SIDE);
+  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+    const x = i * CELL - REACH, z = j * CELL - REACH, s = shape(x, z);
+    let d = 1e9;
+    for (const p of RIM) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) d = e; }
+    f[j * SIDE + i] = Math.sqrt(d) * (s < 0 ? 1 : -1);
+  }
+  return f;
+})();
+/** Metres to the island's edge: positive on land, negative in the air. */
+export function edge(x: number, z: number) {
+  const u = Math.min(SIDE - 1.001, Math.max(0, (x + REACH) / CELL)), v = Math.min(SIDE - 1.001, Math.max(0, (z + REACH) / CELL));
+  const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * SIDE + i;
+  return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + SIDE] * (1 - a) + field[k + SIDE + 1] * a) * b;
+}
+/** Which way is inland. */
+export function inland(x: number, z: number) {
+  const e = 1, a = edge(x + e, z) - edge(x - e, z), b = edge(x, z + e) - edge(x, z - e), l = Math.hypot(a, b) || 1;
+  return [a / l, b / l];
+}
+
+/** Each headland walk as evenly spaced points, one every quarter metre. */
+export const HEADLAND_WALKS = WALKS.map((w) => new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"))
+  .map((c) => c.getSpacedPoints(Math.round(c.getLength() * 4)).map((p) => [p.x, p.z] as [number, number]));
+export const WALK_HALF = 1.35;
+export function onHeadlandWalk(x: number, z: number, pad = 0) {
+  const lim = (WALK_HALF + pad) ** 2;
+  for (const l of LOOKOUTS) if (Math.hypot(x - l.x, z - l.z) < l.r + 0.2 + pad) return true;
+  if (Math.hypot(x, z) < 52) return false;
+  for (const w of HEADLAND_WALKS) for (let i = 0; i < w.length; i += 2) if ((w[i][0] - x) ** 2 + (w[i][1] - z) ** 2 < lim) return true;
+  return false;
+}
+
+/* ---------- rock ---------- */
+const hash = (x: number, y: number, z: number) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647 - 6543211); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function noise(x: number, y: number, z: number) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t: number) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t, at = (a: number, b: number, c: number) => hash(i + a, j + b, k + c);
+  return l(l(l(at(0, 0, 0), at(1, 0, 0), u), l(at(0, 1, 0), at(1, 1, 0), u), v), l(l(at(0, 0, 1), at(1, 0, 1), u), l(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
+const fbm = (x: number, y: number, z: number, o = 4) => { let s = 0, a = 0.5; for (let i = 0; i < o; i++) { s += a * noise(x, y, z); x *= 2.03; y *= 2.03; z *= 2.03; a *= 0.5; } return s; };
+/** Beds of rock lying one on another: hard ones stand proud, soft ones wear back. Returns how far out (-1..1) and which bed. */
+function bed(y: number, x: number, z: number) {
+  const yy = y + (fbm(x * 0.05, y * 0.03, z * 0.05, 2) - 0.4) * 5 + (x + z) * 0.012; // beds tilt and wave a little
+  const s = yy / 1.7 + 0.35 * Math.sin(yy * 0.9), i = Math.floor(s), t = s - i;
+  const a = hash(i, 11, 5), b = hash(i + 1, 11, 5), e = step(0.84, 1, t);
+  return { out: (a + (b - a) * e) * 2 - 1, tone: hash(i, 3, 9), lip: step(0.6, 0.75, t) * (1 - e) };
+}
+/** How the weather has worked a rock face at a point: metres in or out, and its colour. */
+function worn(x: number, y: number, z: number, size: number) {
+  const b = bed(y, x, z);
+  const ridge = (f: number, v: number, k: number, o: number) => Math.pow(1 - Math.abs(2 * fbm(x * f + o, y * v, z * f, 2) / 0.75 - 1), k);
+  const crack = ridge(0.15, 0.018, 8, 0), joint = ridge(0.38, 0.03, 7, 40), split = ridge(0.95, 0.12, 5, 80); // tall clefts, and the finer joints between them
+  const chip = fbm(x * 0.8, y * 1.1, z * 0.8, 3) - 0.44, block = noise(x * 0.33 + 7, Math.floor(y / 1.7) * 3.1, z * 0.33) - 0.5; // each bed breaks into its own blocks
+  const out = size * (0.2 * b.out + 0.55 * (fbm(x * 0.09 + 9, y * 0.05, z * 0.09, 3) - 0.44) - 0.55 * crack - 0.3 * joint - 0.1 * split + 0.34 * chip + 0.2 * block);
+  const shade = 1.2 * (1 - 0.62 * crack) * (1 - 0.45 * joint) * (1 - 0.25 * split) * (0.93 + 0.1 * b.out - 0.16 * b.lip) * (0.84 + 0.36 * fbm(x * 0.4, y * 0.5, z * 0.4, 2)) * (1 + 0.25 * block);
+  // cream, gold and rust, bed by bed
+  const cream = step(0.62, 0.8, b.tone), rust = step(0.2, 0.05, b.tone);
+  return { out, c: [(0.92 + 0.02 * cream - 0.12 * rust) * shade, (0.56 + 0.17 * cream - 0.14 * rust) * shade, (0.26 + 0.22 * cream - 0.07 * rust) * shade] };
+}
+/** A tower of sandstone standing on y = 0. `detail` 1 is about ten thousand triangles. */
+export function tower(h: number, rb: number, seed: number, detail: number, under = 0, turf = false) {
+  const na = Math.round(72 * detail), nh = Math.round(76 * detail * Math.min(1.5, Math.max(0.8, (h + under) / 24))), P: number[] = [], C: number[] = [], I: number[] = [];
+  const ox = hash(seed, 1, 1) * 900, oz = hash(seed, 2, 1) * 900, lean = (hash(seed, 3, 1) - 0.5) * rb * 0.7, waist = 0.34 + 0.24 * hash(seed, 4, 1);
+  for (let j = 0; j <= nh; j++) {
+    const y = -under + ((h + under) * j) / nh, t = Math.max(0, y / h);
+    // broad foot, slimmer body, a cap of harder rock; below the ground it tapers to a hanging root
+    let r = rb * (1 - (1 - waist) * Math.pow(t, 0.7));
+    if (t > 0.9) r *= Math.sqrt(Math.max(0, 1 - ((t - 0.9) / 0.1) ** 2.4));
+    if (y < 0) r = rb * Math.pow(1 + y / under, 0.8);
+    for (let i = 0; i <= na; i++) {
+      const a = (i / na) * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+      const w = worn(cx * r + ox, y, cz * r + oz, Math.min(2.6, rb * 0.55)), k = Math.max(0, r + w.out * Math.min(1, r / (rb * 0.3)));
+      P.push(cx * k + lean * t * t, y, cz * k);
+      const low = y < 0 ? 0.85 : 1; if (turf && t > 0.965) C.push(0.2, 0.3, 0.09); else C.push(w.c[0] * low, w.c[1] * low, w.c[2] * low);
+      if (i < na && j < nh) { const q = j * (na + 1) + i; I.push(q, q + na + 1, q + 1, q + 1, q + na + 1, q + na + 2); }
+    }
+  }
+  return finish(P, C, I, na);
+}
+function finish(P: number[], C: number[], I: number[], wrap = 0) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  if (wrap) { // close the shading across the join
+    const n = g.attributes.normal, v = new THREE.Vector3(), u = new THREE.Vector3();
+    for (let j = 0; j < n.count; j += wrap + 1) { v.fromBufferAttribute(n, j); u.fromBufferAttribute(n, j + wrap); v.add(u).normalize(); n.setXYZ(j, v.x, v.y, v.z); n.setXYZ(j + wrap, v.x, v.y, v.z); }
+  }
+  return g;
+}
+
+/** The top of the island as an even net, its border drawn exactly onto the rim. */
+export function landTop(height: (x: number, z: number) => number, cell: number) {
+  const n = Math.ceil((2 * REACH) / cell), id = new Int32Array((n + 1) * (n + 1)).fill(-1), P: number[] = [], I: number[] = [];
+  const at = (i: number) => i * cell - REACH;
+  const on = new Uint8Array((n + 1) * (n + 1));
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) on[j * (n + 1) + i] = edge(at(i), at(j)) > cell * 0.35 ? 1 : 0;
+  const vert = (i: number, j: number) => {
+    const k = j * (n + 1) + i;
+    if (id[k] < 0) {
+      let x = at(i), z = at(j);
+      if (!on[k]) for (let s = 0; s < 4; s++) { const d = edge(x, z), [a, b] = inland(x, z); x -= a * d; z -= b * d; }
+      id[k] = P.length / 3; P.push(x, height(x, z), z);
+    }
+    return id[k];
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
+    if (!q.some(([a, b]) => on[b * (n + 1) + a])) continue;
+    const [a, b, c, d] = q.map(([x, y]) => vert(x, y));
+    I.push(a, d, b, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  return g;
+}
+
+/** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. */
+export function landUnder(height: (x: number, z: number) => number, detail: number) {
+  const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
+  // cliffs: from a turfy lip, down and then back in under the island
+  const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, ring = RIM.filter((_, i) => i % skip === 0), n = ring.length;
+  const rows = Math.round(30 * detail), D = 19;
+  for (let j = 0; j <= rows + 2; j++) {
+    const t = Math.max(0, (j - 2) / rows);
+    for (let i = 0; i <= n; i++) {
+      const p = ring[i % n], top = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4);
+      if (j < 2) { // turf rolling over the edge
+        const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.22 : 0.06), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
+      }
+      const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), back = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15;
+      P.push(p.x + p.ix * back, y, p.z + p.iz * back);
+      const g = 0.55 * (1 - step(0, 0.07, t)), lit = 1 - 0.25 * t; // earth just below the grass
+      C.push((w.c[0] * (1 - g) + 0.25 * g) * lit, (w.c[1] * (1 - g) + 0.17 * g) * lit, (w.c[2] * (1 - g) + 0.09 * g) * lit);
+    }
+  }
+  for (let j = 0; j < rows + 2; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
+  const cliffs = finish(P, C, I, n);
+  // the root: a net hung from beneath, its ragged border hidden behind the cliffs
+  const cell = 1.9 / detail, m = Math.ceil((2 * REACH) / cell), id = new Map<number, number>(), P2: number[] = [], C2: number[] = [], I2: number[] = [], at = (i: number) => i * cell - REACH;
+  const vert = (i: number, j: number) => {
+    const k = j * (m + 1) + i, had = id.get(k); if (had !== undefined) return had;
+    const x = at(i), z = at(j), e = Math.max(0, edge(x, z)), y = -depth(x, z, e), w = worn(x, y, z, 2.4);
+    id.set(k, P2.length / 3); P2.push(x + w.out * 0.4, y - w.out * 0.9, z + w.out * 0.4); C2.push(w.c[0] * 0.8, w.c[1] * 0.78, w.c[2] * 0.8);
+    return P2.length / 3 - 1;
+  };
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+    if (edge(at(i), at(j)) < 1.5 || edge(at(i + 1), at(j)) < 1.5 || edge(at(i), at(j + 1)) < 1.5 || edge(at(i + 1), at(j + 1)) < 1.5) continue;
+    const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+    I2.push(a, b, d, b, c, d);
+  }
+  return { cliffs, root: finish(P2, C2, I2), depth };
+}

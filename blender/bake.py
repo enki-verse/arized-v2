@@ -17,12 +17,12 @@ SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
 SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 DIR = sys.argv[4] if len(sys.argv) > 4 else "/tmp/bake"
 HERE = os.path.dirname(os.path.abspath(__file__))
-GROUND_SPAN = 144
+GROUND_SPAN = 272
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.72, .64, .50), "dado": (.76, .72, .66), "frieze": (.74, .68, .56),
           "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
-          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05)}
+          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30)}
 EMIT = {"skylight": (3.0, 3.05, 3.1), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
 BEVEL = {"marble", "stone", "wall", "plaster", "dado", "frieze", "slabs", "whitewash", "blue"}
 t0 = time.time()
@@ -66,7 +66,7 @@ def soften(o, mat):
     """Weld the piece, then give its hard edges a small worn bevel."""
     me = o.data; me.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    if mat in ("coffer", "lining"): bmesh.ops.reverse_faces(bm, faces=bm.faces)      # the inside of the dome
+    if mat in ("coffer", "lining", "stars"): bmesh.ops.reverse_faces(bm, faces=bm.faces)      # the inside of the dome
     dim = np.ptp(np.array([v.co for v in bm.verts]), axis=0)
     if o in strips:                                                       # remember which strip each face belongs to
         tag = bm.faces.layers.int.new("strip"); k = 1 + list(strips).index(o)
@@ -94,7 +94,7 @@ def stand(src, wanted, mats_, kind):
     for el in planted[kind]:
         M = C @ Matrix([el[i::4] for i in range(4)]) @ C.inverted()
         for me in ms: i = bpy.data.objects.new(kind, me); i.matrix_world = M; sc.collection.objects.link(i)
-for k in ("olive", "fig", "laurel"): stand(f"{DIR}/scan-{k}.glb", ["leaves1", "bark1"], [leaf, bark], k)
+for k in ("olive", "fig", "laurel", "pine"): stand(f"{DIR}/scan-{k}.glb", ["leaves1", "bark1"], [leaf, bark], k)
 stand(f"{DIR}/scan-rocks.glb", ["r1"], [rock], "rock")
 
 # ---- light: a bright cloudy sky all around (the island floats among clouds) and a warm sun

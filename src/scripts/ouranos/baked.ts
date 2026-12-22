@@ -51,16 +51,22 @@ const replaceAmbient = (irradiance: string) => `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     radiance *= clamp(dot(irradiance, vec3(0.333)) * 0.9, 0.0, 1.0); // sheltered stone cannot mirror the open sky
   #endif`;
-/** A copy of a material that takes its general light from a light map instead of the scene's even glow. */
-function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture) {
+/** A copy of a material that takes its general light from a light map instead of the scene's even glow. `room` is a GLSL test on vRoom, the place in the world: true indoors. */
+function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: string) {
   const m = src.clone();
   if (m.side === THREE.BackSide) m.side = THREE.FrontSide; // Blender turns the dome's lining to face inward
   m.lightMap = map; m.lightMapIntensity = RANGE;
   m.onBeforeCompile = (sh, r) => {
     src.onBeforeCompile(sh, r);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient("irradiance = lightMapIrradiance;"));
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient("irradiance = lightMapIrradiance;" + (room ? `
+      // a small whitewashed room: brighten its shade as the eye would, and hold back the glare around the windows
+      if (${room}) irradiance *= 2.3 / (1.0 + 0.5 * dot(irradiance, vec3(0.333)));` : "")));
+    if (room) {
+      sh.vertexShader = "varying vec3 vRoom;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRoom = (modelMatrix * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = "varying vec3 vRoom;\n" + sh.fragmentShader;
+    }
   };
-  m.customProgramCacheKey = () => src.customProgramCacheKey() + "|map";
+  m.customProgramCacheKey = () => src.customProgramCacheKey() + "|map" + (room ? "|room" : "");
   return m;
 }
 /** Columns share one shape and one picture: each has a strip of light, angle across and height upward. */
@@ -84,7 +90,7 @@ function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, 
 const evenLight = new THREE.DataTexture(new Uint8Array([118, 122, 130, 255]), 1, 1);
 evenLight.colorSpace = THREE.SRGBColorSpace; evenLight.needsUpdate = true;
 export const groundLight = { value: evenLight as THREE.Texture };
-export const GROUND_SPAN = 144;
+export const GROUND_SPAN = 272;
 /** Make a material take its general light from the ground's light map at its place in the world. */
 export function groundLit(m: THREE.MeshStandardMaterial) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
@@ -115,7 +121,7 @@ export async function loadLight(name: string) {
 }
 
 /** Swap each area's code-built pieces for the baked ones. */
-export async function applyBake(scene: THREE.Scene, small: boolean) {
+export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: string) {
   const all = bakeable(scene);
   const strips = await loadLight("columns");
   strips.wrapS = THREE.RepeatWrapping; strips.generateMipmaps = false; strips.minFilter = THREE.LinearFilter;
@@ -147,7 +153,7 @@ export async function applyBake(scene: THREE.Scene, small: boolean) {
       const src = pieces.find((p) => name.includes(`_${matOf(p.m).name}_`))?.m.material as THREE.MeshStandardMaterial | undefined;
       if (!src) { console.warn("Ouranos: no material for", name); continue; }
       // glass and gilding are all reflection, so they keep mirroring the sky
-      const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map));
+      const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, area === "outer" ? chapelRoom : undefined));
       m.castShadow = m.receiveShadow = true;
       scene.add(m);
     }
