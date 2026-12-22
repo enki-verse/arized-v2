@@ -11,6 +11,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
@@ -328,6 +329,7 @@ function scanTex(name: string, color = false) {
     texWaits.push(new Promise((r) => { done = r; }));
     t = texLoad.load(`/tex/${name}.webp`, done, undefined, done);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (name.startsWith("scan-")) t.flipY = false; // these sit on glTF UVs
     t.anisotropy = 8;
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     scanCache.set(name, t);
@@ -791,29 +793,20 @@ function makeFountain(scene: THREE.Scene) {
   };
 }
 
-/** The fountain court: clipped bay trees in terracotta pots and benches facing the water. */
+const POTS: [number, number][] = [-1, 1].flatMap((sx) => [HALL_Z - 9.5, HALL_Z + 9.5, HALL_Z + 12.5].map((z) => [sx * 7.5, z] as [number, number]));
+/** The fountain court: laurels in terracotta pots and benches facing the water. */
 function makeCourt(scene: THREE.Scene) {
   const g = new THREE.Group();
-  const terracotta = new THREE.MeshStandardMaterial({ color: 0xb5603c, roughness: 0.85 });
-  const potGeo = new THREE.LatheGeometry([[0.01, 0], [0.42, 0], [0.5, 0.1], [0.62, 0.75], [0.7, 0.82], [0.7, 0.9], [0.6, 0.9], [0.01, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
-  const leafBump = canvasTex(128, (c2, S) => {
-    const nz = tileNoise(55, 64); const img = c2.createImageData(S, S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const v = 120 + 135 * nz(i / S, j / S, 16, 3); const k = (j * S + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255; }
-    c2.putImageData(img, 0, 0);
-  });
-  leafBump.wrapS = leafBump.wrapT = THREE.RepeatWrapping; leafBump.repeat.set(3, 3);
-  const clipped = new THREE.MeshStandardMaterial({ color: 0x4f7535, roughness: 0.95, map: leafBump, bumpMap: leafBump, bumpScale: 4 });
-  const trunk = new THREE.MeshStandardMaterial({ color: 0x6b5341, roughness: 1 });
-  const spots: [number, number][] = [];
-  for (const sx of [-1, 1]) for (const z of [HALL_Z - 9.5, HALL_Z + 9.5, HALL_Z + 12.5]) spots.push([sx * 7.5, z]);
-  for (const [x, z] of spots) {
-    const pot = new THREE.Mesh(potGeo, terracotta); pot.position.set(x, 0, z);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.4, 6), trunk); stem.position.set(x, 1.5, z);
-    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 3), clipped); ball.position.set(x, 2.55, z);
-    const ball2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 3), clipped); ball2.position.set(x, 3.55, z);
-    g.add(pot, stem, ball, ball2);
-    circs.push({ x, z, r: 0.75 });
-  }
+  // scanned terracotta pots, planted with laurel (see makePlants)
+  const potMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.85, 1.0, 1.15), map: scanTex("scan-pot_col", true), normalMap: scanTex("scan-pot_nrm"), roughness: 0.85 });
+  const pots = new THREE.InstancedMesh(new THREE.BufferGeometry(), potMat, POTS.length);
+  pots.castShadow = pots.receiveShadow = true; pots.frustumCulled = false;
+  texWaits.push(loadMeshes("/models/scan-pot.glb").then((m) => { pots.geometry = m.get("r0")!; }));
+  const pm = new THREE.Matrix4();
+  POTS.forEach(([x, z], i) => { pots.setMatrixAt(i, pm.makeScale(2.2, 1.9, 2.2).setPosition(x, 0.03, z)); circs.push({ x, z, r: 0.75 }); });
+  const soil = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 1 }), POTS.length);
+  POTS.forEach(([x, z], i) => soil.setMatrixAt(i, pm.makeTranslation(x, 0.6, z)));
+  scene.add(pots, soil);
   // benches on the court's long sides, facing the fountain
   for (const sx of [-1, 1]) for (const dz of [-4.5, 4.5]) {
     const x = sx * 8.2, z = HALL_Z + dz;
@@ -1215,17 +1208,6 @@ function makeCrags(scene: THREE.Scene) {
   }
 }
 function makeBoulders(scene: THREE.Scene) {
-  let base: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
-  base.deleteAttribute("normal");
-  base = mergeVertices(base);
-  const pp = base.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pp.count; i++) {
-    const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i);
-    const k = 1 + 0.12 * Math.sin(x * 3 + y * 2) + 0.08 * Math.sin(z * 5) + 0.04 * Math.sin(x * 9 - z * 7) + 0.03 * Math.sin(y * 13 + x * 5);
-    pp.setXYZ(i, x * k, y * k, z * k);
-  }
-  base.computeVertexNormals();
-  const btx = rockTex().clone(); btx.repeat.set(2, 1);
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
   for (let i = 0; i < 4000 && ms.length < 140; i++) {
     const a = rand() * Math.PI * 2, r = 20 + rand() * 46;
@@ -1233,14 +1215,22 @@ function makeBoulders(scene: THREE.Scene) {
     if (isPath(x, z) || inHall(x, z, 2)) continue;
     const big = rand() < 0.15, s = big ? 0.9 + rand() * 1.0 : 0.2 + rand() * 0.5;
     const y = groundH(x, z);
-    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y + s * 0.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(), rand() * 6, rand())), new THREE.Vector3(s * 1.3, s * 0.75, s * 1.1)));
-    cs.push(new THREE.Color().setHSL(0.08 + rand() * 0.03, 0.38, 0.52 + rand() * 0.12));
+    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
+    cs.push(new THREE.Color(1.35, 1.35, 1.35).multiplyScalar(0.9 + rand() * 0.35)); // the scans are dark, damp rock; ours sits in the sun
     if (big) { circs.push({ x, z, r: s * 1.1 }); blobAt(new THREE.Vector3(x, y, z), s * 3.4); }
   }
-  const im = new THREE.InstancedMesh(base, new THREE.MeshStandardMaterial({ roughness: 0.9, map: btx, bumpMap: btx, bumpScale: 1.5 }), ms.length);
-  ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
-  im.castShadow = true; im.receiveShadow = true;
-  scene.add(im);
+  PLANTED.rock = ms;
+  // three scanned boulders, each scaled to about two units across
+  const size = [1.35, 1.6, 1.0];
+  texWaits.push(loadMeshes("/models/scan-rocks.glb").then((geos) => {
+    for (let k = 0; k < 3; k++) {
+      const mine = ms.map((_, i) => i).filter((i) => i % 3 === k);
+      const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
+      mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
+      im.castShadow = im.receiveShadow = true;
+      scene.add(im);
+    }
+  }));
 }
 
 const foliageTime = { value: 0 };
@@ -1558,6 +1548,9 @@ function makeFlowers(scene: THREE.Scene, count: number) {
   scene.add(im);
 }
 
+let plantUpdate: (cam: THREE.PerspectiveCamera) => void = () => {};
+/** Where everything grows, for the Blender light bake. */
+const PLANTED: Record<string, THREE.Matrix4[]> = {};
 function makePlants(scene: THREE.Scene, fancy: boolean) {
   const spots: [number, number][] = [];
   const clear = (x: number, z: number, pad: number) => {
@@ -1566,137 +1559,57 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     if (inHall(x, z, 3) || Math.hypot(x - CHAPEL.x, z - CHAPEL.z) < 10) return false;
     if (circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r + 2)) return false; // crags
     for (const dx of [-pad, 0, pad]) for (const dz of [-pad, 0, pad]) if (isPath(x + dx, z + dz)) return false;
-    return spots.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > pad * 1.6);
+    return spots.every(([sx, sz]) => Math.hypot(sx - x, sz - z) > 6.5);
   };
-  const cyp: THREE.Matrix4[] = [], round: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [];
-  for (let tries = 0; tries < 4000 && spots.length < 120; tries++) {
+  const round: THREE.Matrix4[] = [];
+  for (let tries = 0; tries < 4000 && spots.length < 80; tries++) {
     const a = rand() * Math.PI * 2, r = 24 + rand() * (ISLAND_R - 30);
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (!clear(x, z, 2.2)) continue;
     spots.push([x, z]);
     const s = 0.8 + rand() * 0.6;
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6, 0)), new THREE.Vector3(s, s * (0.9 + rand() * 0.4), s));
-    const k = rand();
-    (k < 0.4 ? cyp : k < 0.75 ? pine : round).push(m);
+    round.push(m);
     circs.push({ x, z, r: 0.6 * s });
   }
-  // cypress rows along the radial walks
-  for (let d = HALL_Z + 15; d <= 58; d += 4) for (const side of [-1, 1]) for (const ang of [0]) {
-    const [sx, sz] = dirOf(ang);
-    const x = sx * d + sz * side * 3.6, z = sz * d - sx * side * 3.6;
-    if (inHall(x, z, 2)) continue;
-    cyp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.1, z), new THREE.Quaternion(), new THREE.Vector3(0.85, 1.05, 0.85)));
-    circs.push({ x, z, r: 0.55 });
+  // an avenue of old olive trees along the approach
+  const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [];
+  const plant = (list: THREE.Matrix4[], x: number, z: number, s: number, y = groundH(x, z) - 0.05) =>
+    list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.95 + rand() * 0.15), s)));
+  for (const [i, z] of [HALL_Z + 16, HALL_Z + 22.5, HALL_Z + 29].entries()) for (const side of [-1, 1]) {
+    const x = side * (6.2 + rand() * 0.6);
+    plant((i + side) % 2 ? olive : fig, x, z + rand(), 2 + rand() * 0.3);
+    circs.push({ x, z, r: 0.75 });
   }
+  round.forEach((m, i) => {
+    const q = new THREE.Vector3().setFromMatrixPosition(m);
+    plant(i % 2 ? olive : fig, q.x, q.z, 1.6 + rand() * 1.1);
+  });
   // a planted border of laurel shrubs along the outside of each hall
-  const shrubs: THREE.Matrix4[] = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let lz = 4; lz < HALL_L; lz += 4) {
     const x = sx * (HALL_X + lz + (rand() - 0.5) * 0.6), z = HALL_Z + sz * (HALL_W / 2 + 1.75);
     if (isPath(x, z)) continue;
-    const s = 0.85 + rand() * 0.4;
-    shrubs.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), new THREE.Vector3(s, s * (0.8 + rand() * 0.35), s)));
-    circs.push({ x, z, r: 0.7 * s });
-    blobAt(shrubs[shrubs.length - 1], 2);
+    const s = 0.62 + rand() * 0.2;
+    plant(laurel, x, z, s);
+    circs.push({ x, z, r: 0.6 });
+    blobAt(laurel[laurel.length - 1], 2);
   }
-  // Trees modelled in Blender (scripts in blender/): a branching bark mesh plus leaf cards textured
-  // with leaf sprays rendered in Cycles. Two variants per species, instanced over the matrices above.
-  const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, ms: THREE.Matrix4[], tint?: () => THREE.Color, cast = fancy) => {
-    const im = new THREE.InstancedMesh(geo, mat, ms.length);
-    ms.forEach((m, i) => { im.setMatrixAt(i, m); if (tint) im.setColorAt(i, tint()); });
-    im.castShadow = cast; im.receiveShadow = true;
-    scene.add(im);
-    return im;
-  };
-  const barkMat = new THREE.MeshStandardMaterial({ color: 0x9a8470, roughness: 1, map: barkTexture(), bumpMap: barkTexture(), bumpScale: 2 });
-  const texLoader = new THREE.TextureLoader();
-  const leafTex = (n: string) => { const t = texLoader.load(`/models/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const loader = new GLTFLoader();
-  const tint = () => { const k = 1.35 + rand() * 0.4; return new THREE.Color(k * (0.95 + rand() * 0.1), k, k * (0.9 + rand() * 0.15)); };
-  const species: { files: string[]; ms: THREE.Matrix4[]; tex: string; sway: number }[] = [
-    { files: ["tree-pine-0", "tree-pine-1"], ms: pine, tex: "leaf-pine-s", sway: 0.012 },
-    { files: ["tree-round-0", "tree-round-1"], ms: round, tex: "leaf-broad-s", sway: 0.02 },
-    { files: ["tree-cypress-0"], ms: cyp, tex: "leaf-cypress-s", sway: 0.012 },
-  ];
-  {
-    const v = new THREE.Vector3();
-    const geo = cardCloud(70, () => {
-      v.set(rand() - 0.5, rand() * 0.9 - 0.15, rand() - 0.5).normalize();
-      const k = 0.75 + rand() * 0.25;
-      return { p: new THREE.Vector3(v.x * 0.8 * k, 0.6 + v.y * 0.55 * k, v.z * 0.8 * k), n: v.clone().setY(v.y + 0.3).normalize() };
-    }, 0.55, 0.85);
-    const pp = geo.attributes.position as THREE.BufferAttribute, col = new Float32Array(pp.count * 3);
-    for (let i = 0; i < pp.count; i++) { const l = 0.45 + 0.55 * Math.min(1, Math.max(0, pp.getY(i) / 1.15)); col.set([l, l, l], i * 3); }
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const mat = foliageMaterial(leafTex("leaf-broad"), 0.03);
-    mat.alphaTest = 0.45; mat.vertexColors = true; mat.roughness = 0.6;
-    inst(geo, mat, shrubs, tint);
-  }
-  const treesReady = Promise.all(species.map(async (sp) => {
-    const mat = foliageMaterial(leafTex(sp.tex), sp.sway, true);
-    mat.alphaTest = 0.45; mat.vertexColors = true; mat.roughness = 0.62;
-    const models = await Promise.all(sp.files.map((f) => loader.loadAsync(`/models/${f}.glb`)));
-    models.forEach((gltf, vi) => {
-      const ms = sp.ms.filter((_, i) => i % models.length === vi);
-      if (!ms.length) return;
-      let bark: THREE.BufferGeometry | null = null, leaves: THREE.BufferGeometry | null = null;
-      gltf.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        if (m.name.startsWith("bark")) bark = m.geometry; else if (m.name.startsWith("leaves")) leaves = m.geometry;
-      });
-      if (!bark || !leaves) return;
-      const lg = leaves as THREE.BufferGeometry;
-      // each card's true facing, kept for the edge-on fade before the normals are softened below
-      {
-        const pa = lg.attributes.position as THREE.BufferAttribute, cn = new Float32Array(pa.count * 3);
-        const idx = lg.index, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-        const tri = idx ? idx.count / 3 : pa.count / 3;
-        for (let t = 0; t < tri; t++) {
-          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-          A.fromBufferAttribute(pa, i0); B.fromBufferAttribute(pa, i1); C.fromBufferAttribute(pa, i2);
-          const n = B.sub(A).cross(C.sub(A)).normalize();
-          for (const i of [i0, i1, i2]) cn.set([n.x, n.y, n.z], i * 3);
-        }
-        lg.setAttribute("cardN", new THREE.BufferAttribute(cn, 3));
-      }
-      // phones draw every other card, each grown a little, to keep the canopy light to render
-      if (!fancy && lg.index) {
-        const src = lg.index.array, keep: number[] = [];
-        for (let t = 0; t < src.length / 3; t++) if ((t >> 1) % 3 === 0) keep.push(src[t * 3], src[t * 3 + 1], src[t * 3 + 2]);
-        lg.setIndex(keep);
-      }
-      // soft canopy lighting: leaf normals point out from the crown's centre, tilted to the sky
-      lg.computeBoundingBox();
-      const c = lg.boundingBox!.getCenter(new THREE.Vector3());
-      const lp = lg.attributes.position as THREE.BufferAttribute, ln = lg.attributes.normal as THREE.BufferAttribute;
-      const v = new THREE.Vector3();
-      for (let i = 0; i < lp.count; i++) {
-        v.set(lp.getX(i) - c.x, (lp.getY(i) - c.y) * 0.6, lp.getZ(i) - c.z).normalize();
-        v.y += 0.35; v.normalize();
-        ln.setXYZ(i, v.x, v.y, v.z);
-      }
-      ln.needsUpdate = true;
-      // depth in the crown: inner and lower leaves sit in their neighbours' shade; each spray varies a little in tone
-      const bb = lg.boundingBox!, ext = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-      const col = new Float32Array(lp.count * 3);
-      let cr = 1, cy = 1;
-      for (let i = 0; i < lp.count; i++) {
-        if (i % 4 === 0) { cr = 0.82 + rand() * 0.36; cy = rand() - 0.3; }
-        const rr = Math.hypot((lp.getX(i) - c.x) / ext.x, (lp.getY(i) - c.y) / ext.y, (lp.getZ(i) - c.z) / ext.z);
-        const hN = (lp.getY(i) - bb.min.y) / Math.max(0.01, bb.max.y - bb.min.y);
-        const ao = (0.32 + 0.68 * smooth(0.2, 0.95, rr)) * (0.62 + 0.38 * hN) * cr;
-        col[i * 3] = ao * (1 + 0.12 * cy); col[i * 3 + 1] = ao; col[i * 3 + 2] = ao * (1 - 0.15 * cy);
-      }
-      lg.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      inst(bark, barkMat, ms);
-      inst(lg, mat, ms, tint, true);
-    });
-  }));
+  // laurels in the court's terracotta pots
+  for (const [x, z] of POTS) { plant(laurel, x, z, 0.85, 0.5); }
+  const leafMat = (n: string, k: [number, number, number]) => { const m = foliageMaterial(scanTex(n, true), 0.006); m.alphaTest = 0; m.vertexColors = true; m.roughness = 0.5; m.color.setRGB(...k); return m; };
+  const scanMat = (n: string, nrm = true) => new THREE.MeshStandardMaterial({ map: scanTex(n + "_col", true), normalMap: nrm ? scanTex(n + "_nrm") : null, roughness: 0.95, vertexColors: true, color: new THREE.Color(2.3, 2.2, 2.1) });
+  const twigs = scanMat("scan-olive-twigs", false), oliveLeaf = leafMat("scan-olive-leaves_col", [1.7, 1.8, 4.5]), laurelMat = scanMat("scan-laurel", false);
+  const near = fancy ? [24, 60] : [9, 34];
+  const scans = Promise.all([
+    plantScanned(scene, { model: "scan-olive", ms: olive, leaf: oliveLeaf, bark: scanMat("scan-olive-bark"), twigs, radius: 2.6 }, near[0], near[1]),
+    plantScanned(scene, { model: "scan-fig", ms: fig, leaf: oliveLeaf, bark: scanMat("scan-fig-bark"), twigs, radius: 3 }, near[0], near[1]),
+    plantScanned(scene, { model: "scan-laurel", ms: laurel, leaf: leafMat("scan-laurel_col", [0.75, 1.0, 0.7]), bark: laurelMat, radius: 1.3 }, fancy ? 22 : 8, fancy ? 45 : 26),
+  ]).then((u) => { plantUpdate = (cam) => u.forEach((f) => f(cam)); });
+  const planted = { olive, fig, laurel };
+  Object.assign(PLANTED, planted);
   // soft contact shadows under every tree
-  for (const m of cyp) blobAt(m, 2.2);
-  for (const m of round) blobAt(m, 4.4);
-  for (const m of pine) blobAt(new THREE.Vector3().setFromMatrixPosition(m).add(new THREE.Vector3(1, 0, 0)), 6.5);
-  return treesReady;
+  for (const m of [...olive, ...fig]) blobAt(m, 5);
+  return scans;
 }
 
 /** Bark: long vertical fissures over a rough grain. */
@@ -2290,7 +2203,10 @@ export function start() {
     }));
     composer.addPass(new OutputPass());
   }
-  const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+  const draw = () => {
+    for (const o of shadowOnly) o.visible = renderer.shadowMap.needsUpdate;
+    if (composer) composer.render(); else renderer.render(scene, camera);
+  };
 
   /* player */
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos2") || "null"); } catch { return null; } })();
@@ -2471,6 +2387,7 @@ export function start() {
     w.setFeeding(clouds(w.head, w.headDir, w.tail));
     fountain(t);
     grass(camera.position);
+    plantUpdate(camera);
     rocks(t);
     birds(t);
   };
