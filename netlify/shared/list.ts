@@ -8,7 +8,7 @@ import { personKey, type Letter } from "./desk.ts";
 import { first, firstMail, FROM, LEAVE, NAME, render, REPLY, type Mail, type Post } from "./letters.ts";
 
 export const canMail = () => Boolean(process.env.RESEND_API_KEY);
-export const siteUrl = () => (process.env.URL || "https://arized-v2.netlify.app").replace(/\/$/, "");
+export const siteUrl = () => (process.env.URL || "https://arized-v2.netlify.app").replace(/^http:(?!\/\/localhost)/, "https:").replace(/\/$/, ""); // Netlify may give its own address as http, and unsubscribe links must be https
 export const settings = async (store: Store): Promise<Mail> => { const d = firstMail(), s = await store.get("mail", { type: "json" }); return { ...d, ...s, welcome: { ...d.welcome, ...s?.welcome } }; };
 
 export class Refused extends Error { status: number; kind: string; constructor(status: number, kind: string, message: string) { super(message); this.status = status; this.kind = kind; } }
