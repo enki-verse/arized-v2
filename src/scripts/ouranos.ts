@@ -84,7 +84,9 @@ THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace("vFogDepth =
 /** Direction toward the sun: south-west, about 40 degrees up. */
 const SUN_DIR = new THREE.Vector3(-0.55, 0.66, 0.52).normalize();
 /** Colour of the air at the horizon, where distant cloud melts away. */
-const HAZE = "vec3(0.74, 0.87, 1.06)";
+const HAZE = "vec3(0.56, 0.74, 0.96)";
+/** The pale yellow-green light low on the horizon, and the blues, from Ari's painting "I of the storm". */
+const GLOW = "vec3(1.10, 1.07, 0.56)";
 /* ---------- the light of the sky ---------- */
 /** A soft sky with cloud all round. Not seen: it only lights the island, whose baked light was balanced against it. */
 function makeSkyLight() {
@@ -147,8 +149,9 @@ function makeSky() {
         vec3 d = normalize(vDir);
         vec3 sun = vec3(${SUN_DIR.toArray().map((q) => q.toFixed(4)).join(", ")});
         float near = max(dot(d, sun), 0.0);
-        vec3 col = mix(${HAZE}, vec3(0.20, 0.42, 0.86), smoothstep(-0.02, 0.34, d.y));
-        col = mix(col, vec3(0.055, 0.19, 0.60), smoothstep(0.22, 0.95, d.y));
+        vec3 col = mix(${HAZE}, vec3(0.10, 0.44, 0.92), smoothstep(-0.02, 0.36, d.y));
+        col = mix(col, vec3(0.02, 0.19, 0.62), smoothstep(0.2, 0.9, d.y));
+        col = mix(col, ${GLOW}, 0.75 * exp(-max(d.y, 0.0) * 11.0));
         col += vec3(1.0, 0.86, 0.62) * (0.16 * pow(near, 6.0) + 0.5 * pow(near, 60.0));
         if (d.y > 0.02) {
           // high wisps, drawn out along the wind, on a level sheet far above
@@ -156,13 +159,13 @@ function makeSky() {
           vec2 q = vec2(dot(p, vec2(0.82, 0.57)) * 0.55, dot(p, vec2(-0.57, 0.82)) * 2.1);
           float n = fbm(q * 1.5 + 1.4 * fbm(p * 0.9 + 3.0));
           float wisp = smoothstep(0.46, 0.92, n) * smoothstep(0.04, 0.3, d.y);
-          col = mix(col, vec3(1.25, 1.24, 1.22), wisp * 0.36);
+          col = mix(col, vec3(1.25, 1.24, 1.22), wisp * 0.28);
         } else {
           // the sea of cloud: rounded tops lit from the sun's side, melting into haze at the horizon
           vec2 p = d.xz / max(0.03, -d.y) * 0.9;
           float n = fbm(p * 1.3), lit = fbm(p * 1.3 - sun.xz * 0.16);
-          vec3 sea = mix(vec3(0.46, 0.58, 0.84), vec3(1.5, 1.4, 1.24), clamp(0.55 + (n - lit) * 6.0 + (n - 0.5) * 0.9, 0.0, 1.0));
-          col = mix(col, sea, smoothstep(0.02, 0.3, -d.y));
+          vec3 sea = mix(vec3(0.40, 0.50, 0.80), vec3(1.12, 1.10, 0.92), clamp(0.55 + (n - lit) * 6.0 + (n - 0.5) * 0.9, 0.0, 1.0));
+          col = mix(col, sea, smoothstep(0.02, 0.4, -d.y));
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -2062,7 +2065,7 @@ function wormPath(a: number, out: THREE.Vector3) {
 const cloudTime = { value: 0 };
 /** Points along the creature, each with its strength: the light it throws on the clouds around it. */
 const GLOWS = 14, wormGlow = { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -1e4, 0, 0)) };
-function makeClouds(scene: THREE.Scene, fancy: boolean) {
+function makeClouds(scene: THREE.Scene) {
   const tl = new THREE.TextureLoader(), rnd = mulberry32(23);
   const waits: Promise<unknown>[] = [], texes = new Map<string, THREE.Texture>();
   const picture = (name: string) => {
@@ -2070,7 +2073,7 @@ function makeClouds(scene: THREE.Scene, fancy: boolean) {
     if (!t) {
       let done: (v: unknown) => void = () => {};
       waits.push(new Promise((res) => { done = res; }));
-      t = tl.load(asset(`/models/cumulus-${name}${fancy ? "" : "-s"}.webp`), done, undefined, done);
+      t = tl.load(asset(`/models/cumulus-${name}.webp`), done, undefined, done);
       t.anisotropy = 4;
       texes.set(name, t);
     }
@@ -2107,19 +2110,24 @@ function makeClouds(scene: THREE.Scene, fancy: boolean) {
         // the light on the clouds wanders: slow, faint patches of shade
         vec3 k = vSky * 0.017 + vec3(uSkyT * 0.012, 0.0, uSkyT * 0.009);
         float wander = 0.5 + 0.5 * sin(k.x + 1.7 * sin(k.z * 0.8)) * sin(k.z + 1.3 * sin(k.x * 0.7) + k.y * 1.6);
-        vec3 c = vec3(1.90, 1.70, 1.40) * l.r * mix(0.8, 1.06, smoothstep(0.1, 0.8, wander)) + vec3(0.60, 0.80, 1.18) * l.g * (0.55 + 0.9 * l.g);
+        // milky and low in contrast: sunlight wanders through the cloud, so shade is lavender and pale blue, never grey
+        float lit = mix(l.r * mix(0.84, 1.05, smoothstep(0.1, 0.8, wander)), 0.55, 0.08);
+        vec3 c = vec3(1.24, 1.19, 1.09) * lit + mix(vec3(0.32, 0.31, 0.72), vec3(0.18, 0.42, 0.70), wander) * l.g;
         // the air between: distant and low cloud pales into the haze
         float far = length(vSky - cameraPosition);
-        c = mix(c, ${HAZE}, 0.62 * smoothstep(170.0, 760.0, far) + 0.3 * smoothstep(20.0, -90.0, vSky.y));
+        c = mix(c, ${HAZE}, 0.62 * smoothstep(170.0, 760.0, far) );
+        c = mix(c, ${GLOW}, 0.62 * smoothstep(60.0, -60.0, vSky.y) * smoothstep(150.0, 320.0, far));
         // the creature's light falls on the billows facing it, and glows through thin edges
         float g = 1.0 - exp(-vGlow * (1.0 - 0.4 * smoothstep(0.35, 1.0, px.a)) * 2.7);
         c = mix(c, mix(vec3(1.15, 0.46, 0.09), vec3(2.7, 1.42, 0.38), smoothstep(0.32, 0.8, l.b) * (0.4 + 0.6 * g)), g * 0.9);
-        diffuseColor = vec4(c, px.a);
+        vec2 rim = smoothstep(vec2(0.0), vec2(0.04, 0.1), min(vMapUv, 1.0 - vMapUv)); // no straight edge where the mist meets the picture's border
+        diffuseColor = vec4(c, px.a * rim.x * (vMapUv.y > 0.5 ? smoothstep(0.0, 0.03, 1.0 - vMapUv.y) : rim.y));
       }`);
     };
     mat.customProgramCacheKey = () => "cumulus";
     const s = new THREE.Mesh(quad, mat), h = width / CLOUD_ASPECT;
     s.userData.cloud = true;
+    s.renderOrder = -Math.hypot(at.x, at.z) / 2000; // farthest first, whichever way you look: a far cloud is never drawn over a near one
     s.position.copy(at); s.position.y += h * (0.5 - CLOUD_BASE);
     s.scale.set(width * (right < 0 ? -1 : 1), h, 1);
     s.lookAt(aim.set(0, s.position.y * 0.6, 0)); // nearly upright, so every base lies level
@@ -2499,7 +2507,7 @@ export function start(data: Shown<Work>) {
   const patches = makeFlowers(scene, fancy ? 3500 : 1800);
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
-  makeClouds(scene, fancy);
+  makeClouds(scene);
   const birds = makeBirds(scene);
   const worm = makeWorm(scene, fancy ? 48 : 28);
 

@@ -1,7 +1,7 @@
 # Grows and lights the cumulus clouds for the Ouranos sky. Needs numpy, scipy, numba and pillow (no Blender).
 #   python cumulus.py <out folder> [scale] [names...]
-# Each cloud is a solid block of density: big domes with smaller domes budding from them, four times over, on a
-# level base, with the edges worn by fine noise. Light is then carried through the block along the real direction
+# Modelled on the cloud in Ari's painting "I of the storm": a few huge round domes with softer ones budding from
+# them, edges that thin out into the blue, and a foot that melts away instead of ending in a flat base. Light is then carried through the block along the real direction
 # of the Ouranos sun. A cloud standing toward the sun is lit from behind, one opposite it from the front, so each
 # is made for one bearing (`sun`: 0 = sun behind the cloud, 180 = sun behind the viewer; sun always on the right,
 # the website mirrors the card for the other side).
@@ -13,6 +13,7 @@ from numba import njit, prange
 from scipy.ndimage import gaussian_filter
 from PIL import Image
 
+HALO = 46                                 # how far mist reaches beyond the domes, in pixels
 NX, NY, NZ = 1024, 512, 704              # right, away, up
 SUN_UP = 0.66 / math.hypot(0.66, math.hypot(0.55, 0.52))
 CLOUDS = {                               # name: seed, sun bearing, shape
@@ -27,16 +28,16 @@ def grow(seed, shape):
     """Spheres (x, y, z, r) in units of the block's width, base at z = 0."""
     R = np.random.default_rng(seed)
     out = []
-    if shape == "tower": n, half, top = 15, 0.29, 0.47
-    elif shape == "bank": n, half, top = 19, 0.38, 0.19
-    else: n, half, top = 17, 0.34, 0.31
+    if shape == "tower": n, half, top = 8, 0.27, 0.46
+    elif shape == "bank": n, half, top = 10, 0.36, 0.22
+    else: n, half, top = 9, 0.32, 0.33
     peak = R.uniform(-0.35, 0.35) * half
     second = -np.sign(peak) * R.uniform(0.4, 0.7) * half
     for i in range(n):
         x = (i + 0.5) / n * 2 - 1
         x = x * half + R.uniform(-0.02, 0.02)
-        lift = max(math.exp(-((x - peak) / (half * 0.36)) ** 2), 0.66 * math.exp(-((x - second) / (half * 0.24)) ** 2), 0.3 * R.uniform(0.3, 1) * (1 - abs(x / half) ** 3))
-        r = (0.045 + 0.055 * lift) * R.uniform(0.85, 1.2)
+        lift = max(math.exp(-((x - peak) / (half * 0.42)) ** 2), 0.8 * math.exp(-((x - second) / (half * 0.36)) ** 2), 0.3 * R.uniform(0.3, 1) * (1 - abs(x / half) ** 3))
+        r = (0.062 + 0.075 * lift) * R.uniform(0.85, 1.2)
         h = top * lift * R.uniform(0.75, 1.0)
         y = R.uniform(-0.06, 0.06)
         # a column of domes up to the height this part of the cloud reaches
@@ -48,7 +49,7 @@ def grow(seed, shape):
     first = list(out)
     level = np.array(first)
     all_ = [level]
-    for count, k0, k1 in ((13, 0.36, 0.66), (13, 0.3, 0.56), (12, 0.3, 0.54), (9, 0.32, 0.56)):
+    for count, k0, k1 in ((9, 0.5, 0.78), (9, 0.36, 0.62)):
         kids = []
         every = np.concatenate(all_)
         for (x, y, z, r) in level:
@@ -79,12 +80,12 @@ def shown(kids, every):
 @njit(parallel=True, cache=True)
 def carve(S, nx, ny, nz, z0):
     """Depth inside the union of spheres, in voxels (positive inside)."""
-    D = np.full((nz, ny, nx), -99.0, np.float32)
+    D = np.full((nz, ny, nx), -HALO * nx / 1024, np.float32)
     order = np.argsort(S[:, 2])
     for k in prange(nz):
         for m in order:
             x, y, z, r = S[m, 0] * nx + nx / 2, S[m, 1] * nx + ny * 0.5, S[m, 2] * nx + z0, S[m, 3] * nx
-            R = r + 6
+            R = r + HALO * nx / 1024
             dz = k - z
             if abs(dz) > R: continue
             w = math.sqrt(R * R - dz * dz)
@@ -122,16 +123,14 @@ def wear(B, scale, z0, seed):
     D = np.zeros_like(B)
     for k in prange(nz):
         up = (k - z0) / nx
-        low = max(0.0, 1 - max(0.0, up) / 0.07)          # 1 at the base, 0 higher up
+        low = max(0.0, 1 - max(0.0, up) / 0.16)          # 1 at the base, 0 higher up
         for j in range(ny):
             for i in range(nx):
                 x, y, z = i / scale + seed * 91, j / scale, k / scale
-                near = False
-                for dj in (-16, 0, 16):
-                    for di in (-16, 0, 16):
-                        for dk in (-16, 0, 16):
-                            if B[min(nz - 1, max(0, k + dk)), min(ny - 1, max(0, j + dj)), min(nx - 1, max(0, i + di))] > -90: near = True
-                if not near: continue
+                e = int(26 * scale); c0 = B[k, j, i]                 # empty air is skipped
+                for dk, dj, di in ((e, 0, 0), (-e, 0, 0), (0, e, 0), (0, -e, 0), (0, 0, e), (0, 0, -e)):
+                    c0 = max(c0, B[min(nz - 1, max(0, k + dk)), min(ny - 1, max(0, j + dj)), min(nx - 1, max(0, i + di))])
+                if c0 <= (1 - HALO) * scale: continue
                 wx = 30 * (vnoise(x / 70, y / 70, z / 70) - 0.5) + 9 * (vnoise(x / 24, y / 24, z / 24) - 0.5) + 3.5 * (vnoise(x / 10, y / 10, z / 10) - 0.5)
                 wy = 30 * (vnoise(x / 70 + 40, y / 70, z / 70) - 0.5)
                 wz = 24 * (vnoise(x / 70, y / 70 + 40, z / 70) - 0.5) + 9 * (vnoise(x / 24, y / 24 + 40, z / 24) - 0.5) + 3.5 * (vnoise(x / 10, y / 10 + 40, z / 10) - 0.5)
@@ -140,18 +139,22 @@ def wear(B, scale, z0, seed):
                 d = 0.0
                 for dk in (0, 1):
                     for dj in (0, 1):
-                        for di in (0, 1): d += max(-7.0, B[c + dk, b + dj, a + di]) * (u if di else 1 - u) * (v if dj else 1 - v) * (t if dk else 1 - t)
-                if d < 40 * scale or low > 0:
-                    n = 0.0; a = 0.5; f = 1 / 46.0
-                    for o in range(5):
-                        n += a * vnoise(x * f, y * f, z * f); a *= 0.55; f *= 2.1
-                    n = n / 1.05 - 0.5
-                    d += n * scale * (12 + 60 * low) - low * low * 10 * scale
-                    # a level base, a little uneven
-                    d = min(d, (k - z0) + (n * 70 + 40 * (vnoise(x / 110, y / 110, 3.3) - 0.5)) * scale)
-                soft = (2.6 + 26 * low) * scale
-                q = min(1.0, max(0.0, d / soft))
-                D[k, j, i] = q * q * (3 - 2 * q)
+                        for di in (0, 1): d += B[c + dk, b + dj, a + di] * (u if di else 1 - u) * (v if dj else 1 - v) * (t if dk else 1 - t)
+                d /= scale
+                if d <= -HALO + 1: continue
+                n = 0.0; a = 0.5; f = 1 / 80.0
+                for o in range(5):
+                    n += a * vnoise(x * f, y * f, z * f); a *= 0.5; f *= 2.1
+                n = n / 0.97 - 0.5
+                # a soft skin that thickens slowly inward, with patches worn thinner than others
+                q = min(1.0, max(0.0, (d + 12 + n * 62) / (30 + 40 * low + 60 * max(0.0, n + 0.12))))
+                q = q * q * (3 - 2 * q)
+                # a breath of mist beyond it
+                m = min(1.0, max(0.0, (d + HALO + n * 26) / (HALO + 10)))
+                q = max(q, 0.11 * m * m * m)
+                # the foot melts away
+                foot = min(1.0, max(0.0, up / 0.24 + 0.22 + n * 1.5))
+                D[k, j, i] = q * foot * foot * (3 - 2 * foot)
     return D
 
 @njit(parallel=True, cache=True)
@@ -226,7 +229,6 @@ def save(im, path):
     px = np.concatenate([np.sqrt(np.clip(rgb / TOP, 0, 1)), a], 2)
     pic = Image.fromarray((np.clip(px, 0, 1) * 255 + 0.5).astype(np.uint8))
     pic.save(path + ".webp", quality=74, alpha_quality=80, method=6, exact=True)
-    pic.resize((640, round(640 * pic.height / pic.width)), Image.LANCZOS).save(path + "-s.webp", quality=72, alpha_quality=75, method=6, exact=True)
 
 def make(name, scale, out):
     seed, bearing, shape = CLOUDS[name]
@@ -239,8 +241,8 @@ def make(name, scale, out):
     fit = min(0.93 / (hi - lo), (0.86 * nz / nx) / (S[:, 2] + S[:, 3]).max())
     S[:, 0] -= (lo + hi) / 2; S *= fit
     S[:, 1] *= min(1.0, 0.215 / np.abs(S[:, 1]).max())     # not deeper than the block
-    D = wear(carve(S, nx, ny, nz, z0), scale, z0, seed)
-    sig = 0.105 / scale                                    # how thick the cloud is, per voxel
+    D = wear(gaussian_filter(carve(S, nx, ny, nz, z0), 5 * scale), scale, z0, seed)   # creases between domes rounded off
+    sig = 0.045 / scale                                    # how thick the cloud is, per voxel
     p = math.radians(bearing); h = math.sqrt(1 - SUN_UP ** 2)
     sun = (math.sin(p) * h, math.cos(p) * h, SUN_UP)
     T = carry(D, *sun, sig)
@@ -249,7 +251,7 @@ def make(name, scale, out):
     w, b = [], []
     for m in range(5):
         g = 0.75 * 0.5 ** m
-        w.append(0.62 ** m * (0.72 * min(3.2, hg(g, c)) + 0.28 * hg(-0.25 * 0.5 ** m, c))); b.append(0.36 ** m)
+        w.append(0.74 ** m * (0.72 * min(3.2, hg(g, c)) + 0.28 * hg(-0.25 * 0.5 ** m, c))); b.append(0.33 ** m)
     w = np.array(w); b = np.array(b)
     w *= 1 / w.sum() * (1.0 + 0.25 * max(0, c))
     # the open sky: light from many directions, with the bright sea of cloud underneath, on a coarser grid
@@ -267,5 +269,5 @@ def make(name, scale, out):
     return im
 
 if __name__ == "__main__":
-    out = sys.argv[1]; scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
+    out = sys.argv[1]; scale = float(sys.argv[2]) if len(sys.argv) > 2 else 0.75
     for name in sys.argv[3:] or CLOUDS: make(name, scale, out)
