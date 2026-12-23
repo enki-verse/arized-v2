@@ -2803,13 +2803,14 @@ export function start(data: Shown<Work>) {
   ], segs, circs, walkH, edge);
 
   /* moving from painting to painting: every work in walking order, and a shorter tour of the best stops */
+  // Round each room clockwise, so that facing a painting, Next is the one to its right and Previous the one to its left.
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
   const order = faces.map((f) => {
     const p = f.getWorldPosition(new THREE.Vector3()), inHalls = Math.abs(p.z - HALL_Z) < HALL_W / 2 + 0.1 && Math.abs(p.x) > HALL_X - 1;
-    if (!inHalls) return { f, room: p.z < -40 ? 20 : 19, key: (Math.atan2(p.x, p.z) + 6.2832) % 6.2832 };
+    if (!inHalls) return { f, room: p.z < -40 ? 20 : 19, key: (6.2832 - Math.atan2(p.x, p.z)) % 6.2832 };
     const along = Math.abs(p.x) - HALL_X, room = Math.min(3, Math.floor((along + 0.3) / ((HALL_L + 0.5) / 4))), mid = (room + 0.5) * ((HALL_L + 0.5) / 4) - 0.25;
-    return { f, room: room + (p.x > 0 ? 0 : 10), key: (Math.atan2((p.z - HALL_Z) * Math.sign(p.x), mid - along) + 6.2832) % 6.2832 };
+    return { f, room: room + (p.x > 0 ? 0 : 10), key: (6.2832 - Math.atan2((p.z - HALL_Z) * Math.sign(p.x), mid - along)) % 6.2832 };
   }).sort((a, b) => a.room - b.room || a.key - b.key);
   const highlights = [...new Set(order.map((o) => o.room))].flatMap((room) => {
     const here = order.filter((o) => o.room === room), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
