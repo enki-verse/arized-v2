@@ -76,12 +76,13 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     to(out.gain, o.on() && !document.hidden ? (o.hush?.() ? 0.2 : 0.9) : 0, 0.25);
     if (!o.on()) return;
     if ((nextGust -= dt) < 0) { nextGust = 2.5 + Math.random() * 5; gust = 0.35 + Math.random() * 0.65; }
-    to(windGain.gain, (0.1 + 0.17 * gust * (1 + e.height)) * (0.16 + 0.84 * open), 1.6); to(windTone.frequency, 260 + 420 * gust, 1.8);
-    to(leaves.gain, 0.022 * gust * open, 1.4);
+    // a bed of sound to be half noticed: gusts swell slowly and only a little, also out at the edge of the island
+    to(windGain.gain, (0.06 + 0.035 * gust * (1 + 0.5 * e.height)) * (0.25 + 0.75 * open), 2.6); to(windTone.frequency, 220 + 200 * gust, 2.8);
+    to(leaves.gain, 0.009 * gust * open, 2.4);
     to(duck.frequency, 18000 * Math.pow(0.05, e.indoors), 0.3); to(room.gain, e.indoors * 0.5); to(birdsGain.gain, 0.12 + 0.6 * open);
     for (const f of falls) {
       const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz), side = (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / Math.max(d, 1.5);
-      to(f.g.gain, f.gain / (1 + (d / 5.5) ** 1.8), 0.15); to(f.pan.pan, Math.max(-0.75, Math.min(0.75, side * 0.75)), 0.1); to(f.tone.frequency, 3000 - Math.min(1500, d * 40), 0.3);
+      to(f.g.gain, 0.36 * f.gain / (1 + (d / 6.5) ** 1.8), 0.3); to(f.pan.pan, Math.max(-0.75, Math.min(0.75, side * 0.75)), 0.1); to(f.tone.frequency, 2200 - Math.min(900, d * 30), 0.3);
     }
     if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; bird(); }
     walked += moved;
