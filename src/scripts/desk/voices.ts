@@ -1,5 +1,6 @@
 /** Recording a few words beside a painting. The sound is trimmed and evened out here, in the browser, before it is kept. */
 import type { Voice } from "../../../netlify/shared/voice";
+import { closer } from "./closer";
 import { $, button, choose, desk, el, field, pic, say, send, twice, work } from "./ui";
 
 const MOST = 90, RATE = 24000;
@@ -24,6 +25,7 @@ export async function polish(data: ArrayBuffer): Promise<Blob> {
 let at: string | null = null, take: Blob | null = null, rec: MediaRecorder | null = null, ticking = 0;
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const player = (src: string) => el("audio", { controls: true, src, preload: "none" });
+let large: ({ id: string } & ReturnType<typeof closer>) | null = null;
 let heard = ""; // the address of the take being listened to
 async function ready(data: Blob) {
   try { take = await polish(await data.arrayBuffer()); } catch (e) { take = null; say((e as Error).message === "silent" ? "Nothing could be heard in that. Is the microphone on?" : "That sound file could not be opened."); }
@@ -45,7 +47,13 @@ function recorder() {
   URL.revokeObjectURL(heard); heard = take ? URL.createObjectURL(take) : "";
   const file = el("input", { type: "file", accept: "audio/*,.m4a,.mp3,.wav,.aac", hidden: true }); file.addEventListener("change", () => { if (file.files![0]) ready(file.files![0]); });
   const store = async (b: HTMLButtonElement) => { b.disabled = true; const r: Voice | null = await send(`/api/desk/voice?work=${w.id}`, take!); b.disabled = false; if (!r) return; desk.papers.voices[w.id] = r; at = take = null; voices(); say("Kept. Listen to it below, then put it beside the painting."); };
-  box.replaceChildren(el("header", {}, el("img", { src: pic(w.images.thumbnail, 240), alt: "" }), el("div", {}, el("h2", { textContent: w.title }), el("p", { textContent: `${w.year} · ${w.medium}` }))),
+  // the painting stays as it is, zoomed or not, while the buttons under it change
+  if (large?.id !== w.id || !box.contains(large.pane)) {
+    large = { id: w.id, ...closer(w) };
+    box.replaceChildren(el("header", {}, el("div", {}, el("h2", { textContent: w.title }), el("p", { textContent: `${w.year} · ${w.medium}` })), large.way), large.pane, el("div", { id: "vDo" }));
+    box.scrollIntoView({ block: "start" });
+  }
+  $("vDo").replaceChildren(
     ...(rec ? [el("p", { className: "does" }, button("Stop", () => rec?.stop(), "btn"), el("span", { id: "vTime", textContent: `0:00 of ${time(MOST)}` }))]
       : take ? [player(heard), el("p", { className: "does" }, button("Keep it", store, "btn"), button("Record again", begin), button("Throw it away", () => { take = null; recorder(); }, "plain"))]
       : [desk.papers.voices[w.id] ? el("p", { className: "sub", textContent: "This painting has a recording. Keeping a new one replaces it." }) : "", el("p", { className: "does" }, button("Record", begin, "btn"), button("Use a sound file", () => file.click()), pickOne, file)]));
