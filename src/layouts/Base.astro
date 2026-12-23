@@ -1,7 +1,7 @@
 ---
 import "../styles/site.css";
 import Newsletter from "../components/Newsletter.astro";
-import { exhibitions, imageUrl } from "../lib/data";
+import { imageUrl } from "../lib/data";
 
 interface Props {
   title: string;
@@ -35,16 +35,24 @@ const src = (p: string, w: number) =>
   /^https?:/.test(p) ? p : p.startsWith("/") ? (import.meta.env.DEV ? p : `/.netlify/images?url=${encodeURIComponent(p)}&w=${w}&q=80`) : imageUrl(p, w);
 const heroBg = heroImage ? `url("${src(heroImage, 2000)}")` : heroTone;
 
-const nav = [
-  { href: "/worlds", label: "Worlds" },
-  { href: "/philosophy", label: "Philosophy" },
-  { href: "/process", label: "Process" },
-  { href: "/about", label: "About" },
-  { href: "/cv", label: "CV" },
-  { href: "/contact", label: "Contact" },
+// Pages that aren't in the menu light up the link they are reached from.
+const nav: { heading?: string; links: { href: string; label: string; tag?: string; also?: string }[] }[] = [
+  { heading: "See", links: [
+    { href: "/artworks", label: "Artworks" },
+    { href: "/gallery", label: "Walk Ouranos", tag: "3D" },
+    { href: "/exhibitions", label: "Exhibitions", also: "/auction" },
+  ] },
+  { heading: "Explore", links: [
+    { href: "/worlds", label: "Worlds" },
+    { href: "/philosophy", label: "Philosophy" },
+    { href: "/process", label: "Process" },
+  ] },
+  { links: [
+    { href: "/about", label: "About", also: "/cv" },
+    { href: "/contact", label: "Contact" },
+  ] },
 ];
 const on = (href: string) => path === href || path.startsWith(href + "/");
-const navExhibitions = exhibitions.slice(0, 8);
 ---
 <!doctype html>
 <html lang="en">
@@ -80,34 +88,18 @@ const navExhibitions = exhibitions.slice(0, 8);
         <a href="/" aria-label="Home"><img src="/logo.png" alt="" width="48" height="48" /></a>
         <a class="logo" href="/">Ari Zed</a>
       </div>
-      <ul class="nav-menu">
-        <li>
-          <details open={on("/artworks") || undefined}>
-            <summary class:list={{ active: on("/artworks") }}>Artworks <span class="arrow" aria-hidden="true">▾</span></summary>
-            <ul class="submenu">
-              <li><a href="/artworks">All works</a></li>
-              <li><a href="/artworks?status=available">Available</a></li>
-              <li><a href="/artworks?status=sold">Sold</a></li>
-            </ul>
-          </details>
-        </li>
-        <li>
-          <details open={on("/exhibitions") || undefined}>
-            <summary class:list={{ active: on("/exhibitions") }}>Exhibitions <span class="arrow" aria-hidden="true">▾</span></summary>
-            <ul class="submenu">
-              <li><a href="/exhibitions">All exhibitions</a></li>
-              {navExhibitions.map((e) => (
-                <li><a href={`/exhibitions/${e.id}`} aria-current={on(`/exhibitions/${e.id}`) ? "page" : undefined}>{e.name}</a></li>
+      <div class="nav-menu">
+        {nav.map(({ heading, links }) => (
+          <div class="nav-group">
+            {heading && <p class="nav-heading" id={`nav-${heading.toLowerCase()}`}>{heading}</p>}
+            <ul aria-labelledby={heading && `nav-${heading.toLowerCase()}`}>
+              {links.map((n) => (
+                <li><a class:list={{ active: on(n.href) || (n.also && on(n.also)) }} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}{n.tag && <span class="nav-tag">{n.tag}</span>}</a></li>
               ))}
             </ul>
-          </details>
-        </li>
-        {nav.map((n) => (
-          <li><a class:list={{ active: on(n.href) }} href={n.href} aria-current={on(n.href) ? "page" : undefined}>{n.label}</a></li>
+          </div>
         ))}
-        <li><a class:list={{ active: on("/auction") }} href="/auction">Auction</a></li>
-        <li class="nav-3d"><a href="/gallery">Walk Ouranos <span>3D</span></a></li>
-      </ul>
+      </div>
       <div class="nav-social">
         <a href="https://www.instagram.com/arized.art/" rel="noopener" aria-label="Instagram">Instagram</a>
         <a href="https://www.youtube.com/@ari_zed" rel="noopener" aria-label="YouTube">YouTube</a>
