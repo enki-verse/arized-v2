@@ -27,6 +27,7 @@ import { makeVoice } from "./voice";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
+import { makeWaters, waterTime } from "./ouranos/water";
 import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
 import { applyBake, exportForBake, groundLight, groundLit, loadLight } from "./ouranos/baked";
 
@@ -269,94 +270,10 @@ function makeUnderside(detail: number) {
 }
 
 /* ---------- water ---------- */
-const waterTime = { value: 0 };
-let waterMat: THREE.MeshStandardMaterial | null = null;
-/** Still water: dark and clear, mirroring the sky through slow, layered ripples. */
-function getWater() {
-  if (waterMat) return waterMat;
-  // tileable ripple normals from a sum of whole-number sine waves
-  const S = 256;
-  const c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d")!;
-  const img = g.createImageData(S, S);
-  const waves = Array.from({ length: 9 }, (_, i) => ({ kx: Math.round((rand() - 0.5) * (4 + i * 2)), ky: Math.round((rand() - 0.5) * (4 + i * 2)), a: 1 / (1 + i * 0.6), p: rand() * 6.28 }));
-  const H = (x: number, y: number) => waves.reduce((h, w) => h + w.a * Math.sin(((w.kx * x + w.ky * y) / S) * Math.PI * 2 + w.p), 0);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const dx = H(x + 1, y) - H(x - 1, y), dy = H(x, y + 1) - H(x, y - 1);
-    const n = new THREE.Vector3(-dx * 1.5, -dy * 1.5, 1).normalize();
-    const i = (y * S + x) * 4;
-    img.data[i] = (n.x * 0.5 + 0.5) * 255; img.data[i + 1] = (n.y * 0.5 + 0.5) * 255; img.data[i + 2] = (n.z * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const nm = new THREE.CanvasTexture(c);
-  nm.wrapS = nm.wrapT = THREE.RepeatWrapping;
-  nm.repeat.set(4, 4);
-  const m = new THREE.MeshStandardMaterial({ color: 0x0e2a30, roughness: 0.04, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 1.5, transparent: true, depthWrite: false });
-  // two ripple layers drifting different ways
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uWT = waterTime;
-    sh.fragmentShader = "uniform float uWT;\n" + sh.fragmentShader.replace("#include <normal_fragment_maps>", `
-      vec3 n1 = texture2D(normalMap, vNormalMapUv + vec2(uWT * 0.013, uWT * 0.007)).xyz * 2.0 - 1.0;
-      vec3 n2 = texture2D(normalMap, vNormalMapUv * 1.7 + vec2(-uWT * 0.009, uWT * 0.015)).xyz * 2.0 - 1.0;
-      vec3 mapN = normalize(vec3((n1.xy + n2.xy) * normalScale, n1.z * n2.z));
-      normal = normalize(tbn * mapN);`).replace("#include <opaque_fragment>", `
-      // clear when looking down into it, a mirror at grazing angles
-      float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-      gl_FragColor = vec4(outgoingLight, mix(0.38, 0.96, fres));`);
-  };
-  waterMat = m;
-  return m;
-}
-// the floor of a pool: pale stone with a faint mosaic, tinted by the water above it
-const poolBed = new THREE.MeshStandardMaterial({ roughness: 0.85, map: (() => {
-  const t = canvasTex(256, (g, s) => {
-    const rr = mulberry32(5);
-    g.fillStyle = "#7fa8a6"; g.fillRect(0, 0, s, s);
-    const n = 16, c = s / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const l = 0.9 + rr() * 0.2;
-      g.fillStyle = `rgb(${Math.round(118 * l)},${Math.round(165 * l)},${Math.round(163 * l)})`;
-      g.fillRect(x * c + 1, y * c + 1, c - 2, c - 2);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
-  return t;
-})() });
-// dancing caustics: sunlight focused by the ripples above, drawn onto the pool floor
-poolBed.onBeforeCompile = (sh) => {
-  sh.uniforms.uWT = waterTime;
-  sh.vertexShader = "varying vec2 vCW;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n vCW = (modelMatrix * vec4(transformed, 1.0)).xz;");
-  sh.fragmentShader = `uniform float uWT; varying vec2 vCW;
-    float caustic(vec2 p, float t) {
-      vec2 i = p; float c = 1.0;
-      for (int n = 0; n < 4; n++) {
-        float tt = t * (1.0 - 3.5 / float(n + 1));
-        i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
-        c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / 0.005), p.y / (cos(i.y + tt) / 0.005)));
-      }
-      c = 1.17 - pow(c / 4.0, 1.4);
-      return pow(abs(c), 8.0);
-    }
-  ` + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-    vec2 cp = mod(vCW * 2.2, 6.2831853) - 250.0;
-    totalEmissiveRadiance += vec3(0.75, 0.95, 0.9) * clamp(caustic(cp, uWT * 0.5 + 23.0), 0.0, 1.5) * 0.3;`);
-};
-/** Falling water: a sheet with streaks that slide downward. */
-const fallTex = () => {
-  const t = canvasTex(128, (g, s) => {
-    g.fillStyle = "#000"; g.fillRect(0, 0, s, s);
-    const rr = mulberry32(9);
-    for (let i = 0; i < 90; i++) {
-      const x = rr() * s, w = 1 + rr() * 3, y = rr() * s, h = 20 + rr() * 60;
-      const gr = g.createLinearGradient(0, y, 0, y + h);
-      gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.5, `rgba(255,255,255,${0.4 + rr() * 0.6})`); gr.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = gr; g.fillRect(x, y, w, h); g.fillRect(x, y - s, w, h);
-    }
-  });
-  t.colorSpace = THREE.NoColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-};
+const HALF_WAY = 1.6; // reflections are taken from about eye height, so what stands around looks right in them
+const courtWater = makeWaters(new THREE.Vector3(0, HALF_WAY, HALL_Z), 17, SUN_DIR), domeWater = makeWaters(new THREE.Vector3(0, HALF_WAY, 0), ROT_R, SUN_DIR);
+/** Everything planted takes its place from one run of chance numbers: skip as many as earlier water used, or the trees move and the baked light no longer fits. */
+const skip = (n: number) => { while (n--) rand(); };
 
 /* ---------- architecture ---------- */
 /** Name a material: named surfaces under an area group take part in the light bake. */
@@ -785,14 +702,13 @@ function makeRotunda(scene: THREE.Scene) {
     [2.06, 0.5], [2.01, 0.485], [1.98, 0.45], [1.97, 0.4], [1.97, 0.1],
   ].map(([x, y]) => new THREE.Vector2(x, y)), 128), marble);
   rim.userData.strip = 120;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1.97, 48), getWater());
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.33;
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(1.96, 48), poolBed);
-  bed.rotation.x = -Math.PI / 2; bed.position.y = 0.13; g.add(bed);
+  skip(27);
+  const water = domeWater.pool(1.97, 0.34);
+  water.position.y = 0.33;
   circs.push({ x: 0, z: 0, r: 2.4 });
   g.add(step, entab, roof, roofUnder, dome, oculus, rim, water);
   scene.add(shadowed(g));
-  step.castShadow = false;
+  step.castShadow = water.castShadow = false;
 }
 
 function makeFountain(scene: THREE.Scene) {
@@ -818,10 +734,8 @@ function makeFountain(scene: THREE.Scene) {
     geo.computeVertexNormals();
     return geo;
   };
-  const water = new THREE.Mesh(new THREE.CircleGeometry(3.06, 64), getWater());
-  water.rotation.x = -Math.PI / 2; water.position.y = 0.58;
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(3.05, 64), poolBed);
-  bed.rotation.x = -Math.PI / 2; bed.position.y = 0.2; g.add(bed);
+  const LAND = 1.51, water = courtWater.pool(3.06, 0.42, LAND, true); // LAND: where the falling water meets the pool
+  water.position.y = 0.58;
   // a baluster stem: square-cut foot, turned rings, a swelling vase
   const stem = new THREE.Mesh(gadroon(profile([
     [0.01, 0.15], [0.72, 0.15], [0.72, 0.62], [0.66, 0.66], ...roll(0.56, 0.72, 0.06), [0.46, 0.8], [0.38, 0.88], ...roll(0.36, 0.94, 0.04), [0.27, 1.0],
@@ -830,117 +744,29 @@ function makeFountain(scene: THREE.Scene) {
   const bowl = new THREE.Mesh(gadroon(profile([
     [0.01, 2.3], [0.42, 2.31], [0.6, 2.34], [0.8, 2.4], [0.98, 2.49], [1.12, 2.6], [1.2, 2.71], [1.22, 2.76], ...roll(1.24, 2.81, 0.045), [1.2, 2.86], [1.15, 2.84], [1.0, 2.76], [0.01, 2.75],
   ], 144), 24, 0.075, 2.32, 2.76), marble);
-  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.16, 48), getWater());
-  bowlWater.rotation.x = -Math.PI / 2; bowlWater.position.y = 2.8;
+  const bowlWater = courtWater.pool(1.17, 0.15, 0.45);
+  bowlWater.position.y = 2.83;
   g.add(basin, water, stem, bowl, bowlWater);
   scene.add(shadowed(g));
   water.castShadow = bowlWater.castShadow = false;
   circs.push({ x: 0, z: HALL_Z, r: 3.9 });
-  // Falling water: ribbons that follow real ballistic arcs, their streaks sliding downward.
-  const fall = fallTex();
-  const waterFallMat = (dir: number) => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uT: waterTime, uMap: { value: fall }, uDir: { value: dir } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uT; uniform sampler2D uMap; uniform float uDir; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){
-        // uv.y runs 0 at the source to 1 at the end; the pattern moves the same way as the water
-        float s1 = texture2D(uMap, vec2(vUv.x * 0.37, vUv.y * 1.6 - uT * 1.7 * uDir)).r;
-        float s2 = texture2D(uMap, vec2(vUv.x * 0.61 + 0.3, vUv.y * 2.3 - uT * 2.3 * uDir)).r;
-        float streak = clamp(s1 * 0.6 + s2 * 0.6, 0.0, 1.0);
-        float across = fract(vUv.x);
-        float edge = smoothstep(0.0, 0.25, across) * smoothstep(1.0, 0.75, across);
-        float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
-        float a = (0.1 + 0.55 * streak * (0.4 + 0.6 * vUv.y) + 0.3 * fres) * edge * (1.0 - 0.6 * smoothstep(0.85, 1.0, vUv.y));
-        vec3 col = mix(vec3(0.72, 0.82, 0.88), vec3(1.0), streak * 0.8 + fres * 0.3);
-        gl_FragColor = vec4(col, a * 0.85);
-        #include <colorspace_fragment>
-      }`,
-  });
-  /** Merge ribbons that leave a ring of radius r0 at height y0 with outward speed vr and vertical speed vy, until they reach yEnd. */
-  const ribbons = (n: number, r0: number, y0: number, vr: number, vy: number, yEnd: number, w0: number, w1: number) => {
-    const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
-    const g9 = 9.8, S = 12;
-    const tEnd = (vy + Math.sqrt(vy * vy + 2 * g9 * (y0 - yEnd))) / g9;
-    for (let k = 0; k < n; k++) {
-      const a = ((k + rand() * 0.4) / n) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      const v = vr * (0.85 + rand() * 0.3), w = w0 * (0.8 + rand() * 0.4);
-      const base = pos.length / 3;
-      for (let i = 0; i <= S; i++) {
-        const f = i / S, t = f * tEnd;
-        const r = r0 + v * t, y = y0 + vy * t - 0.5 * g9 * t * t;
-        const ww = (w * (1 - f) + w1 * f) * (0.5 + 0.5 * (r0 > 0.2 ? 1 : f + 0.2));
-        for (const sg of [-1, 1]) {
-          pos.push(ca * r - sa * ww * sg, y, sa * r + ca * ww * sg);
-          nor.push(ca, 0.2, sa);
-          uv.push(k + (sg + 1) / 2, f);
-        }
-        if (i < S) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    return geo;
-  };
-  const downMat = waterFallMat(1);
-  // the bowl brims over: a veil that breaks into strands as it falls into the basin
-  const veil = new THREE.Mesh(ribbons(70, 1.29, 2.86, 0.5, 0.05, 0.58, 0.07, 0.018), downMat);
-  // a jet rises from the bowl and opens into a crown of falling streams
-  const upMat = waterFallMat(1);
-  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.055, 1.05, 10, 1, true).translate(0, 3.33, 0), upMat);
-  const crown = new THREE.Mesh(ribbons(30, 0.04, 3.86, 1.1, 0.5, 2.8, 0.022, 0.012), downMat);
-  veil.renderOrder = crown.renderOrder = jet.renderOrder = 2;
-  g.add(veil, jet, crown);
-  // ripples spreading where the veil meets the basin
-  const ringTex = canvasTex(128, (c2, sz) => {
-    const r = c2.createRadialGradient(sz / 2, sz / 2, sz * 0.36, sz / 2, sz / 2, sz / 2);
-    r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.6, "rgba(255,255,255,0.5)"); r.addColorStop(1, "rgba(255,255,255,0)");
-    c2.fillStyle = r; c2.fillRect(0, 0, sz, sz);
-  });
-  const ripples = Array.from({ length: 3 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0.3 }));
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.6; m.userData.o = i / 3;
-    g.add(m);
-    return m;
-  });
-  // droplets: splashes where the veil lands, and spray falling from the crown
-  const N = 420;
-  const geo = new THREE.BufferGeometry();
-  const p = new Float32Array(N * 3);
-  geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  const seeds = Array.from({ length: N }, (_, i) => ({ a: rand() * Math.PI * 2, s: 0.7 + rand() * 0.6, o: rand(), crown: i < N * 0.55 }));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf4fbff, size: 0.035, map: glowTex(), transparent: true, opacity: 0.45, depthWrite: false }));
-  pts.position.copy(g.position);
-  scene.add(pts);
-  return (t: number) => {
-    waterTime.value = t;
-    for (const r of ripples) {
-      const u = (t * 0.3 + r.userData.o) % 1;
-      const sc = 3.7 + u * 2.6;
-      r.scale.set(sc * 1.2, sc * 1.2, 1);
-      (r.material as THREE.MeshBasicMaterial).opacity = 0.3 * (1 - u);
-    }
-    for (let i = 0; i < N; i++) {
-      const sd = seeds[i];
-      if (sd.crown) {
-        // a droplet thrown from the top of the jet, falling into the bowl
-        const T = 0.62, u = ((t * sd.s + sd.o) % 1) * T;
-        const r = 0.05 + 0.85 * sd.s * u, y = 3.86 + 0.55 * u - 4.9 * u * u;
-        p[i * 3] = Math.cos(sd.a) * r; p[i * 3 + 1] = Math.max(2.8, y); p[i * 3 + 2] = Math.sin(sd.a) * r;
-      } else {
-        // a little splash hopping up where the veil hits the water
-        const u = (t * 1.4 * sd.s + sd.o) % 1;
-        const r = 1.62 + sd.s * 0.12 + u * 0.18;
-        p[i * 3] = Math.cos(sd.a) * r; p[i * 3 + 2] = Math.sin(sd.a) * r;
-        p[i * 3 + 1] = 0.6 + Math.sin(u * Math.PI) * 0.22 * sd.s;
-      }
-    }
-    geo.attributes.position.needsUpdate = true;
-  };
+  skip(1560);
+  // the bowl brims over: two uneven veils that gather into strands and break into drops
+  g.add(courtWater.sheet({ n: 46, r0: 1.285, y0: 2.85, vr: 0.3, vy: 0, yEnd: 0.58, wide: 0.027, seed: 1, film: 1 }));
+  g.add(courtWater.sheet({ n: 37, r0: 1.28, y0: 2.86, vr: 0.4, vy: 0.05, yEnd: 0.58, wide: 0.019, seed: 2, film: 0.5 }));
+  // a jet rises from the bowl, opens at the top and falls back
+  const UP = 4.5, rnd = mulberry32(77), many = PHONE ? 0.5 : 1, up = (a: number, b: number) => a + rnd() * (b - a);
+  g.add(courtWater.sheet({ n: 5, r0: 0.02, y0: 2.83, vr: 0.12, vy: UP, yEnd: 2.83, wide: 0.02, seed: 3, film: 1 }));
+  g.add(courtWater.sheet({ n: 13, r0: 0.03, y0: 2.83, vr: 0.5, vy: UP * 0.97, yEnd: 2.83, wide: 0.012, seed: 4 }));
+  const flying = (n: number, make: () => { r: number; y: number; vr: number; vy: number; life: number; size: number }) => Array.from({ length: Math.round(n * many) }, make);
+  g.add(courtWater.drops([
+    ...flying(420, () => { const vy = UP * up(0.84, 1.03); return { r: up(0, 0.04), y: 2.83, vr: 0.05 + 0.75 * rnd() * rnd(), vy, life: (2 * vy) / 9.8, size: up(0.004, 0.011) }; }),
+    // shed by the strands on their way down
+    ...flying(260, () => { const vy = up(-0.6, 0.2), y = up(1.9, 2.8); return { r: up(1.28, 1.4), y, vr: up(0.15, 0.5), vy, life: (vy + Math.sqrt(vy * vy + 19.6 * (y - 0.58))) / 9.8, size: up(0.003, 0.008) }; }),
+    // thrown up where they land
+    ...flying(420, () => { const vy = up(0.5, 1.9) * up(0.6, 1); return { r: LAND + up(-0.1, 0.1), y: 0.59, vr: up(-0.45, 0.6), vy, life: (2 * vy) / 9.8, size: up(0.003, 0.008) }; }),
+  ], rnd));
+  return (t: number) => { waterTime.value = t; };
 }
 
 const POTS: [number, number][] = [-1, 1].flatMap((sx) => [HALL_Z - 9.5, HALL_Z + 9.5, HALL_Z + 12.5].map((z) => [sx * 7.5, z] as [number, number]));
@@ -2508,8 +2334,10 @@ export function start(data: Shown<Work>) {
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
   makeClouds(scene);
+  const before = scene.children.length;
   const birds = makeBirds(scene);
   const worm = makeWorm(scene, fancy ? 48 : 28);
+  const flyers = scene.children.slice(before); // what moves through the sky is left out of the water's reflections
 
   // paintings
   const loader = new THREE.TextureLoader();
@@ -2608,9 +2436,15 @@ export function start(data: Shown<Work>) {
     }));
     composer.addPass(new OutputPass());
   }
+  let mirrors = false; // the water's reflections are due for a new picture
+  for (const p of [islandUp, Promise.all([treesFine, baked])]) p.then(() => { mirrors = true; }).catch(() => {});
   const draw = () => {
     for (const o of shadowOnly) o.visible = renderer.shadowMap.needsUpdate;
     if (composer) composer.render(); else renderer.render(scene, camera);
+    if (!mirrors) return;
+    mirrors = false;
+    for (const o of shadowOnly) o.visible = false;
+    for (const w of [courtWater, domeWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
   };
 
   /* player */
@@ -3112,6 +2946,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
+        if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },
     };
