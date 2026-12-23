@@ -1,5 +1,5 @@
-// The built site with the real functions behind it, on this machine: a local blob store, a test password and a stand-in for Claude.
-// Used by desk.mjs and studio.mjs.
+// The built site with the real functions behind it, on this machine: a local blob store, a test password and stand-ins for Claude and Resend.
+// Used by desk.mjs, studio.mjs and letters.mjs.
 import { createServer } from "node:http";
 import { readFile, readdir, mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -15,6 +15,23 @@ export const PASS = (process.env.OURANOS_NUMBERS_PASSWORD = "only-for-this-test"
 export const claude = { asked: [], says: "Hi [name],\n\nYes, it is still available.\n\nAri" };
 const pretend = createServer((q, a) => { const c = []; q.on("data", (d) => c.push(d)); q.on("end", () => { claude.asked.push(JSON.parse(Buffer.concat(c))); a.writeHead(200, { "content-type": "application/json" }); a.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: claude.says }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }); });
 await new Promise((r) => pretend.listen(0, r)); process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://localhost:${pretend.address().port}`;
+
+/** A stand-in for Resend: contacts, segments, single emails and letters to everyone. `fail` makes the next matching call go wrong. */
+export const resend = { contacts: [], segments: [], emails: [], broadcasts: [], calls: 0, fail: null };
+const mailer = createServer((q, a) => { const c = []; q.on("data", (d) => c.push(d)); q.on("end", () => {
+  const u = new URL(q.url, "http://x"), b = c.length ? JSON.parse(Buffer.concat(c)) : null, at = `${q.method} ${u.pathname}`, say = (v, s = 200) => { a.writeHead(s, { "content-type": "application/json" }); a.end(JSON.stringify(v)); }, R = resend; R.calls++;
+  if (R.fail && at.startsWith(R.fail.at)) { const f = R.fail; R.fail = null; if (f.after) f.after(b); return f.drop ? q.socket.destroy() : say({ name: f.name, message: f.message }, f.status); }
+  if (q.headers.authorization !== "Bearer re_test") return say({ name: "validation_error", message: "API key is invalid" }, 401);
+  const who = (x) => R.contacts.find((p) => p.id === decodeURIComponent(x) || p.email === decodeURIComponent(x)), m = u.pathname.split("/");
+  if (at === "GET /contacts") { const s = u.searchParams, all = R.contacts.filter((p) => !s.get("segment_id") || p.segments.includes(s.get("segment_id"))), i = s.get("after") ? all.findIndex((p) => p.id === s.get("after")) + 1 : 0, n = Number(s.get("limit")); return say({ object: "list", has_more: all.length > i + n, data: all.slice(i, i + n) }); }
+  if (at === "POST /contacts") { if (/broken/.test(b.email)) return say({ name: "validation_error", message: "Invalid `email` field" }, 422); R.contacts.push({ id: `c${R.contacts.length}`, email: b.email.toLowerCase(), first_name: b.first_name, unsubscribed: b.unsubscribed, segments: b.segments.map((s) => s.id) }); return say({ id: "c" }); }
+  if (m[1] === "contacts") { const p = who(m[2]); if (!p) return say({ name: "not_found", message: "Contact not found" }, 404); if (q.method === "PATCH") Object.assign(p, b); else if (q.method === "POST") p.segments.push(m[4]); else p.segments = p.segments.filter((s) => s !== m[4]); return say({ id: p.id }); }
+  if (at === "GET /segments") return say({ data: R.segments }); if (at === "POST /segments") { const s = { id: `s${R.segments.length}`, name: b.name }; R.segments.push(s); return say(s); }
+  if (at === "POST /emails") { const k = q.headers["idempotency-key"]; if (!k || !R.emails.some((e) => e.k === k)) R.emails.push({ ...b, k }); return say({ id: "e" }); }
+  if (at === "GET /broadcasts") return say({ data: R.broadcasts }); if (at === "POST /broadcasts") { R.broadcasts.push({ id: `b${R.broadcasts.length}`, status: "sent", ...b, went: R.contacts.filter((p) => !p.unsubscribed && p.segments.includes(b.segment_id)).map((p) => p.email) }); return say({ id: "b" }); }
+  say({ name: "not_found", message: at }, 404);
+}); });
+await new Promise((r) => mailer.listen(0, r)); process.env.RESEND_API_URL = `http://localhost:${mailer.address().port}`; process.env.URL = S;
 
 const fns = []; // [path pattern, function]
 for (const f of await readdir("netlify/functions")) { const m = await import(`../netlify/functions/${f}`); for (const p of [m.config?.path ?? []].flat()) fns.push([new RegExp(`^${p.replace(/:\w+/g, "[^/]+")}$`), m.default]); }
@@ -36,4 +53,4 @@ const server = createServer(async (q, a) => {
 }).listen(4398);
 export const post = (p, b, h = O) => fetch(S + p, { method: "POST", headers: h, body: b instanceof Uint8Array ? b : JSON.stringify(b) });
 export const signedIn = async () => ({ ...O, cookie: (await post("/api/desk/in", { password: PASS })).headers.get("set-cookie").split(";")[0] });
-export const stop = async () => { server.close(); pretend.close(); await blobs.stop(); };
+export const stop = async () => { server.close(); pretend.close(); mailer.close(); await blobs.stop(); };

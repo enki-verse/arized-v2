@@ -1,8 +1,9 @@
-/** The studio desk: signing in, moving between its parts, and today, enquiries and the letters list. The other parts have files of their own. */
+/** The studio desk: signing in, moving between its parts, and today and enquiries. The other parts have files of their own. */
 import type { Enquiry, State } from "../../../netlify/shared/desk";
 import { showing } from "../../../netlify/shared/hang";
 import { stateOf, type Artwork } from "../../../netlify/shared/site";
 import { hangs } from "./hangs";
+import { joined, letters } from "./letters";
 import { dayBack, showNumbers } from "./numbers";
 import { shows } from "./shows";
 import { $, alter, built, button, desk, el, money, pic, post, relay, say, send as sendTo, twice, work, type Keyed, type Papers } from "./ui";
@@ -30,7 +31,7 @@ function today() {
     card("#numbers", "Visits in 7 days", String(week), `${before} in the 7 days before`),
     card("#numbers", "Most looked at", top ? work(top[0])!.title : "Nothing yet", top ? `${top[1]} close looks in 7 days` : "Close looks in Ouranos show here"),
     card("#hangs", "In Ouranos", hang?.title || (hang ? "Untitled" : "The first hang"), next ? `Next: ${next.title || "Untitled"}, ${when(next.opens!)}` : hang ? `Since ${when(hang.opens!)}` : "Arrange your own"),
-    card("#letters", "Letters list", String(papers.letters.length), papers.letters.length === 1 ? "person" : "people"),
+    card("#letters", "Letters list", String(joined().length), joined().length === 1 ? "person" : "people"),
   );
   $("count").textContent = String(fresh); $("count").hidden = !fresh;
   note();
@@ -93,17 +94,6 @@ function enquiries() {
 }
 document.querySelectorAll<HTMLButtonElement>("[data-show]").forEach((b, _, all) => b.addEventListener("click", () => { showAll = b.dataset.show === "all"; all.forEach((x) => { x.ariaPressed = String(x === b); }); enquiries(); }));
 
-function letters() {
-  const n = papers.letters.length;
-  $("lSum").textContent = n ? `${n} ${n === 1 ? "person has" : "people have"} asked for your letters.` : "Nobody has signed up yet.";
-  $("lCopy").hidden = !n;
-  $("lOut").replaceChildren(...papers.letters.map((l) => {
-    const del = twice("Remove", "Press again", async () => { if (await send({ key: l.key, remove: true })) { papers.letters = papers.letters.filter((x) => x !== l); letters(); today(); say("Removed."); } }, { ariaLabel: `Remove ${l.email}` });
-    return el("tr", {}, el("td", {}, l.name ? `${l.name}, ` : "", l.email), el("td", { textContent: new Date(l.at).toLocaleDateString([], { day: "numeric", month: "short" }) }), el("td", {}, del));
-  }));
-}
-$("lCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(papers.letters.map((l) => l.email).join(", ")); say("Copied. Paste them into the Bcc line, so nobody sees the others."); } catch { say("The browser would not copy. Please try again."); } });
-
 const numbers = () => showNumbers(papers, (id) => work(id)?.title);
 $("nSpan").addEventListener("change", numbers);
 
@@ -132,5 +122,5 @@ $("in").addEventListener("submit", async (ev) => {
   if (r?.ok) { pass.value = ""; $("inSaid").textContent = ""; return load(); }
   $("inSaid").textContent = r?.status === 401 ? "That password is not right." : r?.status === 429 ? "Too many tries. Please wait a minute." : r?.status === 503 ? "No password has been set in Netlify yet." : "That did not work. Please try again.";
 });
-$("out").addEventListener("click", async () => { const r = await post("/api/desk/in", { out: true }); if (r?.ok) { for (const id of ["eOut", "lOut", "tNote"]) $(id).replaceChildren(); signIn("Signed out."); } else say("That did not work. Please try again."); });
+$("out").addEventListener("click", async () => { const r = await post("/api/desk/in", { out: true }); if (r?.ok) { for (const id of ["eOut", "lOut", "lGone", "lCome", "lWrite", "tNote"]) $(id).replaceChildren(); signIn("Signed out."); } else say("That did not work. Please try again."); });
 load();

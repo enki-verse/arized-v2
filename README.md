@@ -6,6 +6,7 @@ The rebuild of [arized.art](https://arized.art): a classic website first, with t
 - **Data:** `src/data/artworks.json` and `src/data/documentation.json` are copied from the original `arized-website` repo. `src/lib/data.ts` cleans them (merges duplicate ids, marks auction sales as sold).
 - **Images:** still stored in `enki-verse/arized-website` and served through Netlify Image CDN (`/.netlify/images`), so this repo stays small. Change `IMAGE_ORIGIN` in `src/lib/data.ts` when they move to storage.
 - **Forms:** `newsletter` (footer) and `contact` are Netlify Forms. Submissions show in Netlify under Forms. Turn on form detection for the project.
+- **Letters:** people who join go onto the studio desk's list (`/desk`, Letters), which also holds the welcome email and the newsletters. Resend delivers them once `RESEND_API_KEY` (full access) is set in Netlify and arized.art is verified there. Addresses live only in Netlify Blobs and Resend, never in this repo.
 - **Old URLs:** redirected in `netlify.toml`.
 
 ## Develop
