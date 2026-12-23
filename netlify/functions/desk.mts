@@ -9,6 +9,7 @@ import { ready } from "../shared/claude.ts";
 import { numbers } from "../shared/numbers.ts";
 import { noEdits } from "../shared/site.ts";
 import { voices } from "../shared/voice.ts";
+import { canMail, settings } from "../shared/list.ts";
 
 const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
 export default async (req: Request) => {
@@ -20,10 +21,10 @@ export default async (req: Request) => {
       return (await Promise.all(keys.map(async (key) => { const v = await store.get(key, { type: "json" }); return v && { key, ...v }; }))).filter(Boolean).sort((a, b) => b.at - a.at);
     };
     const site = getStore({ name: "site", consistency: "strong" });
-    const [enquiries, letters, notes, counted, edits, sent, hangs, spoken] = await Promise.all([read("enquiry/", 300), read("letter/", 2000), read("note/", 12), numbers(getStore("ouranos-numbers")),
+    const [enquiries, letters, notes, posts, mail, counted, edits, sent, hangs, spoken] = await Promise.all([read("enquiry/", 300), read("letter/", 2000), read("note/", 12), read("post/", 200), settings(store), numbers(getStore("ouranos-numbers")),
       site.get("edits", { type: "json" }), site.list({ prefix: "publish/" }), hangings(site), voices(getStore({ name: "voice", consistency: "strong" }))]);
     const published = Math.max(0, ...sent.blobs.map((b) => Number(b.key.slice(8)))), sentRev = published ? (await site.get(`publish/${published}`, { type: "json" }))?.rev ?? 0 : 0;
-    return json({ enquiries, letters, notes, ...counted, edits: edits ?? noEdits(), published, sentRev, hangs, voices: spoken, can: { claude: ready(), build: Boolean(process.env.DESK_BUILD_HOOK) } });
+    return json({ enquiries, letters: letters.map(({ token, ...l }) => l), notes, posts, mail, ...counted, edits: edits ?? noEdits(), published, sentRev, hangs, voices: spoken, can: { claude: ready(), build: Boolean(process.env.DESK_BUILD_HOOK), mail: canMail() } });
   }
   if (req.method !== "POST" || !ours(req)) return json({ error: "no" }, 405);
   const b: any = await req.json().catch(() => null);

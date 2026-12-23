@@ -1,6 +1,7 @@
 /** The desk's small tools: building elements, talking to the server, and the things its parts share. */
 import type { Enquiry, Letter } from "../../../netlify/shared/desk";
 import type { Kept } from "../../../netlify/shared/hang";
+import type { Mail, Post } from "../../../netlify/shared/letters";
 import type { Note } from "../../../netlify/shared/claude";
 import type { PlanIds } from "../../../netlify/shared/hang";
 import { lay, type Catalogue, type Edits } from "../../../netlify/shared/site";
@@ -10,8 +11,8 @@ import type { Counted } from "./numbers";
 
 export type Keyed<T> = T & { key: string };
 export type Papers = Counted & {
-  enquiries: Keyed<Enquiry>[]; letters: Keyed<Letter>[]; notes: Keyed<Note>[]; edits: Edits; published: number; sentRev: number;
-  hangs: Kept[]; voices: Record<string, Voice>; can: { claude: boolean; build: boolean };
+  enquiries: Keyed<Enquiry>[]; letters: Keyed<Letter>[]; notes: Keyed<Note>[]; posts: Keyed<Post>[]; mail: Mail; edits: Edits; published: number; sentRev: number;
+  hangs: Kept[]; voices: Record<string, Voice>; can: { claude: boolean; build: boolean; mail: boolean };
 };
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 

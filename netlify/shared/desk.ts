@@ -2,6 +2,7 @@
  * The studio desk's lock and its papers. One password (OURANOS_NUMBERS_PASSWORD, set in Netlify) opens everything.
  * Signing in leaves a sealed cookie that page scripts cannot read; changing the password signs every device out.
  */
+import type { Standing } from "./letters.ts";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const COOKIE = "__Host-desk", DAYS = 30;
@@ -25,9 +26,11 @@ export const ours = (req: Request) => req.headers.get("origin") === new URL(req.
 export type State = "new" | "answered" | "reserved" | "sold" | "closed";
 export const STATES: State[] = ["new", "answered", "reserved", "sold", "closed"];
 export type Enquiry = { kind: "enquiry" | "contact"; at: number; name: string; email: string; message: string; about: string; work: string; state: State; note: string; draft: string };
-export type Letter = { at: number; name: string; email: string; from: string };
+/** Someone on the letters list. No state means they get letters. The token is what lets them, and nobody else, leave through a link. */
+export type Letter = { at: number; name: string; email: string; from: string; state?: Standing; left?: number; token?: string; welcomed?: number; trouble?: string; rejoined?: boolean };
 const cut = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 
+export const personKey = (email: string) => `letter/${sha(email.toLowerCase()).toString("hex").slice(0, 24)}`;
 /** Sort a verified form submission into the desk's papers: an enquiry, a letters sign-up, or both. */
 export function file(d: Record<string, unknown>, at = Date.now()) {
   const out: { key: string; value: Enquiry | Letter }[] = [], email = cut(d.email, 200), name = cut(d.name, 120), message = cut(d.message, 8000);
@@ -38,7 +41,7 @@ export function file(d: Record<string, unknown>, at = Date.now()) {
       work: /\/artworks\/([a-z0-9-]{1,240})\/?$/.exec(cut(d.link, 400))?.[1] ?? "", state: "new", note: "", draft: "",
     },
   });
-  if (email && (!message || d.newsletter)) out.push({ key: `letter/${sha(email.toLowerCase()).toString("hex").slice(0, 24)}`, value: { at, name, email, from: message ? "contact page" : cut(d.source, 40) || "site" } });
+  if (email && (!message || d.newsletter)) out.push({ key: personKey(email), value: { at, name, email, from: message ? "contact page" : cut(d.source, 40) || "site" } });
   return out;
 }
 /** What may be changed on an enquiry. */
