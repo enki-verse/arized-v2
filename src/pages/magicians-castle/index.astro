@@ -1,0 +1,16 @@
+---
+import Base from "../../layouts/Base.astro";
+import { CHAPTERS, chapterUrl, PRINTED } from "../../lib/book";
+---
+<Base title="The Magician's Castle" description="A guide to constructing your reality and awakening your magician: a book by Ari Zed, to read here." heroTitle="The Magician's Castle" heroSubtitle="A Guide to Constructing Your Reality and Awakening your Magician" heroImage="images/artworks/large/floating-castle.jpg">
+  <div class="castle-front">
+    <img src="/magicians-castle/cover.webp" alt="The cover of the book: a drawing of a round castle with a magician in blue at its centre" width="985" height="1400" />
+    <nav aria-label="Chapters">
+      <ol>
+        {CHAPTERS.map(([slug, title]) => <li><a href={chapterUrl(slug)}>{title}</a></li>)}
+      </ol>
+      {PRINTED && <p><a class="btn" href={PRINTED.href}>{PRINTED.label}</a></p>}
+      <p>The book also lies open in a library on <a href="/gallery">Ouranos</a>.</p>
+    </nav>
+  </div>
+</Base>

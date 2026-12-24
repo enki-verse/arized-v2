@@ -1,0 +1,18 @@
+---
+import Base from "../../layouts/Base.astro";
+import { CHAPTERS, chapterUrl } from "../../lib/book";
+
+export function getStaticPaths() {
+  const words = import.meta.glob<string>("../../content-html/magicians-castle/*.html", { query: "?raw", import: "default", eager: true });
+  return CHAPTERS.map(([slug, title], i) => ({ params: { chapter: slug }, props: { title, body: words[`../../content-html/magicians-castle/${slug}.html`], before: CHAPTERS[i - 1], after: CHAPTERS[i + 1] } }));
+}
+const { title, body, before, after } = Astro.props;
+---
+<Base title={`${title} · The Magician's Castle`} description={`${title}, from The Magician's Castle, a book by Ari Zed.`} heroTitle={title} heroSubtitle="The Magician's Castle" heroImage="images/artworks/large/floating-castle.jpg">
+  <article class="prose castle" id="chapter" set:html={body} />
+  <nav class="castle-turn" aria-label="Chapters">
+    {before ? <a href={chapterUrl(before[0])} rel="prev"><span>Previous</span>{before[1]}</a> : <i />}
+    <a href="/magicians-castle"><span>The book</span>Contents</a>
+    {after ? <a href={chapterUrl(after[0])} rel="next"><span>Next</span>{after[1]}</a> : <i />}
+  </nav>
+</Base>

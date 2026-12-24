@@ -45,22 +45,27 @@ export function makeHouse(to: THREE.Object3D, kit: Kit) {
   turned([[1.7, crown - 0.16], [1.62, crown + 0.1], [1.3, crown + 0.2], [0.62, crown + 0.26], [0.5, crown + 0.5], [0.36, crown + 0.62], [0.01, crown + 0.66]], 18, mats.stone);
   put(new THREE.SphereGeometry(0.34, 28, 18), mats.gold, 0, crown + 0.96);
 
-  /* the wings: long low rooms with a flat roof, a row of arches in front */
+  /* the wings: long low loggias with a flat roof. `u` runs outward from the drum, and every arch stands clear of it */
   for (const e of [-1, 1]) {
-    const w = new THREE.Group(); w.position.set(e * 19.6, 0, -2.4); w.rotation.y = -e * 0.16; g.add(w);
-    const W = 11, H = 6.3, Dp = 7.4, base = -2.6;
+    const TILT = -e * 0.16, w = new THREE.Group(); w.position.set(e * 22.2, 0, -2.6); w.rotation.y = TILT; g.add(w);
+    const W = 13, H = 6.3, Dp = 8, base = -4.6, T = 0.5, ARCHES = [-1.95, 1.35, 4.65], back = 1.2; // the passage runs from `back` to the front wall
     put(box(W + 0.5, F - base, Dp + 0.5), mats.stone, 0, (F + base) / 2, 0, 0, w);
-    const holes: [number, number, number, number][] = [-1, 0, 1].map((i) => [i * 3.2, 1.05, 1.9, 3.5]);
-    put(kit.wallWith(W, H - F, 0.55, holes), mats.whitewash, 0, F, Dp / 2 - 0.55, 0, w);
-    put(box(W - 0.2, H - F - 0.2, Dp - 1.75), mats.whitewash, 0, (H + F) / 2 - 0.1, -0.85, 0, w); // the room itself
-    put(new THREE.PlaneGeometry(W - 0.7, H - F - 0.3), dusk, 0, (H + F) / 2, Dp / 2 - 1.66, 0, w);
-    for (const s of [-1, 1]) put(box(0.4, H - F, 1.9), mats.whitewash, s * (W / 2 - 0.2), (H + F) / 2, Dp / 2 - 1.2, 0, w);
-    put(box(W - 0.4, 0.3, 1.6), mats.whitewash, 0, F + 0.1, Dp / 2 - 1.1, 0, w);
-    for (const i of [-1, 0, 1]) { put(kit.arched(0, 0, 0.1, 1.9, 3.5, 0.15), mats.whitewash, i * 3.2, F + 1.05, Dp / 2 - 0.02, 0, w); put(box(2.35, 0.13, 0.4), mats.stone, i * 3.2, F + 0.98, Dp / 2 + 0.04, 0, w); }
+    put(kit.wallWith(W, H - F, T, ARCHES.map((u) => [e * u, 1.05, 1.9, 3.5])), mats.whitewash, 0, F, Dp / 2 - T, 0, w);
+    put(kit.wallWith(Dp - 2 * T, H - F, T, [[-e * 2.32, 1.05, 1.5, 3.3]]), mats.whitewash, e * (W / 2 - T), F, 0, (e * Math.PI) / 2, w); // an arch at the end of the passage too
+    put(kit.wallWith(W, H - F, T, ARCHES.map((u) => [-e * u, 2.5, 0.95, 1.9])), mats.whitewash, 0, F, T - Dp / 2, Math.PI, w);
+    put(box(W - 2 * T, H - F, back + Dp / 2 - T - 0.24), dusk, 0, (H + F) / 2, (back - Dp / 2 + T + 0.24) / 2, 0, w); // the rooms: dark behind the little windows, violet along the passage
+    put(box(W - 0.2, 0.12, Dp / 2 - back), dusk, 0, H - 0.05, (Dp / 2 + back) / 2 - 0.1, 0, w);
+    put(box(W - 0.2, 0.3, Dp / 2 - back), mats.whitewash, 0, F + 0.1, (Dp / 2 + back) / 2 - 0.1, 0, w);
+    for (const u of ARCHES) {
+      put(kit.arched(0, 0, 0.1, 1.9, 3.5, 0.15), mats.whitewash, e * u, F + 1.05, Dp / 2 - 0.02, 0, w); put(box(2.35, 0.13, 0.4), mats.stone, e * u, F + 0.98, Dp / 2 + 0.04, 0, w);
+      put(box(1.25, 0.1, 0.3), mats.stone, e * u, F + 2.45, -Dp / 2 - 0.02, 0, w);
+    }
+    put(kit.arched(0, 0, 0.1, 1.5, 3.3, 0.15), mats.whitewash, e * (W / 2 - 0.02), F + 1.05, 2.32, (e * Math.PI) / 2, w); put(box(0.4, 0.13, 1.95), mats.stone, e * (W / 2 + 0.04), F + 0.98, 2.32, 0, w);
     put(box(W + 0.55, 0.3, Dp + 0.55), mats.stone, 0, H + 0.15, 0, 0, w);
     for (const s of [-1, 1]) { put(box(W + 0.2, 0.75, 0.32), mats.whitewash, 0, H + 0.67, s * (Dp / 2 - 0.06), 0, w); put(box(0.32, 0.75, Dp - 0.44), mats.whitewash, s * (W / 2 - 0.06), H + 0.67, 0, 0, w); }
-    put(box(W + 0.34, 0.1, 0.46), mats.stone, 0, H + 1.09, Dp / 2 - 0.06, 0, w);
-    const at = (x: number, z: number) => { const p = new THREE.Vector3(x, 0, z).applyMatrix4(new THREE.Matrix4().makeRotationY(-e * 0.16)).add(w.position).applyMatrix4(new THREE.Matrix4().makeRotationY(HOUSE.turn)); return [HOUSE.x + p.x, HOUSE.z + p.z]; };
+    for (const s of [-1, 1]) put(box(W + 0.34, 0.1, 0.46), mats.stone, 0, H + 1.09, s * (Dp / 2 - 0.06), 0, w);
+    put(box(0.46, 0.1, Dp - 0.58), mats.stone, e * (W / 2 - 0.06), H + 1.09, 0, 0, w);
+    const at = (x: number, z: number) => { const p = new THREE.Vector3(x, 0, z).applyMatrix4(new THREE.Matrix4().makeRotationY(TILT)).add(w.position).applyMatrix4(new THREE.Matrix4().makeRotationY(HOUSE.turn)); return [HOUSE.x + p.x, HOUSE.z + p.z]; };
     for (const z of [-Dp / 2 + 1.4, 0, Dp / 2 - 1.4]) { const [ax, az] = at(-W / 2 + 1.4, z), [bx, bz] = at(W / 2 - 1.4, z); kit.segs.push({ ax, az, bx, bz, r: 1.75 }); }
   }
 

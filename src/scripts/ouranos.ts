@@ -1715,10 +1715,12 @@ function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
   };
 }
 type Meadow = { on: Ground; rnd: () => number; spot: () => readonly [number, number]; height: Height; /** Room for the middle of a drift. */ drift: (x: number, z: number) => boolean; /** Room for one flower. */ one: (x: number, z: number) => boolean };
+/** On a bridge's deck, or on the stones that lead to it. */
+const atBridge = (x: number, z: number) => linkEdge(x, z) < 0.12 || bridgeEdge(x, z) > -0.5;
 const HOME_MEADOW: Meadow = {
   on: HOME_GROUND, rnd: rand, spot: () => somewhere(), height: groundH,
-  drift: (x, z) => !(Math.hypot(x, z) < COL_R + 4 || edge(x, z) < 3 || isPath(x, z) || inHall(x, z, 2)),
-  one: (x, z) => !(edge(x, z) < 0.6 || isPath(x, z) || inHall(x, z, 1) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)),
+  drift: (x, z) => !(Math.hypot(x, z) < COL_R + 4 || edge(x, z) < 3 || isPath(x, z) || inHall(x, z, 2) || atBridge(x, z)),
+  one: (x, z) => !(edge(x, z) < 0.6 || isPath(x, z) || inHall(x, z, 1) || atBridge(x, z) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)),
 };
 /** Wild flowers: a stem and a five-petalled head, gathered in drifts of one kind. */
 function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
@@ -2531,6 +2533,16 @@ export function start(data: Shown<Work>) {
     for (const w of [courtWater, domeWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
   };
 
+  const around: Kit["around"] = (centre, size) => {
+    const target = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(0.1, 900, target);
+    const off = flyers.filter((f) => f.visible), dark = shadowOnly.filter((o) => !o.visible);
+    for (const f of off) f.visible = false; for (const o of dark) o.visible = true;
+    cam.position.copy(centre); scene.add(cam); cam.updateMatrixWorld(true);
+    renderer.shadowMap.needsUpdate = true; cam.update(renderer, scene); renderer.shadowMap.needsUpdate = true;
+    scene.remove(cam); for (const f of off) f.visible = true; for (const o of dark) o.visible = false;
+    return target.texture;
+  };
+
   /* player */
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos2") || "null"); } catch { return null; } })();
   const pos = new THREE.Vector3(saved?.x ?? 0, EYE, saved?.z ?? 56);
@@ -2807,7 +2819,7 @@ export function start(data: Shown<Work>) {
     goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
-  const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock() });
+  const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper() });
   const busy = () => hud.shown || reader.shown;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
@@ -2815,7 +2827,7 @@ export function start(data: Shown<Work>) {
     const { makeFar } = await import("./ouranos/far");
     const land = await makeFar({
       scene, fancy, sun: SUN_DIR, segs, circs, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
-      shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, reshade: () => { renderer.shadowMap.needsUpdate = true; },
+      shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
       grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     }, { baked: !params.has("raw") });
     far = land;
@@ -3002,8 +3014,9 @@ export function start(data: Shown<Work>) {
     if (started && !near.away && !busy()) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
     hud.tick(!started || near.away || busy());
-    const b = far?.readable; // the book on its lectern, when the visitor stands before it and looks its way
-    reader.offer(!!b && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75, !started || near.away || busy());
+    // the book on its lectern, or the letter, when the visitor stands before it and looks its way
+    const read = far?.readables.find((b) => Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
+    reader.offer(read?.kind ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
     opening?.update(performance.now() / 1000, dt);
@@ -3031,6 +3044,7 @@ export function start(data: Shown<Work>) {
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
+      stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
       turn: (by: number) => { yaw += by; }, counted: () => count.peek(), opening: () => opening?.state(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
       map() {

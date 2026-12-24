@@ -9,6 +9,7 @@ import { roomLit } from "./baked";
 import { BRIDGES } from "./bridges";
 import { farGround, HOUSE, land, LIBRARY, MID } from "./far-map";
 import type { Kit } from "./kit";
+import type { Readable } from "./reader";
 import { landTop, landUnder } from "./land";
 import { nextFrame } from "./scanned";
 
@@ -140,6 +141,35 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   const W_IN = 2 * IN * HALF, W_OUT = 2 * OUT * HALF, inner = pointed(4.8, 3.2, GLASS.spring, 11.75), outer = pointed(GLASS.w, GLASS.sill, GLASS.spring, GLASS.tip);
   const lace = mergeGeometries(LACE.map(({ p, r }) => rope(p.map(([x, y]) => [x, y + GLASS.sill] as Pt), 0, r, 6)))!, paneShape = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, y)));
   const pane = new THREE.ShapeGeometry(paneShape).rotateY(Math.PI); { const p = pane.attributes.position, uv = pane.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / GLASS.w + 0.5, (p.getY(i) - GLASS.sill) / TALL); }
+  const frostPane = pane.clone().rotateY(Math.PI), within = { value: null as THREE.CubeTexture | null }, lit = { value: 0 };
+  /**
+   * Frosted glass, seen from outside: the room behind it, bent and blurred, in the window's own colour. The room is a picture taken
+   * once from its middle, so the windows look the same from across the clouds as from the garden, and shift as one walks by.
+   */
+  const frosted = (k: number) => {
+    const [deep, light] = HUES[k], m = new THREE.MeshStandardMaterial({ map: glass, color: 0xffffff, roughness: 0.38, envMapIntensity: 0.7 });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { tWithin: within, uLit: lit });
+      sh.vertexShader = "varying vec3 vPane;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPane = (modelMatrix * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = `varying vec3 vPane; uniform samplerCube tWithin; uniform float uLit;
+        ` + sh.fragmentShader.replace("#include <map_pars_fragment>", `#include <map_pars_fragment>
+        // a soft blur: rings of samples from a small version of the picture, the nearer ones counting for more
+        float softLace(vec2 uv) { float s = textureLod(map, uv, 4.0).r * 2.0, w = 2.0; for (int i = 0; i < 12; i++) { float a = float(i) * 2.4, r = 0.011 * sqrt(float(i) + 1.0), k = exp(-r * r * 900.0); s += k * textureLod(map, uv + r * vec2(cos(a), sin(a)), 4.0).r; w += k; } return s / w; }
+        vec3 softRoom(vec3 d) { vec3 u = normalize(cross(d, vec3(0.0, 1.0, 0.03))), v = cross(u, d), s = vec3(0.0); float w = 0.0; for (int i = 0; i < 14; i++) { float a = float(i) * 2.4, r = 0.085 * sqrt(float(i)), k = exp(-r * r * 9.0); s += k * min(textureLod(tWithin, d + r * (cos(a) * u + sin(a) * v), 3.0).rgb, vec3(4.0)); w += k; } return s / w; }`)
+        .replace("#include <map_fragment>", `
+          float lace = smoothstep(0.1, 0.72, softLace(vMapUv));
+          diffuseColor.rgb = mix(${v3(deep)}, ${v3(light)}, 0.45) * mix(0.1, 0.3, lace);`)
+        .replace("#include <emissivemap_fragment>", `{
+          vec3 d = normalize(vPane - cameraPosition), n = normalize(vec3(vPane.x - ${X.toFixed(2)}, 0.0, vPane.z - ${Z.toFixed(2)}));
+          d = normalize(mix(d, -n, 0.45)); // the glass bends the view towards the room
+          vec3 q = vPane - vec3(${X.toFixed(2)}, ${(Y + 6.2).toFixed(2)}, ${Z.toFixed(2)}); float b = dot(q, d);
+          vec3 room = softRoom(normalize(q + d * (-b + sqrt(max(0.0, b * b - dot(q, q) + 130.0)))));
+          totalEmissiveRadiance += mix(vec3(0.5), room, uLit) * mix(${v3(deep)}, ${v3(light)}, 0.35 + 0.65 * lace) * mix(0.35, 1.0, lace) * ${(1.15 * Math.sqrt(GAIN[k])).toFixed(2)} + ${v3(deep)} * 0.12 * lace;
+        }`);
+    };
+    m.customProgramCacheKey = () => "frosted" + k;
+    return m;
+  };
   for (let k = 1; k < 8; k++) {
     const s = side(g, k), o = side(out, k), [deep, light] = HUES[k];
     put(s, slab(W_IN + 0.1, TOP + 0.25, IN, IN + 0.18, inner), violet);
@@ -150,11 +180,12 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     put(o, slab(W_OUT, TOP + 1.0, OUT - 0.5, OUT, outer, -1.2), mats.whitewash);
     put(o, loft(outer, OUT - 0.02, pointed(4.7, GLASS.sill - 0.2, GLASS.spring, GLASS.tip + 0.42), OUT + 0.05), mats.stone);
     put(o, rope(pointed(5.0, GLASS.spring - 0.3, GLASS.spring, GLASS.tip + 0.68), OUT + 0.06, 0.1), mats.stone); put(o, box(5.3, 0.2, 0.5), mats.stone, 0, GLASS.sill - 0.22, OUT + 0.05);
-    // the glass: bright from within; from outside a glimmer of its colour
-    const glazed = nm(`pane${k}`, new THREE.MeshBasicMaterial({ map: glass, side: THREE.DoubleSide }));
-    glazed.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `float l = texture2D(map, vMapUv).r; diffuseColor.rgb = mix(${v3(deep)}, ${v3(light)}, smoothstep(0.35, 0.95, l)) * smoothstep(0.0, 0.5, l) * (gl_FrontFacing ? ${(GAIN[k] * 1.25).toFixed(2)} : 0.42);`); };
+    // the glass, as it is seen from within; outside it is frosted
+    const glazed = nm(`pane${k}`, new THREE.MeshBasicMaterial({ map: glass }));
+    glazed.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `float l = texture2D(map, vMapUv).r; diffuseColor.rgb = mix(${v3(deep)}, ${v3(light)}, smoothstep(0.35, 0.95, l)) * smoothstep(0.0, 0.5, l) * ${(GAIN[k] * 1.25).toFixed(2)};`); };
     glazed.customProgramCacheKey = () => "pane" + k;
     const p = put(s, pane, glazed, 0, 0, GLASS.at); p.userData.pane = true;
+    put(o, frostPane, frosted(k), 0, 0, GLASS.at + 0.03).receiveShadow = true;
     // its stone lace, dark against the light and stained by it
     const stained = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(deep[0] * 0.5 + 0.1, deep[1] * 0.4 + 0.05, deep[2] * 0.4 + 0.05), roughness: 0.9, emissive: new THREE.Color().setRGB(deep[0], deep[1], deep[2]), emissiveIntensity: 0.16 + 0.12 * GAIN[k] });
     put(s, lace, roomLit(stained, GLOW), 0, 0, GLASS.at - 0.07).userData.lace = true;
@@ -276,6 +307,7 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   const stand = spot(0, -3.55); put(stand, box(0.62, 0.07, 0.5), walnut, 0, 0.035, 0); put(stand, new THREE.CylinderGeometry(0.055, 0.1, 0.92, 16), walnut, 0, 0.52, 0);
   const slope = new THREE.Group(); slope.position.set(0, 1.03, 0); slope.rotation.x = 0.5; stand.add(slope); put(slope, box(0.86, 0.045, 0.6), walnut); put(slope, box(0.86, 0.06, 0.04), walnut, 0, 0.045, 0.29);
   slope.add(openBook(kit, loose)); seat(0, -3.55, 0.42);
+  const letterAt = new THREE.Vector3();
   // the reading corner: sofa, lamp and rug from "Library", 2009
   const nook = spot(4.05, -3.55, -2.35), cloth2 = sunny(nm("quilt", new THREE.MeshStandardMaterial({ map: quilt(kit, "#c4642c", "#8a2f1c", "#e0a04a"), roughness: 0.95 }))), base = sunny(nm("sofabase", new THREE.MeshStandardMaterial({ map: quilt(kit, "#3a3a5c", "#25223f", "#7c4a5c"), roughness: 0.95 })));
   put(nook, box(2.3, 0.34, 0.9), base, 0, 0.25, -0.9); put(nook, box(2.06, 0.18, 0.78), cloth2, 0, 0.5, -0.84);
@@ -284,7 +316,10 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   put(nook, box(2.9, 0.014, 2.0), sunny(nm("rug", new THREE.MeshStandardMaterial({ map: rug(kit), roughness: 1 }))), 0, 0.009, 0.75);
   { const l = new THREE.Group(); l.position.set(1.62, 0, -0.95); nook.add(l); for (let i = 0; i < 3; i++) { const f = new THREE.Group(); f.rotation.y = (i * Math.PI * 2) / 3; l.add(f); const q = put(f, box(0.045, 0.05, 0.36), oak, 0, 0.06, 0.15); q.rotation.x = 0.28; } put(l, new THREE.CylinderGeometry(0.022, 0.03, 1.6, 12), oak, 0, 0.88, 0); put(l, new THREE.CylinderGeometry(0.26, 0.33, 0.4, 32, 1, true), sunny(nm("shade", new THREE.MeshStandardMaterial({ color: 0x4f9a72, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x1d4a30, emissiveIntensity: 0.5 }))), 0, 1.78, 0); put(l, new THREE.SphereGeometry(0.035, 12, 8), brass, 0, 1.99, 0); }
   { const c = Math.cos(-2.35), n = Math.sin(-2.35), at = (x: number, z: number) => [X + 4.05 + x * c + z * n, Z - 3.55 - x * n + z * c], [ax, az] = at(-0.85, -0.95), [bx, bz] = at(0.85, -0.95), [lx, lz] = at(1.62, -0.95); kit.segs.push({ ax, az, bx, bz, r: 0.42 }); kit.circs.push({ x: lx, z: lz, r: 0.12 }); }
-  { const t = new THREE.Group(); t.position.set(-1.62, 0, -0.85); nook.add(t); put(t, new THREE.CylinderGeometry(0.27, 0.27, 0.035, 32), walnut, 0, 0.55, 0); put(t, new THREE.CylinderGeometry(0.03, 0.03, 0.52, 12), walnut, 0, 0.27, 0); put(t, new THREE.CylinderGeometry(0.17, 0.2, 0.03, 24), walnut, 0, 0.02, 0); [[0.32, 0.05, 0x8f3a26], [0.28, 0.04, 0x3f5f78], [0.25, 0.045, 0xc98a3a]].reduce((y, [w, h, c], i) => { prop(t, box(w, h, w * 0.7), loose(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })), 0, y + h / 2, 0, i * 0.4); return y + h; }, 0.568); }
+  { const t = new THREE.Group(); t.position.set(-1.62, 0, -0.85); nook.add(t); put(t, new THREE.CylinderGeometry(0.27, 0.27, 0.035, 32), walnut, 0, 0.55, 0); put(t, new THREE.CylinderGeometry(0.03, 0.03, 0.52, 12), walnut, 0, 0.27, 0); put(t, new THREE.CylinderGeometry(0.17, 0.2, 0.03, 24), walnut, 0, 0.02, 0); [[0.32, 0.05, 0x8f3a26], [0.28, 0.04, 0x3f5f78], [0.25, 0.045, 0xc98a3a]].reduce((y, [w, h, c], i) => { prop(t, box(w, h, w * 0.7), loose(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })), 0, y + h / 2, 0, i * 0.4); return y + h; }, 0.568);
+    // a letter, unfolded once and left on the books: its creases still hold it off them
+    const l = new THREE.Group(); l.position.set(0.02, 0.704, 0.01); l.rotation.y = 0.5; t.add(l); prop(l, foldedSheet(0.17, 0.25), loose(new THREE.MeshStandardMaterial({ color: 0xffffff, map: writing(kit), roughness: 0.95, side: THREE.DoubleSide })));
+    prop(l, new THREE.CylinderGeometry(0.014, 0.016, 0.005, 20), loose(new THREE.MeshStandardMaterial({ color: 0x9c241f, roughness: 0.45 })), 0.04, 0.014, 0.112); t.updateWorldMatrix(true, false); letterAt.copy(g.worldToLocal(l.getWorldPosition(new THREE.Vector3()))); }
   // on top of the north shelves, a thick blue book tied shut with a red ribbon
   { const q = spot(1.7, -(IN - 0.24), 0.3); q.position.y = F + 2.67; prop(q, box(0.44, 0.13, 0.32), loose(new THREE.MeshStandardMaterial({ color: 0x24406e, roughness: 0.6 })), 0, 0.065, 0); const red = loose(new THREE.MeshStandardMaterial({ color: 0xb02a22, roughness: 0.7 })); prop(q, box(0.035, 0.137, 0.328), red, 0, 0.066, 0); prop(q, box(0.448, 0.137, 0.035), red, 0, 0.066, 0); for (const e of [-1, 1]) { const b = prop(q, new THREE.TorusGeometry(0.05, 0.011, 8, 20), red, e * 0.05, 0.15, 0); b.rotation.set(1.2, 0, e * 0.4); } }
   await nextFrame();
@@ -303,8 +338,14 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     /** How the eye settles in the room: its deep colours are lifted, and the glare by the windows held back. */
     eye: "1.6 / sqrt(max(dot(irradiance, vec3(0.333)), 0.05))",
     indoors: (x: number, z: number) => Math.max(Math.abs(x - X), Math.abs(z - Z), (Math.abs(x - X) + Math.abs(z - Z)) * Math.SQRT1_2) < IN + 0.4,
-    /** Something to be read here: where it lies, how high, and from how near. */
-    readable: { x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 },
+    /** What can be read here: where it lies, how high, and from how near. The letter comes first, as it takes a closer look. */
+    readables: [{ kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
+    /** Take the picture that the frosted windows show. Call it once the room has its light. */
+    frost() {
+      const was = room.visible; room.visible = true; shade.visible = false;
+      within.value = kit.around(new THREE.Vector3(X, Y + 6.2, Z), 128); lit.value = 1;
+      room.visible = was; shade.visible = !was;
+    },
     update(t: number, cam: THREE.Vector3) {
       const near = Math.hypot(cam.x - X, cam.z - Z) < 70;
       if (near !== room.visible || !seen) { room.visible = near; shade.visible = !near; if (near && !seen) kit.reshade(); seen ||= near; }
@@ -469,4 +510,20 @@ function islandModel(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.M
   q.clear(); for (const [m, list] of by) q.add(new THREE.Mesh(mergeGeometries(list)!, m));
   q.rotation.y = -0.3;
   return q;
+}
+
+/** A sheet of paper with two creases, lying not quite flat. The top of its writing is towards -z. */
+function foldedSheet(w: number, d: number) {
+  const o = new THREE.PlaneGeometry(w, d, 1, 12).rotateX(-Math.PI / 2), p = o.attributes.position;
+  for (let i = 0; i < p.count; i++) { const v = p.getZ(i) / d + 0.5, k = Math.abs(((v * 3) % 1) - 0.5) * 2; p.setY(i, 0.003 + (v < 1 / 3 ? 0.028 * (1 - v * 3) ** 1.6 : v > 2 / 3 ? 0.012 * (v * 3 - 2) : 0) + 0.0015 * k); }
+  o.computeVertexNormals(); return o;
+}
+/** Lines of handwriting, too small to read from the sofa. */
+function writing(kit: Kit) {
+  return kit.picture(256, (c, D) => {
+    const r = kit.dice(77); c.fillStyle = "#ecdcb6"; c.fillRect(0, 0, D, D);
+    c.strokeStyle = "rgba(38,42,84,0.8)"; c.lineWidth = 1.5;
+    for (let j = 0; j < 17; j++) { const y = 24 + j * 12.4, end = j % 6 === 5 ? 110 + r() * 60 : 226 - r() * 14; let x = 28; while (x < end) { const w = 8 + r() * 22; c.beginPath(); c.moveTo(x, y); for (let u = 0; u < w; u += 2.6) c.lineTo(x + u, y - r() * 5 + 1.5); c.stroke(); x += w + 5; } }
+    c.fillStyle = "rgba(120,80,36,0.18)"; for (const y of [D / 3, (2 * D) / 3]) c.fillRect(0, y - 1.5, D, 3);
+  });
 }

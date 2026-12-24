@@ -93,6 +93,63 @@
   from = "/mobile*"
   to = "/"
   status = 301
+# The first web copy of The Magician's Castle had other chapters; its links go to the nearest one in the book as it is now.
+[[redirects]]
+  from = "/magicians-castle/magicians-castle.html"
+  to = "/magicians-castle"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/00-introduction.html"
+  to = "/magicians-castle/introduction"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/01-foundations.html"
+  to = "/magicians-castle/the-ground-of-being"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/02-the-castle.html"
+  to = "/magicians-castle/the-castle"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/03-the-magician.html"
+  to = "/magicians-castle/the-castle"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/04-the-unconscious.html"
+  to = "/magicians-castle/the-theatre"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/05-shared-avatars.html"
+  to = "/magicians-castle/cathedrals"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/06a-navigation-chaos-vs-order.html"
+  to = "/magicians-castle/navigation"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/06b-navigation-active-imagination-methods.html"
+  to = "/magicians-castle/active-imagination"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/06c-navigation-case-studies.html"
+  to = "/magicians-castle/fertile-domains"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/07-immortality.html"
+  to = "/magicians-castle"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/08-apocalypse.html"
+  to = "/magicians-castle/apocalypse"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/09-real-world-outcomes.html"
+  to = "/magicians-castle"
+  status = 301
+[[redirects]]
+  from = "/magicians-castle/10-bibliography.html"
+  to = "/magicians-castle"
+  status = 301
 # Old image links (shared on social media) go to the stored originals.
 [[redirects]]
   from = "/images/*"

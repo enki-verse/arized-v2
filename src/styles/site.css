@@ -479,3 +479,23 @@ body.viewer .main { max-width: none; padding: 0; }
   .picked { break-inside: avoid; margin-bottom: 12mm; }
   .picked img { max-height: 190mm; box-shadow: none; }
 }
+
+/* The Magician's Castle, the book */
+.castle { max-width: 720px; }
+.castle h2:not(:first-child) { margin-top: 56px; }
+.castle p { margin: 0 0 1.1em; }
+.castle figure { margin: 40px 0; }
+.castle figure img { display: block; width: auto; max-width: min(100%, 560px); height: auto; margin: 0 auto; }
+.castle figcaption, .castle .plate { margin: 14px 0 28px; text-align: center; font-size: 0.9rem; color: var(--muted); }
+.castle sup { line-height: 0; } .castle sup a { padding: 0 3px; text-decoration: none; }
+.castle .notes { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 0.92rem; line-height: 1.7; }
+.castle-turn { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; max-width: 720px; margin: 56px auto 0; padding-top: 24px; border-top: 1px solid var(--line); font-family: var(--serif); }
+.castle-turn a { color: var(--ink); text-decoration: none; } .castle-turn a:hover { color: var(--brown); }
+.castle-turn a:last-child { text-align: right; } .castle-turn a:nth-child(2) { text-align: center; }
+.castle-turn span { display: block; font: 500 11px var(--label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.castle-front { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: clamp(28px, 6vw, 80px); max-width: 900px; margin: 0 auto; align-items: center; }
+.castle-front img { width: 100%; height: auto; border-radius: 4px; box-shadow: var(--shadow-lg); }
+.castle-front ol { margin: 0 0 28px; padding: 0; list-style: none; }
+.castle-front li a { display: block; padding: 9px 0; border-bottom: 1px solid var(--line); font: 400 1.15rem var(--serif); color: var(--ink); text-decoration: none; }
+.castle-front li a:hover { color: var(--brown); }
+@media (max-width: 720px) { .castle-front { grid-template-columns: 1fr; } .castle-front img { max-width: 300px; margin: 0 auto; } }

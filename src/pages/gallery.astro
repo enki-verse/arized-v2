@@ -1,4 +1,5 @@
 ---
+import { PRINTED } from "../lib/book";
 import { hangNow } from "../lib/data";
 import { hanging, missed, packs, plan } from "../lib/ouranos";
 import { asset } from "../lib/asset";
@@ -26,7 +27,7 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
     <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/hang" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500&family=La+Belle+Aurore&display=swap" rel="stylesheet" />
     <style is:global>
       :root { --gold: #DAA520; --brown: #8B4513; --cream: #FDFCF8; --ink: #2C1810; }
       * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -143,7 +144,7 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       body.touch .book-call { bottom: max(170px, calc(env(safe-area-inset-bottom) + 150px)); }
       .book { position: fixed; inset: 0; z-index: 18; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 8, 20, 0.6); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
       .book.show { opacity: 1; visibility: visible; }
-      .book-card { position: relative; display: flex; flex-direction: column; width: min(760px, 100%); height: min(900px, calc(100dvh - 32px)); background: #f7edd8; color: #2c1d14; border-radius: 10px; box-shadow: 0 24px 80px rgba(0,0,0,0.5); overflow: hidden; }
+      .book-card { position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(760px, 100%); height: min(900px, calc(100dvh - 32px)); background: #f7edd8; color: #2c1d14; border-radius: 10px; box-shadow: 0 24px 80px rgba(0,0,0,0.5); }
       .book-top { display: flex; align-items: center; gap: 12px; padding: 12px 66px 12px 20px; border-bottom: 1px solid #dccbaa; }
       .book-top select { flex: 1; min-width: 0; min-height: 40px; padding: 6px 8px; font: 400 1rem "Playfair Display", Georgia, serif; color: inherit; background: transparent; border: 0; cursor: pointer; }
       .book-text { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 28px clamp(20px, 7vw, 76px) 48px; font: 400 1.06rem/1.72 Georgia, "Times New Roman", serif; outline: none; user-select: text; -webkit-user-select: text; }
@@ -153,6 +154,21 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .book-text :is(p, ul, ol, blockquote, table) { margin: 0 0 1.05em; } .book-text :is(ul, ol) { padding-left: 1.3em; } .book-text a { color: #8b3a1c; overflow-wrap: anywhere; }
       .book-text blockquote { padding-left: 1.1em; border-left: 2px solid #b98a3c; font-style: italic; } .book-text hr { border: 0; border-top: 1px solid #d3bf98; margin: 2em 25%; }
       .book-text table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9rem; } .book-text :is(td, th) { padding: 6px 10px; border: 1px solid #d3bf98; text-align: left; vertical-align: top; }
+      .book-text figure { margin: 1.8em 0; } .book-text figure img { display: block; margin: 0 auto; max-width: min(100%, 480px); max-height: 70dvh; width: auto; height: auto; mix-blend-mode: multiply; }
+      .book-text :is(figcaption, .plate) { margin: 0.8em 0 1.6em; text-align: center; font-size: 0.88rem; line-height: 1.5; color: #7a6248; }
+      .book-text sup { line-height: 0; } .book-text sup a { padding: 0 4px; text-decoration: none; } .book-text .notes { margin-top: 2.6em; padding-top: 1.2em; border-top: 1px solid #d3bf98; font-size: 0.9rem; line-height: 1.6; }
+      .page-stage { position: absolute; z-index: 2; perspective: 2600px; perspective-origin: 50% 40%; pointer-events: none; }
+      .page-under { position: absolute; inset: 0; overflow: hidden; background: #f7edd8; } .page-under:empty { display: none; }
+      .page-cast { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(60,34,12,0.5), rgba(60,34,12,0.28) 70%, rgba(60,34,12,0)); }
+      .page-strip { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
+      .page-front, .page-back { position: absolute; inset: 0 auto 0 0; overflow: hidden; background: #f7edd8; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+      .page-back { transform: rotateY(180deg); background: #f1e4c8; } .page-front > i, .page-back > i { position: absolute; inset: 0; background: #4a2c12; opacity: 0; }
+      .letter { position: fixed; inset: 0; z-index: 18; display: flex; justify-content: center; align-items: center; padding: 16px; background: rgba(16, 8, 20, 0.6); opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+      .letter.show { opacity: 1; visibility: visible; }
+      .letter-sheet { position: relative; width: min(640px, 100%); max-height: calc(100dvh - 32px); display: flex; background: linear-gradient(180deg, transparent 33.2%, rgba(120,84,40,0.16) 33.3%, transparent 33.9%, transparent 66.4%, rgba(120,84,40,0.16) 66.6%, transparent 67.2%), #f3e6c6; box-shadow: 0 24px 80px rgba(0,0,0,0.5); border-radius: 2px; transform: rotate(-0.6deg) translateY(16px); transition: transform .5s; }
+      .letter.show .letter-sheet { transform: rotate(-0.6deg); }
+      .letter-text { overflow-y: auto; overscroll-behavior: contain; padding: 58px clamp(24px, 8vw, 68px) 48px; outline: none; color: #2b2f55; font: 400 clamp(1.42rem, 4.6vw, 1.6rem)/1.5 "La Belle Aurore", "Segoe Script", "Bradley Hand", cursive; user-select: text; -webkit-user-select: text; }
+      .letter-text p { margin: 0 0 1em; }
       .book-foot { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid #dccbaa; }
       .book-foot :is(button, a) { font: 500 0.82rem "Space Grotesk", sans-serif; color: inherit; background: #ecdfc2; border: 0; border-radius: 5px; padding: 12px 16px; cursor: pointer; text-decoration: none; text-align: center; }
       .book-foot button:disabled { opacity: 0.4; cursor: default; }
@@ -204,13 +220,19 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       </div>
     </div>
 
-    <button class="book-call" id="bookCall" type="button">Read The Magician’s Castle <kbd>E</kbd></button>
+    <button class="book-call" id="bookCall" type="button"><span id="bookCallSaid">Read The Magician’s Castle</span> <kbd>E</kbd></button>
     <div class="book" id="book" role="dialog" aria-label="The Magician’s Castle, a book by Ari Zed">
       <div class="book-card">
         <div class="book-top"><select id="bookList" aria-label="Chapter"></select></div>
         <button class="map-close" id="bookClose" type="button" aria-label="Close the book">×</button>
         <div class="book-text" id="bookText" tabindex="0"></div>
-        <div class="book-foot"><button type="button" id="bookPrev">‹ Previous</button><a href="/exhibitions" target="_blank">Catalogues</a><button type="button" id="bookNext">Next chapter ›</button></div>
+        <div class="book-foot"><button type="button" id="bookPrev">‹ Previous</button>{PRINTED ? <a href={PRINTED.href} target="_blank" rel="noopener">{PRINTED.label}</a> : <a href="/exhibitions" target="_blank">Catalogues</a>}<button type="button" id="bookNext">Next chapter ›</button></div>
+      </div>
+    </div>
+    <div class="letter" id="letter" role="dialog" aria-label="A letter from Ari Zed">
+      <div class="letter-sheet">
+        <button class="map-close" id="letterClose" type="button" aria-label="Fold the letter up again">×</button>
+        <div class="letter-text" id="letterText" tabindex="0"></div>
       </div>
     </div>
     <div class="intro" id="intro">

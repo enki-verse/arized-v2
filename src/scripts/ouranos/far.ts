@@ -71,6 +71,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await light();
+  library.frost();
 
   return {
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
@@ -79,7 +80,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     paved: (x: number, z: number) => offPath(x, z) < 0 || bridgeEdge(x, z) > 0,
     indoors: library.indoors,
     walks: walks(),
-    readable: library.readable,
+    readables: library.readables,
     update(t: number, cam: THREE.Vector3) {
       grass(cam);
       for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
@@ -255,7 +256,7 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   }
   // a pair of old pines beside the house, and one by the library, to give them their scale
   const by = (cx: number, cz: number, a: number, d: number, s: number) => { const x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (farEdge(x, z) > 3) { put(pine, x, z, s); spots.push([x, z]); } };
-  by(HOUSE.x, HOUSE.z, HOUSE.turn + 1.75, 29, 1.5); by(HOUSE.x, HOUSE.z, HOUSE.turn - 1.9, 28, 1.35); by(LIBRARY.x, LIBRARY.z, 2.2, 17.5, 1.3); by(LIBRARY.x, LIBRARY.z, -1.25, 18, 1.15);
+  by(HOUSE.x, HOUSE.z, HOUSE.turn + 2.25, 31, 1.5); by(HOUSE.x, HOUSE.z, HOUSE.turn - 2.4, 31, 1.35); by(LIBRARY.x, LIBRARY.z, 2.2, 17.5, 1.3); by(LIBRARY.x, LIBRARY.z, -1.25, 18, 1.15);
   for (const [x, z] of spots) kit.circs.push({ x, z, r: 0.7 });
   // the row of little round bushes along the house's terrace, as Ari painted it
   for (let i = -9; i <= 9; i++) {

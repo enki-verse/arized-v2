@@ -34,6 +34,8 @@ export type Kit = {
   boulders: (ms: THREE.Matrix4[], cs: THREE.Color[]) => Promise<unknown>;
   /** The first island's ground, for the model of it in the library. */
   homeGround: Height;
+  /** A picture of everything around a point, for glass and water: taken once, without what moves. */
+  around: (centre: THREE.Vector3, size: number) => THREE.CubeTexture;
   /** Draw the sun's shadows again, once something that throws one has come or gone. */
   reshade: () => void;
   /** Where things grow, for the light bake. */

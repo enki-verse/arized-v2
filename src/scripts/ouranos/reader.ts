@@ -1,74 +1,84 @@
 /*
- * The Magician's Castle, open on the lectern in Vatel's library. The words come from the site's own pages of the book
- * (public/magicians-castle), one chapter at a time, so there is a single copy to look after.
+ * What can be read in Vatel's library: The Magician's Castle, open on the lectern, and a letter that lies elsewhere in the room.
+ * The words come from the site's own pages of the book (src/pages/magicians-castle), one chapter at a time, so there is a single
+ * copy to look after. The introduction there holds two more things: `data-story`, Ari's own story, which here is the letter,
+ * and `data-site`, said only on the site. The lectern leaves both out.
  */
-const CHAPTERS: [file: string, title: string][] = [
-  ["00-introduction", "Introduction"], ["01-foundations", "Foundations"], ["02-the-castle", "The Castle"], ["03-the-magician", "The Magician and Avatars"], ["04-the-unconscious", "The Unconscious"],
-  ["05-shared-avatars", "Shared Avatars"], ["06a-navigation-chaos-vs-order", "Navigation: Chaos and Order"], ["06b-navigation-active-imagination-methods", "Navigation: Active Imagination"], ["06c-navigation-case-studies", "Navigation: Case Studies"],
-  ["07-immortality", "Immortality"], ["08-apocalypse", "Apocalypse"], ["09-real-world-outcomes", "Real-World Outcomes"], ["10-bibliography", "Bibliography"],
-];
-const page = (n: number) => `/magicians-castle/${CHAPTERS[n][0]}.html`;
-const KEPT = new Set("P H1 H2 H3 H4 UL OL LI BLOCKQUOTE EM STRONG I B A HR BR SUP SUB TABLE THEAD TBODY TR TH TD".split(" ")), LEFT = new Set(["STYLE", "SCRIPT", "SVG", "svg", "BUTTON", "INPUT", "TEMPLATE"]), KEY = "ouranos-book";
+import { CHAPTERS, chapterUrl } from "../../lib/book";
+import { turnPage } from "./page-turn";
+
+export type Readable = { kind: "book" | "letter"; x: number; y: number; z: number; near: number };
+const KEY = "ouranos-book2"; // a new edition starts at its beginning
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function makeReader(o: { onOpen: () => void; onClose: () => void }) {
-  const panel = $("book"), text = $("bookText"), list = $<HTMLSelectElement>("bookList"), prev = $<HTMLButtonElement>("bookPrev"), next = $<HTMLButtonElement>("bookNext"), call = $<HTMLButtonElement>("bookCall");
-  let at = -1, near = false, asked = 0;
+export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void }) {
+  const panel = $("book"), text = $("bookText"), list = $<HTMLSelectElement>("bookList"), prev = $<HTMLButtonElement>("bookPrev"), next = $<HTMLButtonElement>("bookNext"), call = $<HTMLButtonElement>("bookCall"), say = $("bookCallSaid");
+  const letter = $("letter"), sheet = $("letterText");
+  let at = -1, near: Readable["kind"] | null = null, asked = 0, stop = () => {};
   CHAPTERS.forEach(([, title], i) => list.add(new Option(title, String(i))));
 
-  /** Only the words and their simplest dress: the export's own scripts, icons and styles stay behind. */
-  const copy = (from: Node, to: Node) => {
-    for (const n of from.childNodes) {
-      if (n.nodeType === Node.TEXT_NODE) { to.appendChild(document.createTextNode(n.nodeValue!)); continue; }
-      if (!(n instanceof Element) || LEFT.has(n.tagName) || n.classList.contains("header")) continue;
-      if (!KEPT.has(n.tagName)) { copy(n, to); continue; }
-      const c = document.createElement(n.tagName);
-      if (n.tagName === "A") {
-        const href = n.getAttribute("href") ?? "", k = CHAPTERS.findIndex(([f]) => href.startsWith(f));
-        if (k >= 0) { c.setAttribute("href", page(k)); c.addEventListener("click", (e) => { e.preventDefault(); void turn(k); }); }
-        else if (/^https?:/.test(href)) { c.setAttribute("href", href); c.setAttribute("target", "_blank"); c.setAttribute("rel", "noopener"); }
-      }
-      copy(n, c); to.appendChild(c);
-    }
+  const chapter = async (n: number) => {
+    const r = await fetch(chapterUrl(CHAPTERS[n][0])); if (!r.ok) throw new Error(String(r.status));
+    const from = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("chapter");
+    if (!from) throw new Error("no words");
+    return from;
+  };
+  const leaf = (n: number, from: HTMLElement) => {
+    const a = document.createElement("article"), h = document.createElement("h1"); h.textContent = CHAPTERS[n][1]; a.append(h);
+    from.querySelectorAll("[data-site], [data-story]").forEach((e) => e.remove());
+    from.querySelectorAll("img").forEach((i) => i.removeAttribute("loading")); // so that a turning page brings its pictures with it
+    a.append(...from.childNodes); return a;
+  };
+  const sorry = (n: number) => {
+    const p = document.createElement("p"), l = document.createElement("a"); l.href = chapterUrl(CHAPTERS[n][0]); l.target = "_blank"; l.textContent = "Open it on its own page";
+    p.append("This would not open here. ", l, "."); return p;
   };
   const keep = () => { try { if (at >= 0) localStorage.setItem(KEY, JSON.stringify([at, text.scrollTop / Math.max(1, text.scrollHeight)])); } catch { /* private browsing */ } };
   const turn = async (n: number, down = 0) => {
-    const mine = ++asked;
+    const mine = ++asked, was = at;
     at = n; list.value = String(n); prev.disabled = n === 0; next.disabled = n === CHAPTERS.length - 1;
     text.setAttribute("aria-busy", "true");
-    try {
-      const r = await fetch(page(n)); if (!r.ok) throw new Error(String(r.status));
-      const from = new DOMParser().parseFromString(await r.text(), "text/html").querySelector(".markdown-preview-sizer");
-      if (mine !== asked) return; // another chapter has been asked for since
-      if (!from) throw new Error("no words");
-      const leaf = document.createElement("article"); copy(from, leaf);
-      // the export often gives the chapter's name twice
-      const [a, b] = leaf.children; if (a && b && /^H/.test(b.tagName) && a.textContent!.trim() === b.textContent!.trim()) b.remove();
-      text.replaceChildren(leaf);
-    } catch {
-      if (mine !== asked) return;
-      const p = document.createElement("p"), l = document.createElement("a"); l.href = page(n); l.target = "_blank"; l.textContent = "Open it on its own page";
-      p.append("This chapter would not open here. ", l, "."); text.replaceChildren(p);
-    }
-    text.removeAttribute("aria-busy"); text.scrollTop = down * text.scrollHeight; keep();
+    let page: HTMLElement;
+    try { page = leaf(n, await chapter(n)); } catch { page = sorry(n); }
+    if (mine !== asked) return; // another chapter has been asked for since
+    stop(); text.removeAttribute("aria-busy");
+    const fill = () => { text.replaceChildren(page); text.scrollTop = down * text.scrollHeight; };
+    if (was < 0 || was === n || o.calm() || !panel.classList.contains("show")) fill();
+    else { o.rustle(); stop = turnPage(text, n > was, fill); }
+    keep();
   };
+  /** The letter: Ari's own story, from the introduction. */
+  const unfold = async () => {
+    if (sheet.querySelector("[data-story]")) return;
+    try { sheet.replaceChildren(...(await chapter(0)).querySelectorAll("[data-story]")); } catch { sheet.replaceChildren(sorry(0)); }
+  };
+  const shown = () => panel.classList.contains("show") || letter.classList.contains("show");
   const open = () => {
-    if (panel.classList.contains("show")) return;
-    panel.classList.add("show"); call.classList.remove("show"); o.onOpen();
+    if (shown() || !near) return;
+    call.classList.remove("show"); o.onOpen();
+    if (near === "letter") { o.rustle(); void unfold(); letter.classList.add("show"); sheet.focus({ preventScroll: true }); return; }
+    panel.classList.add("show");
     if (at < 0) { let [n, down] = [0, 0]; try { [n, down] = JSON.parse(localStorage.getItem(KEY) ?? "[0,0]"); } catch { /* start at the beginning */ } void turn(CHAPTERS[n] ? n : 0, down || 0); }
     text.focus({ preventScroll: true });
   };
-  const shut = () => { if (!panel.classList.contains("show")) return; keep(); panel.classList.remove("show"); (document.activeElement as HTMLElement | null)?.blur(); o.onClose(); };
+  const shut = () => { if (!shown()) return; if (panel.classList.contains("show")) keep(); stop(); panel.classList.remove("show"); letter.classList.remove("show"); (document.activeElement as HTMLElement | null)?.blur(); o.onClose(); };
   list.addEventListener("change", () => void turn(+list.value));
   prev.addEventListener("click", () => void turn(at - 1)); next.addEventListener("click", () => void turn(at + 1));
-  $("bookClose").addEventListener("click", shut); call.addEventListener("click", open);
-  panel.addEventListener("click", (e) => { if (e.target === panel) shut(); });
+  text.addEventListener("click", (e) => { // a note at the foot of the chapter, and back
+    const a = (e.target as Element).closest?.('a[href^="#"]'); if (!a) return;
+    e.preventDefault(); text.querySelector(`[id="${a.getAttribute("href")!.slice(1)}"]`)?.scrollIntoView({ block: "center", behavior: o.calm() ? "auto" : "smooth" });
+  });
+  $("bookClose").addEventListener("click", shut); $("letterClose").addEventListener("click", shut); call.addEventListener("click", open);
+  for (const p of [panel, letter]) p.addEventListener("click", (e) => { if (e.target === p) shut(); });
   addEventListener("pagehide", () => { if (panel.classList.contains("show")) keep(); });
   return {
     open, shut,
-    /** Whether the visitor stands before the book; `busy` while something else fills the screen. */
-    offer(here: boolean, busy: boolean) { near = here; call.classList.toggle("show", here && !busy); },
-    get near() { return near; },
-    get shown() { return panel.classList.contains("show"); },
+    /** What the visitor stands before, if anything; `busy` while something else fills the screen. */
+    offer(what: Readable["kind"] | null, busy: boolean) {
+      if (what && what !== near) say.textContent = what === "book" ? "Read The Magician’s Castle" : "Read the letter";
+      near = what; call.classList.toggle("show", !!what && !busy);
+    },
+    get near() { return near !== null; },
+    get shown() { return shown(); },
   };
 }
