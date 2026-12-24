@@ -5,7 +5,7 @@ const mob = !!process.env.MOBILE, W = mob ? 390 : 1280, H = mob ? 844 : 800;
 const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
 const p = await (await b.newContext({ viewport: { width: W, height: H }, isMobile: mob, hasTouch: mob })).newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-await p.goto("http://localhost:4321/gallery?shot" + (process.env.RAW ? "&nobake" : ""), { waitUntil: "load" });
+await p.goto("http://localhost:4321/gallery?shot" + (process.env.RAW ? "&raw" : ""), { waitUntil: "load" });
 await p.waitForFunction(() => window.__ouranos); await Promise.race([p.evaluate(() => window.__ouranos.ready), p.waitForTimeout(40000)]);
 if (process.env.MAP) {
   await p.setViewportSize({ width: 1000, height: 1000 }); await p.waitForTimeout(800);
@@ -13,7 +13,7 @@ if (process.env.MAP) {
   writeFileSync("/tmp/o/map.png", Buffer.from((await p.evaluate(() => document.querySelector("canvas").toDataURL("image/png"))).split(",")[1], "base64"));
   await b.close(); process.exit();
 }
-const spots = { arrival: [0, 56], court: [0, 37], rotunda: [0, 6], eastEnd: [42, 27], eastRoom2: [24, 27.4], westEnd: [-42, 27], chapel: [0, -57], westTholos: [-57, -15], eastTholos: [57, -15], westLook: [-108, 37.5], eastLook: [86, -80], behind: [0, -20] };
+const spots = { arrival: [0, 56], court: [0, 37], rotunda: [0, 6], eastEnd: [42, 27], eastRoom2: [24, 27.4], westEnd: [-42, 27], chapel: [0, -57], westTholos: [-57, -15], eastTholos: [57, -15], westLook: [-108, 37.5], eastLook: [86, -80], behind: [0, -20], houseDoor: [-35.6, -184.8], library: [80, -186], westMeadows: [-166, -51], ridge: [-146, -106], northPath: [18, -217] };
 console.log("no way:", await p.evaluate((s) => { const k = Object.keys(s), bad = []; for (const a of k) for (const c of k) if (a < c) { const r = window.__ouranos.route(s[a], s[c]); if (!r) bad.push(a + " > " + c); } return bad; }, spots));
 console.log("cut off:", JSON.stringify((await p.evaluate(() => window.__ouranos.islands())).slice(1).map((s) => s.map((q) => q.map((v) => +v.toFixed(1))))));
 const stops = await p.evaluate(() => window.__ouranos.stops());

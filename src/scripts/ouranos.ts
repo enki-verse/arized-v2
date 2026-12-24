@@ -13,6 +13,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { HallPlan } from "../lib/hang";
 import { hangWall, mid } from "../lib/wall";
+import { makeReader } from "./ouranos/reader";
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
@@ -28,8 +29,12 @@ import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
-import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
-import { applyBake, exportForBake, groundLight, groundLit, loadLight } from "./ouranos/baked";
+import { atOnce, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/scanned";
+import { splitShadow } from "./ouranos/sunmap";
+import type { Far } from "./ouranos/far";
+import type { Kit } from "./ouranos/kit";
+import { bridgeEdge, BRIDGES, linkEdge } from "./ouranos/bridges";
+import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
@@ -196,10 +201,23 @@ function chapelFloor(x: number, z: number) {
   if (dx > 3.5 || dz < -3.5 || dz > 6.4 || (dz > 3.5 && dx > 1.7)) return 0;
   return dz > 3.7 ? 0.12 * smooth(6.4, 5.8, dz) : 0.12 + 0.18 * smooth(3.7, 3.2, dz);
 }
-/** Where the walker stands: the ground, or a floor. */
+/** The second land across the clouds, once it is built. */
+let far: Far | null = null;
+/** Where the walker stands: the ground, a floor, a bridge, or the second land. */
 function walkH(x: number, z: number) {
   const f = hallFloor(x, z);
-  return f >= 0 ? f : groundH(x, z) + chapelFloor(x, z);
+  if (f >= 0) return f;
+  const there = far?.floor(x, z) ?? null;
+  if (there !== null && edge(x, z) < 0) return there;
+  return Math.max(groundH(x, z) + chapelFloor(x, z), there ?? -Infinity);
+}
+/** Metres to the nearest drop, wherever the walker is: this land, the bridges, or the other land. */
+const brink = (x: number, z: number) => (far ? Math.max(edge(x, z), far.edge(x, z)) : edge(x, z));
+/** Which way leads back from the drop. */
+function safe(x: number, z: number) {
+  if (edge(x, z) >= brink(x, z)) return inland(x, z);
+  const e = 0.35, a = brink(x + e, z) - brink(x - e, z), b = brink(x, z + e) - brink(x, z - e), l = Math.hypot(a, b) || 1;
+  return [a / l, b / l];
 }
 /** Height of the ground: a flat heart for the buildings, a rolling meadow, hills rising to golden cliffs at the rim. */
 function groundH(x: number, z: number) {
@@ -217,6 +235,7 @@ function groundH(x: number, z: number) {
   }
   // the lookouts at the headlands' tips are level too
   for (const l of LOOKOUTS) { const d = Math.hypot(x - l.x, z - l.z); if (d < 14) h = h + (3 - h) * (1 - smooth(5, 15, d)); }
+  for (const b of BRIDGES) { const d = Math.hypot(x - b.a[0], z - b.a[1]); if (d < 8 && h < b.ya) h += (b.ya - 0.03 - h) * (1 - smooth(2.6, 8, d)); } // and up to the foot of each bridge
   return h;
 }
 /** Centre lines of the winding walk to the chapel and the walks to the belvederes. */
@@ -1311,20 +1330,26 @@ function makeBoulders(scene: THREE.Scene) {
     if (Math.abs(x) < 9 && z > 36) { rand(); rand(); rand(); rand(); continue; } // keep the avenue clear
     ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
     cs.push(new THREE.Color(1.35, 1.35, 1.35).multiplyScalar(0.9 + rand() * 0.35)); // the scans are dark, damp rock; ours sits in the sun
+    if (linkEdge(x, z) < 0.5 || bridgeEdge(x, z) > -0.4) { ms[ms.length - 1].elements[13] -= 4; continue; } // in the way of a bridge: laid under the turf
     if (big) { circs.push({ x, z, r: s * 1.1 }); blobAt(new THREE.Vector3(x, y, z), s * 3.4); }
   }
   PLANTED.rock = ms;
-  // three scanned boulders, each scaled to about two units across
+  texWaits.push(setBoulders(scene, ms, cs));
+}
+/** Stones and flowers, too small to make out from across the clouds: drawn only from their own land and close to it. */
+const small: { o: THREE.Object3D; on: Ground }[] = [];
+/** Three scanned boulders, each scaled to about two units across, take turns at these places. */
+function setBoulders(scene: THREE.Scene, ms: THREE.Matrix4[], cs: THREE.Color[], on: Ground = HOME_GROUND) {
   const size = [1.35, 1.6, 1.0];
-  texWaits.push(loadMeshes("scan-rocks").then((geos) => {
+  return loadMeshes("scan-rocks").then((geos) => {
     for (let k = 0; k < 3; k++) {
       const mine = ms.map((_, i) => i).filter((i) => i % 3 === k);
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
       mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
       im.castShadow = im.receiveShadow = true;
-      scene.add(im);
+      scene.add(im); small.push({ o: im, on });
     }
-  }));
+  });
 }
 
 const foliageTime = { value: 0 };
@@ -1432,28 +1457,29 @@ function makeBlobs(scene: THREE.Scene) {
   im.renderOrder = 1;
   scene.add(im);
 }
-/** Flagstones laid over every walk, court and plaza, in running bond. */
-function makePaving(scene: THREE.Scene) {
+type Height = (x: number, z: number) => number;
+/** Lays flagstones on uneven ground: single ones, and rounds about a point. */
+function makeMason(height: Height, rnd: () => number, skip: (x: number, z: number) => boolean) {
   const SW = 0.9, SD = 0.6;
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
   const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), qy = new THREE.Quaternion();
   const lay = (x: number, z: number, turn: number, w: number, d: number, sink = 0) => {
     const e = 0.3;
-    nrm.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize();
-    q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, turn + (rand() - 0.5) * 0.02));
-    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) + 0.012 - sink, z), q, new THREE.Vector3(w - 0.03 - rand() * 0.02, 1, d - 0.03 - rand() * 0.02)));
-    const l = 0.68 + rand() * 0.2;
-    cs.push(new THREE.Color().setRGB(l, l * (0.8 + rand() * 0.05), l * (0.58 + rand() * 0.08)));
+    nrm.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
+    q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, turn + (rnd() - 0.5) * 0.02));
+    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.012 - sink, z), q, new THREE.Vector3(w - 0.03 - rnd() * 0.02, 1, d - 0.03 - rnd() * 0.02)));
+    const l = 0.68 + rnd() * 0.2;
+    cs.push(new THREE.Color().setRGB(l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)));
   };
   // rounds of stone, about the rotunda, belvederes, chapel and lookouts: every stone is cut to a wedge, so the joints stay even
   const cut = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[] };
   const wedge = (cx: number, cz: number, a: number, r: number, span: number, d: number) => {
-    const slip = (rand() - 0.5) * 0.02, ga = 0.03 + rand() * 0.02, gd = 0.03 + rand() * 0.02, l = 0.68 + rand() * 0.2;
-    const tone = [l, l * (0.8 + rand() * 0.05), l * (0.58 + rand() * 0.08)];
+    const slip = (rnd() - 0.5) * 0.02, ga = 0.03 + rnd() * 0.02, gd = 0.03 + rnd() * 0.02, l = 0.68 + rnd() * 0.2;
+    const tone = [l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)];
     const ri = Math.max(0, r - d / 2 + gd / 2), ro = r + d / 2 - gd / 2, n = Math.max(2, Math.ceil(span / 0.12));
     const at = (rr: number, i: number, y: number) => {
       const t = a + slip / 4 + (i / n - 0.5) * Math.max(0, span - ga / Math.max(rr, 0.15)), x = cx + Math.sin(t) * rr, z = cz + Math.cos(t) * rr;
-      return new THREE.Vector3(x, groundH(x, z) + y, z);
+      return new THREE.Vector3(x, height(x, z) + y, z);
     };
     const TOP = 0.042, LOW = -0.03, e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
     const quad = (p: THREE.Vector3, q: THREE.Vector3, s: THREE.Vector3, t: THREE.Vector3) => {
@@ -1474,10 +1500,15 @@ function makePaving(scene: THREE.Scene) {
       const r = r0 + (k + 0.5) * d, n = Math.max(3, Math.round((2 * Math.PI * r) / SW));
       for (let i = 0; i < n; i++) {
         const a = ((i + (k % 2) / 2) / n) * Math.PI * 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-        if (!inCourt(x, z) && !inHall(x, z, 0.4)) wedge(cx, cz, a, r, (2 * Math.PI) / n, d);
+        if (!skip(x, z)) wedge(cx, cz, a, r, (2 * Math.PI) / n, d);
       }
     }
   };
+  return { SW, SD, ms, cs, cut, lay, round };
+}
+/** Flagstones laid over every walk, court and plaza, in running bond. */
+function makePaving(scene: THREE.Scene) {
+  const { SW, SD, ms, cs, cut, lay, round } = makeMason(groundH, rand, (x, z) => inCourt(x, z) || inHall(x, z, 0.4));
   const R_PLAZA = COL_R + 2.3, R_THOLOS = 5.25, R_CHAPEL = 7;
   round(0, 0, COL_R + 1.05, R_PLAZA);
   for (const sx of [-1, 1]) round(sx * THOLOS.x, THOLOS.z, 4.05, R_THOLOS);
@@ -1506,15 +1537,6 @@ function makePaving(scene: THREE.Scene) {
   walk((u) => [windX(u), u], -COL_R, -52, 1.7);
   for (const sx of [-1, 1]) walk((u) => [sx * u, walkZ(u)], COL_R, THOLOS.x - 2, 1.6);
   for (const w of HEADLAND_WALKS) walk((u) => { const i = Math.min(w.length - 2, Math.max(0, Math.floor(u * 4))), t = u * 4 - i; return [w[i][0] + (w[i + 1][0] - w[i][0]) * t, w[i][1] + (w[i + 1][1] - w[i][1]) * t]; }, 0, (w.length - 2) / 4, WALK_HALF);
-  const grain = canvasTex(128, (g, S) => {
-    const nz = tileNoise(91, 64);
-    const img = g.createImageData(S, S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const v = 215 + 40 * nz(i / S, j / S, 8, 4);
-      const k = (j * S + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, v); img.data[k + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-  });
   // the fountain court: laid with large limestone slabs (a photo scan), on a surface that follows the ground
   {
     const [x0, x1, z0, z1] = COURT;
@@ -1532,15 +1554,29 @@ function makePaving(scene: THREE.Scene) {
     court.userData.area = "court";
     scene.add(court);
   }
-  const flag = (vertexColors: boolean) => groundLit(surfaceDetail(new THREE.MeshStandardMaterial({ roughness: 0.9, map: grain, vertexColors }), "plaster"));
+  scene.add(...pavingMeshes(ms, cs, cut));
+}
+let grainCache: THREE.Texture | null = null;
+/** What a mason has laid, as meshes: cut wedges in one piece, squared stones as instances. */
+function pavingMeshes(ms: THREE.Matrix4[], cs: THREE.Color[], cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] }, on: Ground = HOME_GROUND) {
+  const grain = grainCache ??= canvasTex(128, (g, S) => {
+    const nz = tileNoise(91, 64);
+    const img = g.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const v = 215 + 40 * nz(i / S, j / S, 8, 4);
+      const k = (j * S + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, v); img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  const flag = (vertexColors: boolean) => groundLit(surfaceDetail(new THREE.MeshStandardMaterial({ roughness: 0.9, map: grain, vertexColors }), "plaster"), on);
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   const wedges = new THREE.BufferGeometry();
   for (const [name, list, size] of [["position", cut.pos, 3], ["normal", cut.nor, 3], ["uv", cut.uv, 2], ["color", cut.col, 3]] as const) wedges.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  const rounds = new THREE.Mesh(wedges, flag(true)); rounds.receiveShadow = true; scene.add(rounds);
+  const rounds = new THREE.Mesh(wedges, flag(true)); rounds.receiveShadow = true;
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 1), flag(false), ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.receiveShadow = true;
-  scene.add(im);
+  return [rounds, im];
 }
 /** Wind for real-geometry plants: tips sway, roots stay put. */
 function swayMaterial(m: THREE.MeshStandardMaterial, amount: number, heightRef: number) {
@@ -1617,50 +1653,76 @@ function grassClump(blades: number) {
  * Meadow grass in 8 m tiles. Each tile's clumps are shuffled, so drawing only the first part of the list
  * thins it evenly: full density close by, a sparse scatter far away.
  */
-function makeGrass(scene: THREE.Scene, perM2: number, blades: number, near: number) {
+type Field = {
+  on: Ground; rnd: () => number; reach: number; edge: Height; height: Height;
+  /** No grass here: paving, floors, crags. */
+  bare: (x: number, z: number) => boolean;
+  /** How tall, as a share of the usual. */
+  tall: Height;
+  /** Beyond this many metres none of it is drawn. */
+  gone: number;
+  tint?: (x: number, z: number, c: THREE.Color) => void;
+};
+const HOME_FIELD: Field = {
+  on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: Infinity,
+  bare: (x, z) => Math.hypot(x, z) < COL_R + 2 || isPath(x, z) || linkEdge(x, z) < 0.05 || bridgeEdge(x, z) > -0.5 || inHall(x, z, -1) || circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9),
+  // cropped short around the lookouts, so nothing stands in front of the view
+  tall: (x, z) => LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1),
+};
+/** Sown a tile at a time, so that a second field can grow while the visitor walks about. */
+function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: number, field = HOME_FIELD): Generator<void, (cam: THREE.Vector3) => void> {
+  const { on, rnd, edge, height } = field;
   const geo = grassClump(blades);
-  const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6));
-  const TILE = 10, R = REACH;
+  const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6), on);
+  const TILE = 10, R = field.reach;
   const tiles: { im: THREE.InstancedMesh; x: number; z: number; n: number }[] = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
-  for (let tx = -R; tx < R; tx += TILE) for (let tz = -R; tz < R; tz += TILE) {
+  for (let tx = on.x - R; tx < on.x + R; tx += TILE) for (let tz = on.z - R; tz < on.z + R; tz += TILE) {
     const want = Math.round(TILE * TILE * perM2);
     if (edge(tx + TILE / 2, tz + TILE / 2) < -TILE) continue;
     const pts: [number, number][] = [];
     for (let i = 0; i < want; i++) {
-      const x = tx + rand() * TILE, z = tz + rand() * TILE, r = Math.hypot(x, z);
-      if (r < COL_R + 2 || edge(x, z) < 0.15 || isPath(x, z) || inHall(x, z, -1)) continue;
-      if (circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9)) continue;
+      const x = tx + rnd() * TILE, z = tz + rnd() * TILE;
+      if (edge(x, z) < 0.15 || field.bare(x, z)) continue;
       pts.push([x, z]);
     }
     if (!pts.length) continue;
     const im = new THREE.InstancedMesh(geo, mat, pts.length);
     pts.forEach(([x, z], i) => {
-      const s = 0.7 + rand() * 0.7;
-      // cropped short around the lookouts, so nothing stands in front of the view
-      const crop = LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1);
-      m.compose(v.set(x, groundH(x, z) - 0.02, z), q.setFromEuler(e.set(0, rand() * 6.28, 0)), sc.set(s, s * (0.75 + rand() * 0.5) * crop, s));
+      const s = 0.7 + rnd() * 0.7;
+      m.compose(v.set(x, height(x, z) - 0.02, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), sc.set(s, s * (0.75 + rnd() * 0.5) * field.tall(x, z), s));
       im.setMatrixAt(i, m);
       const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05);
-      const dry = Math.max(0, Math.min(1, groundH(x, z) * 0.08 + patch * 0.5 - 0.15 + (rand() - 0.5) * 0.12));
-      const lush = 0.9 + rand() * 0.15;
-      im.setColorAt(i, c.setRGB((0.92 + dry * 0.38) * lush, (1.0 - dry * 0.06) * lush, (0.8 - dry * 0.3) * lush));
+      const dry = Math.max(0, Math.min(1, height(x, z) * 0.08 + patch * 0.5 - 0.15 + (rnd() - 0.5) * 0.12));
+      const lush = 0.9 + rnd() * 0.15;
+      c.setRGB((0.92 + dry * 0.38) * lush, (1.0 - dry * 0.06) * lush, (0.8 - dry * 0.3) * lush); field.tint?.(x, z, c);
+      im.setColorAt(i, c);
     });
     im.computeBoundingSphere();
     im.receiveShadow = true;
     scene.add(im);
     tiles.push({ im, x: tx + TILE / 2, z: tz + TILE / 2, n: pts.length });
+    yield;
   }
   return (cam: THREE.Vector3) => {
+    const gone = on === HOME_GROUND && edge(cam.x, cam.z) < 0 ? 120 : field.gone;
     for (const t of tiles) {
       const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - TILE * 0.7);
       const f = d < near ? 1 : Math.max(0.1, 1 - (d - near) / (near * 0.9) * 0.9);
       t.im.count = Math.ceil(t.n * f);
+      t.im.visible = d < gone;
     }
   };
 }
+type Meadow = { on: Ground; rnd: () => number; spot: () => readonly [number, number]; height: Height; /** Room for the middle of a drift. */ drift: (x: number, z: number) => boolean; /** Room for one flower. */ one: (x: number, z: number) => boolean };
+const HOME_MEADOW: Meadow = {
+  on: HOME_GROUND, rnd: rand, spot: () => somewhere(), height: groundH,
+  drift: (x, z) => !(Math.hypot(x, z) < COL_R + 4 || edge(x, z) < 3 || isPath(x, z) || inHall(x, z, 2)),
+  one: (x, z) => !(edge(x, z) < 0.6 || isPath(x, z) || inHall(x, z, 1) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)),
+};
 /** Wild flowers: a stem and a five-petalled head, gathered in drifts of one kind. */
-function makeFlowers(scene: THREE.Scene, count: number) {
+function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
+  const { rnd } = meadow;
   const petal = new THREE.Shape();
   petal.moveTo(0, 0); petal.quadraticCurveTo(0.03, 0.03, 0, 0.07); petal.quadraticCurveTo(-0.03, 0.03, 0, 0);
   const parts: THREE.BufferGeometry[] = [];
@@ -1682,32 +1744,33 @@ function makeFlowers(scene: THREE.Scene, count: number) {
   const geo = mergeGeometries(ng)!;
   const nn = geo.attributes.normal as THREE.BufferAttribute;
   for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, 1, 0);
-  const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), 0.05, 0.45));
+  const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), 0.05, 0.45), meadow.on);
   const kinds = [0xc8402e, 0xf4f0e4, 0x6a84cc, 0xe8c23a, 0xa48ac8, 0xe9a0b4];
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [], patches: [number, number][] = [];
   for (let tries = 0; tries < 6000 && ms.length < count; tries++) {
-    const [cx, cz] = somewhere();
-    if (Math.hypot(cx, cz) < COL_R + 4 || edge(cx, cz) < 3 || isPath(cx, cz) || inHall(cx, cz, 2)) continue;
-    const kind = new THREE.Color(kinds[Math.floor(rand() * kinds.length)]);
+    const [cx, cz] = meadow.spot();
+    if (!meadow.drift(cx, cz)) continue;
+    const kind = new THREE.Color(kinds[Math.floor(rnd() * kinds.length)]);
     patches.push([cx, cz]);
-    const n = 15 + Math.floor(rand() * 40), spread = 1.5 + rand() * 2.5;
+    const n = 15 + Math.floor(rnd() * 40), spread = 1.5 + rnd() * 2.5;
     for (let i = 0; i < n && ms.length < count; i++) {
-      const d = spread * Math.sqrt(rand()), b = rand() * Math.PI * 2;
+      const d = spread * Math.sqrt(rnd()), b = rnd() * Math.PI * 2;
       const x = cx + Math.cos(b) * d, z = cz + Math.sin(b) * d;
-      if (edge(x, z) < 0.6 || isPath(x, z) || inHall(x, z, 1) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
-      const s = 1.1 + rand() * 0.6;
-      ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, groundH(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)), new THREE.Vector3(s, s * (0.8 + rand() * 0.5), s)));
-      cs.push(kind.clone().multiplyScalar(0.85 + rand() * 0.2));
+      if (!meadow.one(x, z)) continue;
+      const s = 1.1 + rnd() * 0.6;
+      ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, meadow.height(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6.28, (rnd() - 0.5) * 0.3)), new THREE.Vector3(s, s * (0.8 + rnd() * 0.5), s)));
+      cs.push(kind.clone().multiplyScalar(0.85 + rnd() * 0.2));
     }
   }
   const im = new THREE.InstancedMesh(geo, mat, ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.receiveShadow = true;
-  scene.add(im);
+  scene.add(im); small.push({ o: im, on: meadow.on });
   return patches;
 }
 
 let plantUpdate: (cam: THREE.PerspectiveCamera) => void = () => {};
+let growTrees: Kit["grow"] = () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
 function makePlants(scene: THREE.Scene, fancy: boolean) {
@@ -1756,6 +1819,8 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     circs.push({ x, z, r: 0.6 });
     blobAt(laurel[laurel.length - 1], 2);
   }
+  // one old tree stood where a bridge now lands
+  for (const l of [olive, fig, pine]) for (let i = l.length - 1; i >= 0; i--) { const [x, z] = [l[i].elements[12], l[i].elements[14]]; if (linkEdge(x, z) < 0.6) { l.splice(i, 1); const k = circs.findIndex((c) => Math.hypot(c.x - x, c.z - z) < 0.01); if (k >= 0) circs.splice(k, 1); } }
   // laurels in the court's terracotta pots
   for (const [x, z] of POTS) { plant(laurel, x, z, 0.85, 0.5); }
   const leafMat = (n: string, k: [number, number, number]) => { const m = foliageMaterial(scanTex(n, true), 0.003); m.alphaTest = 0; m.vertexColors = true; m.roughness = 0.5; m.color.setRGB(...k); return m; };
@@ -1774,6 +1839,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     plantScanned(scene, { model: "scan-laurel", ms: laurel, leaf: leafMat("scan-laurel_col", [0.75, 1.0, 0.7]), bark: laurelMat, radius: 1.3 }, fancy ? 22 : 8, fancy ? 45 : 26),
   ]).then((trees) => {
     plantUpdate = (cam) => trees.forEach((t) => t.update(cam));
+    growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
     return async () => { for (const t of trees) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
   });
@@ -1814,6 +1880,8 @@ function makeRocks(scene: THREE.Scene) {
     const m = new THREE.Mesh(tower(h, rb, seed++, 0.8, h * 1.3, true), rockMat);
     const y = -60 + rand() * 50;
     m.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
+    // north is where the second land lies: rocks that would stand in it hang beyond it instead
+    if (m.position.z < 20 && Math.abs(m.position.x + 42) < 215 && m.position.z > -300) m.position.multiply(new THREE.Vector3(1.25, 1, 1)).add(new THREE.Vector3(m.position.x < -42 ? -110 : 110, 0, m.position.z < -120 ? -130 : 0));
     m.rotation.y = rand() * 6;
     scene.add(m);
     rocks.push({ m, y, p: rand() * 6 });
@@ -1892,6 +1960,7 @@ const cloudTime = { value: 0 };
 /** Points along the creature, each with its strength: the light it throws on the clouds around it. */
 const GLOWS = 14, wormGlow = { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -1e4, 0, 0)) };
 function makeClouds(scene: THREE.Scene) {
+  const cards: THREE.Mesh[] = [];
   const tl = new THREE.TextureLoader(), rnd = mulberry32(23);
   const waits: Promise<unknown>[] = [], texes = new Map<string, THREE.Texture>();
   const picture = (name: string) => {
@@ -1957,7 +2026,7 @@ function makeClouds(scene: THREE.Scene) {
     s.position.copy(at); s.position.y += h * (0.5 - CLOUD_BASE);
     s.scale.set(width * (right < 0 ? -1 : 1), h, 1);
     s.lookAt(aim.set(0, s.position.y * 0.6, 0)); // nearly upright, so every base lies level
-    scene.add(s);
+    scene.add(s); cards.push(s);
   };
   const c = new THREE.Vector3(), off = (k: number) => (rnd() - 0.5) * k;
   const ring = (n: number, turn: number, place: (k: number, a: number) => void) => { for (let k = 0; k < n; k++) place(k, ((k + turn + off(0.5)) / n) * Math.PI * 2); };
@@ -1977,6 +2046,17 @@ function makeClouds(scene: THREE.Scene) {
   ring(7, 0.4, (k, a) => stand("low", a, 330 + off(120), 120 + off(90), 90 + rnd() * 80));
   ring(8, 0.1, (k, a) => stand("low", a, 235 + off(60), -120 + off(30), 150 + rnd() * 70));
   cloudsReady = Promise.all(waits);
+  /**
+   * The cards face the middle of the first island. Someone who walks away over a bridge would come to see them from the side, so
+   * from there on they turn to follow where that person stands (never where they look), too slowly to notice.
+   */
+  let lx = 0, lz = 0;
+  return (at: THREE.Vector3) => {
+    const k = THREE.MathUtils.smoothstep(Math.hypot(at.x, at.z), 75, 135), x = at.x * k, z = at.z * k;
+    if (Math.hypot(x - lx, z - lz) < 0.4) return;
+    lx = x; lz = z;
+    for (const s of cards) { s.lookAt(aim.set(x, s.position.y * 0.6, z)); s.renderOrder = -Math.hypot(s.position.x - x, s.position.z - z) / 2000; }
+  };
 }
 
 /* ---------- swifts wheeling over the island ---------- */
@@ -2307,10 +2387,11 @@ export function start(data: Shown<Work>) {
   { const s = Math.min(renderer.capabilities.maxTextureSize, fancy ? 6144 : 3072); sun.shadow.mapSize.set(s, s); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
-    // frame the shadow map tightly around the island as the sun sees it
+    // frame the shadow map tightly around the island as the sun sees it, with a strip of its own for the second land
     const view = new THREE.Matrix4().lookAt(SUN_DIR, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert(), p = new THREE.Vector3(), box = new THREE.Box3();
     for (const q of RIM) for (const y of [-4, Math.hypot(q.x, q.z) < 85 ? 24 : 12]) box.expandByPoint(p.set(q.x, y, q.z).applyMatrix4(view));
-    Object.assign(sun.shadow.camera, { left: box.min.x, right: box.max.x, top: box.max.y, bottom: box.min.y, near: 10, far: 460 });
+    Object.assign(sun.shadow.camera, { near: 10, far: 460 });
+    splitShadow(sun, { left: box.min.x, right: box.max.x, top: box.max.y, bottom: box.min.y }, { left: -237, right: -8, top: 171, bottom: -84 });
   }
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.1;
@@ -2329,11 +2410,11 @@ export function start(data: Shown<Work>) {
   makePaving(scene);
   const treesReady = makePlants(scene, fancy);
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
-  const grass = makeGrass(scene, fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15);
+  const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = atOnce(sowGrass(scene, ...sown));
   const patches = makeFlowers(scene, fancy ? 3500 : 1800);
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
-  makeClouds(scene);
+  const clouds = makeClouds(scene);
   const before = scene.children.length;
   const birds = makeBirds(scene);
   const worm = makeWorm(scene, fancy ? 48 : 28);
@@ -2358,7 +2439,10 @@ export function start(data: Shown<Work>) {
   let begin: () => void;
   const islandUp = new Promise<void>((r) => (begin = r));
   setTimeout(() => begin(), 12000); // on a slow connection, do not keep anyone waiting longer than this
-  islandUp.then(() => { enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos"; });
+  islandUp.then(async () => {
+    if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
+    enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
+  });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => refine());
 
   const half = Math.PI / ROT_SIDES;
@@ -2389,7 +2473,7 @@ export function start(data: Shown<Work>) {
   // light calculated in Blender: `raw` shows the scene without it (and is what gets sent to be baked)
   const baked = params.has("raw") ? Promise.resolve() : Promise.all([
     applyBake(scene, !fancy, chapelIndoors()),
-    loadLight("ground").then((t) => { groundLight.value = t; }),
+    loadLight("ground").then((t) => { HOME_GROUND.light.value = t; }),
   ]).then(() => { renderer.shadowMap.needsUpdate = true; }).catch((e) => console.warn("Ouranos: baked light missing", e));
 
   {
@@ -2455,13 +2539,14 @@ export function start(data: Shown<Work>) {
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
   addEventListener("keydown", (e) => {
-    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") ask.shut(); return; } // typing, not walking
+    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); } return; } // typing, not walking
     keys.add(e.code);
-    if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); }
+    if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); else if (started && reader.near && !busy()) reader.open(); }
     if (!started || e.repeat) return;
+    if (e.code === "Escape") { hud.shut(); reader.shut(); }
+    if (reader.shown) return; // only reading
     if (e.code === "KeyM") { if (hud.shown) hud.shut(); else openMap(); }
     if (e.code === "KeyT") startTour();
-    if (e.code === "Escape") hud.shut();
     if (near.on && e.code === "ArrowRight") onward(1);
     if (near.on && e.code === "ArrowLeft") onward(-1);
   });
@@ -2486,7 +2571,7 @@ export function start(data: Shown<Work>) {
   const knob = joyEl.firstElementChild as HTMLElement;
   const lock = () => { if (!touch) Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {}); }; // refused after Esc: a click then takes hold again
   canvas.addEventListener("pointerdown", (e) => {
-    if (near.away || hud.shown) return;
+    if (near.away || busy()) return;
     if (e.pointerType === "mouse" && !touch) {
       if (!locked) {
         const w = started ? pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) : null;
@@ -2494,6 +2579,7 @@ export function start(data: Shown<Work>) {
         return;
       }
       if (locked && hover) { openWork(hover); return; }
+      if (locked && reader.near) { reader.open(); return; }
     }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
   });
@@ -2634,7 +2720,7 @@ export function start(data: Shown<Work>) {
       return [[x, z], [x - dz / l, z + dx / l], [x + dz / l, z - dx / l]] as P2[];
     })), ...LOOKOUTS.flatMap((l) => ring(l.x, l.z, 3, 8)),
     ...[-1, 1].flatMap((sx) => [...ring(sx * THOLOS.x, THOLOS.z, 3.75, 16), ...ring(sx * THOLOS.x, THOLOS.z, 1.7, 8, Math.PI / 8), ...ring(sx * THOLOS.x, THOLOS.z, 4.9, 16)]),
-  ], segs, circs, walkH, edge);
+  ], segs, circs, walkH, brink);
 
   /* moving from painting to painting: every work in walking order, and a shorter tour of the best stops */
   // Round each room clockwise, so that facing a painting, Next is the one to its right and Previous the one to its left.
@@ -2667,7 +2753,7 @@ export function start(data: Shown<Work>) {
   }
   function startTour() {
     if (tour || !started) return;
-    hud.shut();
+    hud.shut(); reader.shut();
     opening?.own();
     const stops = highlights.map((o) => o.f);
     count.add("tours");
@@ -2687,13 +2773,13 @@ export function start(data: Shown<Work>) {
     url: liveAt, code, scene, eye: (x, z) => walkH(x, z) + EYE,
     me: () => { const p = near.away ? camera.position : pos; return { x: p.x, z: p.z, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) }; },
     look(id) {
-      if (hud.shown || ask.shown) return;
+      if (busy() || ask.shown) return;
       const w = byId(id ?? undefined); stroll = null; tour = null; guided = true;
       if (w) near.go(faceOf(w)!, false); else if (near.on) near.close(false);
       guided = false;
     },
     walkBeside([x, z], facing, by) {
-      if (near.away || hud.shown) return;
+      if (near.away || busy()) return;
       // a loose half circle behind the host, looking the same way
       const a = facing + ((by % 5) - 2) * 0.5, d = 1.9 + (Math.floor(by / 5) % 3) * 0.7, to = nav.stand(x + Math.sin(a) * d, z + Math.cos(a) * d), path = nav.route([pos.x, pos.z], to);
       if (path) stroll = { path, i: 1, steer: true, idle: 0, quiet: true, facing };
@@ -2710,10 +2796,10 @@ export function start(data: Shown<Work>) {
 
   /* the map */
   const places: Place[] = [
-    { name: "Fountain", x: 0, z: 37, look: [0, 0], at: [0, 28] }, { name: "Rotunda", x: 0, z: 6, look: [0, -9], at: [0, 0] },
-    { name: "East gallery", x: 16.5, z: HALL_Z, look: [40, HALL_Z], at: [45, HALL_Z + 2] }, { name: "West gallery", x: -16.5, z: HALL_Z, look: [-40, HALL_Z], at: [-45, HALL_Z + 2] },
-    { name: "Chapel", x: 0, z: -48.5, look: [0, -57], at: [0, -59] }, { name: "West lookout", x: LOOKOUTS[0].x + 2.5, z: LOOKOUTS[0].z - 1, look: [0, 0], at: [-93, 81] },
-    { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [62, -84] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [23, 59] },
+    { name: "Fountain", x: 0, z: 37, look: [0, 0], at: [0, 44.5] }, { name: "Rotunda", x: 0, z: 6, look: [0, -9], at: [0, -22] },
+    { name: "East gallery", x: 16.5, z: HALL_Z, look: [40, HALL_Z], at: [63, 13] }, { name: "West gallery", x: -16.5, z: HALL_Z, look: [-40, HALL_Z], at: [-63, 13] },
+    { name: "Chapel", x: 0, z: -48.5, look: [0, -57], at: [0, -64] }, { name: "West lookout", x: LOOKOUTS[0].x + 2.5, z: LOOKOUTS[0].z - 1, look: [0, 0], at: [-129.5, 58.5] },
+    { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [80.5, -66] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [59.5, 67] },
   ];
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
   const hud = makeHud({
@@ -2721,6 +2807,29 @@ export function start(data: Shown<Work>) {
     goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
+  const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock() });
+  const busy = () => hud.shown || reader.shown;
+  /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
+  const farUp = (async () => {
+    await (shotMode ? treesReady : islandUp.then(() => treesReady));
+    const { makeFar } = await import("./ouranos/far");
+    const land = await makeFar({
+      scene, fancy, sun: SUN_DIR, segs, circs, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
+      shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, reshade: () => { renderer.shadowMap.needsUpdate = true; },
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+    }, { baked: !params.has("raw") });
+    far = land;
+    nav.add(land.walks);
+    renderer.shadowMap.needsUpdate = true;
+    onFar();
+  })().catch((e) => console.error("Ouranos: the second land is missing", e));
+  /** The second land has arrived: put it on the map. */
+  function onFar() {
+    hud.add([
+      { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
+      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] },
+    ]);
+  }
   document.getElementById("mapBtn")!.addEventListener("click", openMap);
   document.getElementById("tourBtn")!.addEventListener("click", startTour);
   document.getElementById("lNext")!.addEventListener("click", () => onward(1));
@@ -2744,7 +2853,7 @@ export function start(data: Shown<Work>) {
     for (let d = 1; d < 45; d += 0.15) {
       ray.ray.at(d, p);
       if (p.y > walkH(p.x, p.z)) continue;
-      if (edge(p.x, p.z) < 1.2 || hidden(d - 0.3)) return;
+      if (brink(p.x, p.z) < 1.2 || hidden(d - 0.3)) return;
       const to = nav.stand(p.x, p.z), path = nav.route([pos.x, pos.z], to);
       if (!path) return;
       opening?.own();
@@ -2795,8 +2904,8 @@ export function start(data: Shown<Work>) {
         const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.35;
         if (d < min && d > 1e-6) { pos.x = c.x + (dx / d) * min; pos.z = c.z + (dz / d) * min; }
       }
-      const d = edge(pos.x, pos.z);
-      if (d < 1.1) { const [a, b] = inland(pos.x, pos.z); pos.x += a * (1.1 - d); pos.z += b * (1.1 - d); }
+      const d = brink(pos.x, pos.z);
+      if (d < 1.1) { const [a, b] = safe(pos.x, pos.z); pos.x += a * (1.1 - d); pos.z += b * (1.1 - d); }
     }
   };
   const t0 = 40;
@@ -2849,6 +2958,7 @@ export function start(data: Shown<Work>) {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     near.update(dt);
+    sky.position.set(camera.position.x, 0, camera.position.z);
     const w = worm(t);
     // a fixed afternoon sun from the south-west: steady, believable shadows (the creature no longer drives the light)
     if (!sunInit) {
@@ -2864,7 +2974,9 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     life(t, camera.position);
-    cloudTime.value = t;
+    far?.update(t, camera.position);
+    for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
+    cloudTime.value = t; clouds(camera.position);
   };
 
   const resize = () => {
@@ -2880,16 +2992,18 @@ export function start(data: Shown<Work>) {
   for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
-    const { x, z } = camera.position, d = Math.hypot(x, z), lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
+    const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_L, HALL_L + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome), height: s(d, 55, 95), ground: hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
   const live = (dt: number) => {
-    if (started && !near.away && !hud.shown) step(dt); // otherwise standing still, looking closely or reading the map
+    if (started && !near.away && !busy()) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
-    hud.tick(!started || near.away || hud.shown);
+    hud.tick(!started || near.away || busy());
+    const b = far?.readable; // the book on its lectern, when the visitor stands before it and looks its way
+    reader.offer(!!b && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
     opening?.update(performance.now() / 1000, dt);
@@ -2898,7 +3012,7 @@ export function start(data: Shown<Work>) {
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
-      ready: Promise.all([ready, baked, treesFine, cloudsReady, ...texWaits]),
+      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
       walk(x: number, z: number, tx: number, tz: number, secs = 60) {
@@ -2924,13 +3038,26 @@ export function start(data: Shown<Work>) {
         c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
         place(40); bakeEnv(); scene.fog = null; sky.visible = false; scene.background = new THREE.Color(0xc9d6ea);
         scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
+        far?.update(40, new THREE.Vector3(-42, 0, -130)); for (const f of flyers) f.visible = false;
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;
       },
       tick(dt: number, show = true) { live(dt); place(40, dt); if (show) draw(); },
       info: () => ({ ...renderer.info.render }),
+      // what the last frame spent its triangles on, heaviest first
+      heavy(n = 14) {
+        const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), out: [string, number][] = [];
+        scene.traverseVisible((ob) => {
+          const m = ob as THREE.InstancedMesh; if (!m.isMesh || (m.frustumCulled && !view.intersectsObject(m))) return;
+          let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area ?? "";
+          const g = m.geometry, k = Math.min(g.drawRange.count, (g.index ?? g.attributes.position).count) / 3 * (m.isInstancedMesh ? m.count : 1);
+          out.push([`${area} ${(m.material as THREE.Material).name ?? ""} ${g.type} x${m.isInstancedMesh ? m.count : 1} @${Math.round(m.position.x)},${Math.round(m.position.z)}`, Math.round(k)]);
+        });
+        const sum = new Map<string, number>(); for (const [k, v] of out) { const key = k.replace(/ x\d+ @.*/, (t) => (v > 3e4 ? t : "")); sum.set(key, (sum.get(key) ?? 0) + v); }
+        return [...sum].sort((a, b) => b[1] - a[1]).slice(0, n);
+      },
       bake: () => exportForBake(scene, PLANTED),
-      render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean; keepShadow?: boolean }) {
+      render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean; keepShadow?: boolean; at?: [number, number, number]; to?: [number, number, number] }) {
         pos.set(o.x ?? pos.x, 0, o.z ?? pos.z); pos.y = walkH(pos.x, pos.z) + (o.y ?? EYE);
         yaw = o.yaw ?? yaw; pitch = o.pitch ?? pitch;
         if (o.fov) { camera.fov = o.fov; camera.updateProjectionMatrix(); }
@@ -2947,6 +3074,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, camera.position); } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },
@@ -2967,7 +3095,7 @@ export function start(data: Shown<Work>) {
     foliageTime.value = t;
     // re-light from the sky as the creature moves (rarely on phones)
     if (t - lastEnv > 60) { lastEnv = t; bakeEnv(); }
-    if (started && !touch && !near.away && !hud.shown && t - lastPick > 0.1) { lastPick = t; showLabel(pick(0, 0)); }
+    if (started && !touch && !near.away && !busy() && t - lastPick > 0.1) { lastPick = t; showLabel(pick(0, 0)); }
     draw();
   });
 }

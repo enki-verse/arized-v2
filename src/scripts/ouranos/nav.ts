@@ -28,13 +28,15 @@ export function makeNav(places: P2[], segs: Seg[], circs: Circ[], height: (x: nu
     return true;
   };
   const far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  let joins: [number, number][][] | null = null; // worked out on first use
-  const graph = () => joins ??= places.map((p, i) => places.flatMap((q, j) => (i !== j && far(p, q) < 26 && clear(p, q) ? [[j, far(p, q)] as [number, number]] : [])));
+  let joins: [number, number][][] = []; // each place's are worked out when a route first comes by
+  const joined = (i: number) => joins[i] ??= places.flatMap((q, j) => (i !== j && far(places[i], q) < 26 && clear(places[i], q) ? [[j, far(places[i], q)] as [number, number]] : []));
+  /** More places to walk between, once they are there. */
+  const add = (more: P2[]) => { places.push(...more); joins = []; };
 
   /** The way from a to b as a list of points, both included; null when there is none. */
   function route(a: P2, b: P2): P2[] | null {
     if (clear(a, b)) return [a, b];
-    const g = graph(), cost = places.map((p) => (far(a, p) < 30 && clear(a, p) ? far(a, p) : Infinity)), from = places.map(() => -1), done = places.map(() => false);
+    const cost = places.map((p) => (far(a, p) < 30 && clear(a, p) ? far(a, p) : Infinity)), from = places.map(() => -1), done = places.map(() => false);
     const out = places.map((p) => (far(b, p) < 30 && clear(p, b) ? far(b, p) : Infinity));
     let best = Infinity, end = -1;
     for (;;) {
@@ -43,7 +45,7 @@ export function makeNav(places: P2[], segs: Seg[], circs: Circ[], height: (x: nu
       if (k < 0 || cost[k] >= best) break;
       done[k] = true;
       if (cost[k] + out[k] < best) { best = cost[k] + out[k]; end = k; }
-      for (const [j, d] of g[k]) if (cost[k] + d < cost[j]) { cost[j] = cost[k] + d; from[j] = k; }
+      for (const [j, d] of joined(k)) if (cost[k] + d < cost[j]) { cost[j] = cost[k] + d; from[j] = k; }
     }
     if (end < 0) return null;
     const path: P2[] = [b];
@@ -64,6 +66,6 @@ export function makeNav(places: P2[], segs: Seg[], circs: Circ[], height: (x: nu
     return [x, z];
   }
   /** For checks: the places in sets that cannot reach each other. */
-  const islands = () => { const g = graph(), seen = new Set<number>(), out: P2[][] = []; places.forEach((_, i) => { if (seen.has(i)) return; const q = [i], set: P2[] = []; seen.add(i); while (q.length) { const k = q.pop()!; set.push(places[k]); for (const [j] of g[k]) if (!seen.has(j)) { seen.add(j); q.push(j); } } out.push(set); }); return out.sort((a, b) => b.length - a.length); };
-  return { route, clear, stand, free, islands };
+  const islands = () => { const seen = new Set<number>(), out: P2[][] = []; places.forEach((_, i) => { if (seen.has(i)) return; const q = [i], set: P2[] = []; seen.add(i); while (q.length) { const k = q.pop()!; set.push(places[k]); for (const [j] of joined(k)) if (!seen.has(j)) { seen.add(j); q.push(j); } } out.push(set); }); return out.sort((a, b) => b.length - a.length); };
+  return { route, add, clear, stand, free, islands };
 }

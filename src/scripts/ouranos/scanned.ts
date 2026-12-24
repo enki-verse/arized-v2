@@ -26,16 +26,16 @@ export async function loadMeshes(name: string, gently = false) {
   g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
   for (const m of meshes) {
     const work = floatGeometry(m.geometry);
-    const geo = gently ? await spread(work) : finish(work);
+    const geo = gently ? await spread(work) : atOnce(work);
     if (gently) await nextFrame();
     out.set(m.name, geo.applyMatrix4(m.matrixWorld));
   }
   return out;
 }
 /* Long jobs are written as generators that pause now and then: run straight through, or a few milliseconds in each frame. */
-const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
-function finish<T>(job: Generator<void, T>): T { let r = job.next(); while (!r.done) r = job.next(); return r.value; }
-async function spread<T>(job: Generator<void, T>): Promise<T> {
+export const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+export function atOnce<T>(job: Generator<void, T>): T { let r = job.next(); while (!r.done) r = job.next(); return r.value; }
+export async function spread<T>(job: Generator<void, T>): Promise<T> {
   for (;;) {
     await nextFrame();
     const until = performance.now() + 4;
@@ -69,51 +69,80 @@ export type ScanTree = { model: string; ms: THREE.Matrix4[]; leaf: THREE.Materia
 /**
  * Plant a scanned tree at each matrix. `hiTo` and `midTo` are the distances where it steps down in weight.
  * The two lighter weights are planted at once. The finest is much the largest file, so it comes when `refine` is called.
+ * `grow` plants more of the same later on, from the pieces already loaded.
  */
-export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number, midTo: number) {
+export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number, midTo: number, lightTo = midTo * 2.4) {
   type Lod = THREE.InstancedMesh[];
-  const lods: Lod[] = [[], [], []];
+  const lods: Lod[] = [[], [], [], []]; // finest, middle, light, and for the far side of the clouds
   let fine = false;
-  const add = (name: string, geo: THREE.BufferGeometry) => {
-    const kind = name.replace(/\d+$/, ""), lod = +name.slice(-1);
+  const add = (name: string, geo: THREE.BufferGeometry, lod = +name.slice(-1)) => {
+    const kind = name.replace(/\d+$/, "");
     const mat = kind === "leaves" ? t.leaf : kind === "twigs" ? t.twigs ?? t.bark : t.bark;
     // the baked crown shade, lifted so that deep leaves stay green rather than black
     const c = geo.attributes.color as THREE.BufferAttribute;
-    if (c) for (let i = 0; i < c.array.length; i++) c.array[i] = 255 * Math.min(1, 0.38 + 0.95 * (c.array[i] / 255));
-    const im = new THREE.InstancedMesh(geo, mat, t.ms.length);
+    if (c && lod < 3) for (let i = 0; i < c.array.length; i++) c.array[i] = 255 * Math.min(1, 0.38 + 0.95 * (c.array[i] / 255));
+    const im = new THREE.InstancedMesh(geo, mat, at.length);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     im.frustumCulled = false; im.receiveShadow = true; im.count = 0;
     scene.add(im);
     lods[lod].push(im);
-    if (lod === 1) {
-      const sh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), t.ms.length);
-      t.ms.forEach((m, i) => sh.setMatrixAt(i, m));
-      sh.castShadow = true; sh.frustumCulled = false;
-      scene.add(sh); shadowOnly.push(sh);
-    }
+    if (lod === 1) { casters.push(geo); shade(geo, t.ms); }
+    if (lod === 2) add(name, kind === "leaves" ? thinned(geo, 5, 2.1) : geo, 3);
   };
-  for (const [name, geo] of await loadMeshes(t.model)) { if (name.startsWith("leaves")) finish(softenNormals(geo)); add(name, geo); }
+  const casters: THREE.BufferGeometry[] = [];
+  const shade = (geo: THREE.BufferGeometry, ms: THREE.Matrix4[]) => {
+    const sh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), ms.length);
+    ms.forEach((m, i) => sh.setMatrixAt(i, m));
+    sh.castShadow = true; sh.frustumCulled = false; sh.visible = false;
+    scene.add(sh); shadowOnly.push(sh);
+  };
+  const place = (m: THREE.Matrix4) => { const p = new THREE.Vector3().setFromMatrixPosition(m), s = m.getMaxScaleOnAxis(); return { m, s: new THREE.Sphere(p.clone().setY(p.y + t.radius * s * 0.8), t.radius * s), p }; };
+  const at = t.ms.map(place);
+  const grow = (ms: THREE.Matrix4[]) => {
+    if (!ms.length) return;
+    at.push(...ms.map(place));
+    for (const im of lods.flat()) { im.dispose(); im.count = 0; im.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(at.length * 16), 16).setUsage(THREE.DynamicDrawUsage); }
+    for (const geo of casters) shade(geo, ms);
+  };
+  for (const [name, geo] of await loadMeshes(t.model)) { if (name.startsWith("leaves")) atOnce(softenNormals(geo)); add(name, geo); }
   const refine = async () => {
     const geos = await loadMeshes(`${t.model}-hi`, true);
     for (const [name, geo] of geos) if (name.startsWith("leaves")) await spread(softenNormals(geo));
     for (const [name, geo] of geos) { await nextFrame(); add(name, geo); }
     fine = true;
   };
-  const at = t.ms.map((m) => { const p = new THREE.Vector3().setFromMatrixPosition(m), s = m.getMaxScaleOnAxis(); return { m, s: new THREE.Sphere(p.clone().setY(p.y + t.radius * s * 0.8), t.radius * s), p }; });
   const fr = new THREE.Frustum(), pv = new THREE.Matrix4();
   const update = (cam: THREE.PerspectiveCamera) => {
     cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const n = [0, 0, 0];
+    const n = [0, 0, 0, 0];
     for (const a of at) {
       if (!fr.intersectsSphere(a.s)) continue;
-      const d = a.p.distanceTo(cam.position), l = d < hiTo && fine ? 0 : d < midTo ? 1 : 2;
+      const d = a.p.distanceTo(cam.position), l = d < hiTo && fine ? 0 : d < midTo ? 1 : d < lightTo ? 2 : 3;
       for (const im of lods[l]) im.setMatrixAt(n[l], a.m);
       n[l]++;
     }
     lods.forEach((ims, l) => { for (const im of ims) { im.count = n[l]; im.visible = n[l] > 0; im.instanceMatrix.needsUpdate = true; } });
   };
-  return { update, refine };
+  return { update, refine, grow };
+}
+/** One leaf in `every`, grown by `by` about its own middle: from far away the crown looks the same. */
+function thinned(g: THREE.BufferGeometry, every: number, by: number) {
+  const ix = g.index!.array, pos = g.attributes.position, to = Array.from({ length: pos.count }, (_, i) => i);
+  const root = (i: number) => { while (to[i] !== i) i = to[i] = to[to[i]]; return i; };
+  for (let i = 0; i < ix.length; i += 3) { const a = root(ix[i]); to[root(ix[i + 1])] = a; to[root(ix[i + 2])] = a; }
+  const leaves = new Map<number, number[]>();
+  for (let i = 0; i < ix.length; i += 3) { const r = root(ix[i]), l = leaves.get(r); if (l) l.push(ix[i], ix[i + 1], ix[i + 2]); else leaves.set(r, [ix[i], ix[i + 1], ix[i + 2]]); }
+  const out = new THREE.BufferGeometry(), index: number[] = [], P = Float32Array.from({ length: pos.count * 3 }, (_, i) => pos.getComponent(Math.floor(i / 3), i % 3)), mid = [0, 0, 0];
+  let n = 0;
+  for (const l of leaves.values()) {
+    if (n++ % every) continue;
+    const own = [...new Set(l)]; index.push(...l);
+    for (let k = 0; k < 3; k++) { mid[k] = own.reduce((s, i) => s + P[i * 3 + k], 0) / own.length; for (const i of own) P[i * 3 + k] = mid[k] + (P[i * 3 + k] - mid[k]) * by; }
+  }
+  for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a);
+  out.setAttribute("position", new THREE.BufferAttribute(P, 3)); out.setIndex(index);
+  return out;
 }
 /** Blend each leaf's own facing with the direction out of the crown, so the canopy shades as a body. */
 function* softenNormals(g: THREE.BufferGeometry): Generator<void, void> {

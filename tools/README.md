@@ -8,7 +8,8 @@ Needs `npm i --no-save playwright-core`, Google Chrome, and Python with Pillow a
 - `PW=<folder with playwright-core> node --experimental-strip-types tools/studio.mjs` (in the repo, after a build) goes through the whole studio desk with the real functions, a throwaway store and a stand-in for Claude: arranging and opening an exhibition, the draft in 3D, recordings, paintings, exhibitions, replies, Publish, and what the build plugin takes in. `tools/desk.mjs` does the lock and enquiries. `tools/letters.mjs` does the letters list, the welcome and sending, against a stand-in for Resend, so nothing is ever really sent.
 - `PW=<folder with playwright-core and miniflare@4> node --experimental-strip-types tools/originals.mjs` does the full-size pictures, with the real worker in front of a stand-in bucket.
 - `node loading.mjs [Mbit/s] [address]` times a phone visit to a built copy on a slow connection.
-- `node walk.mjs` walks every path with real collisions, goes into the chapel, and tries to walk off the edges.
+- `node walk.mjs` walks every path with real collisions on both lands, goes into the chapel and the library, and tries to walk off the edges and over the bridges' parapets.
+- `node library.mjs` jumps to Vatel's library on the map, walks in, reads the book, closes it and comes back after a reload (`MOBILE=1` for a phone).
 - `node tris.mjs '[{"x":0,"z":56,"yaw":0}]'` triangles and draw calls (use `MOBILE=1`; the dev server must be running).
 
 ## Baking the light
@@ -18,7 +19,7 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 1. `python3 -m venv ~/bvenv && ~/bvenv/bin/pip install bpy scipy pillow`
 2. With the dev server running: `node tools/export-bake.mjs /tmp/bake`
 3. Copy `scan-olive.glb`, `scan-fig.glb`, `scan-laurel.glb`, `scan-pine.glb` and `scan-rocks.glb`, as written by `blender/scan_trees.py`, `blender/stone_pine.py` and `blender/scan_rocks.py`, into `/tmp/bake`.
-4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24` (`outer` is the chapel, the two round temples and the lookout benches; `outer`, `ground` and the rotunda are baked at 2048) (about two minutes each on four cores).
+4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24`, and on the second land `<bridges|house|library|study|far-ground>` (`outer` is the chapel, the two round temples and the lookout benches; `outer`, `ground`, `far-ground` and the rotunda are baked at 2048; `study` is the library's room, lit by its coloured windows) (about two minutes each on four cores).
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glbz`.
 
 `/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0).

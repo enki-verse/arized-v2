@@ -9,9 +9,9 @@ const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 page.on("console", m => { if (m.type() === "error" || m.type() === "warning") errors.push(m.text()); });
 await page.goto(url + "/gallery?shot", { waitUntil: "load", timeout: 90000 });
-await page.waitForFunction(() => window.__ouranos, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__ouranos, null, { timeout: 120000 });
 const t0 = Date.now();
-await Promise.race([page.evaluate(() => window.__ouranos.ready), page.waitForTimeout(60000)]);
+await Promise.race([page.evaluate(() => window.__ouranos.ready), page.waitForTimeout(240000)]);
 console.log("textures ready in", Date.now() - t0, "ms");
 for (const [name, v] of Object.entries(views)) {
   const t = Date.now();
