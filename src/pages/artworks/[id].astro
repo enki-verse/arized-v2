@@ -17,7 +17,7 @@ const { art, prev, next } = Astro.props;
 const st = status(art);
 const shows = exhibitionsFor(art);
 const desc = art.description ||
-  `${art.title} (${art.year}), ${art.medium.toLowerCase()}${art.dimensions ? `, ${art.dimensions}` : ""}, by Ari Zed.`;
+  `${[`${art.title}${art.year ? ` (${art.year})` : ""}`, art.medium.toLowerCase(), art.dimensions].filter(Boolean).join(", ")}, by Ari Zed.`;
 const subject = encodeURIComponent(`Enquiry: ${art.title}`);
 ---
 <Base title={art.title} description={desc} image={imageUrl(art.images.large, 1200)} viewer>
@@ -37,8 +37,8 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
 
       <div class="lightbox-info">
         <h1>{art.title}</h1>
-        <p>{art.year}{art.dimensions ? ` · ${art.dimensions}` : ""}</p>
-        <p>{art.medium}</p>
+        {(art.year || art.dimensions) && <p>{[art.year, art.dimensions].filter(Boolean).join(" · ")}</p>}
+        {art.medium && <p>{art.medium}</p>}
         {shows.length > 0 && (
           <p class="lb-shows">{shows.map((e, i) => <>{i > 0 && ", "}<a href={`/exhibitions/${e.id}`}>{e.name}</a></>)}</p>
         )}
@@ -67,6 +67,9 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
           {hanging.has(art.id) && <a class="action-btn" href={`/gallery#${art.id}`}>See it in Ouranos</a>}
           <button class="action-btn" id="hearBtn" type="button" data-work={art.id} hidden></button>
           <button class="action-btn" id="shareBtn" type="button">Share</button>
+          <button class="action-btn" type="button" data-pick={art.id} data-title={art.title} data-thumb={artImage(art, 320)} data-words aria-pressed="false">Add to selection</button>
+          <a class="action-btn" href={`/selection?works=${art.id}`}>Save as PDF</a>
+          <a class="action-btn" href="/selection" id="seePicked" hidden>View selection</a>
         </div>
       </div>
     </div>
@@ -88,6 +91,10 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
 
   <script>
     import { makeVoice } from "../../scripts/voice";
+    import { onPicked, wirePicks } from "../../scripts/selection";
+    wirePicks();
+    onPicked((list) => { const a = document.getElementById("seePicked")!; a.hidden = !list.length; a.textContent = `View selection (${list.length})`; });
+
     const hear = document.getElementById("hearBtn") as HTMLButtonElement;
     makeVoice(hear).at(hear.dataset.work!).then((v) => { if (v?.words) { const d = document.getElementById("hearWords")!; d.hidden = false; d.querySelector("p")!.textContent = v.words; } });
 

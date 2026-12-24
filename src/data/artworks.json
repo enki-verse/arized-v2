@@ -6650,6 +6650,27 @@
       },
       "description": "",
       "dateAdded": "2026-09-04T12:19:05.388Z"
+    },
+    {
+      "id": "we-worship-the-sun",
+      "title": "We worship the sun",
+      "year": 2020,
+      "medium": "",
+      "dimensions": "62 x 50 cm",
+      "price": 0,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [],
+      "available": false,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "images/artworks/thumbnails/we-worship-the-sun-.jpg",
+        "medium": "images/artworks/medium/we-worship-the-sun-.jpg",
+        "large": "images/artworks/large/we-worship-the-sun-.jpg"
+      },
+      "description": "",
+      "dateAdded": "2025-08-28T05:57:07.000Z"
     }
   ]
 }

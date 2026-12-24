@@ -1,0 +1,59 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Selected artworks" description="A selection of artworks by Ari Zed.">
+  <meta slot="head" name="robots" content="noindex" />
+  <style is:global slot="head">@page { margin: 14mm; }</style>
+  <div class="picked-head">
+    <h1>Selected Artworks by Ari Zed</h1>
+    <div class="picked-tools" id="tools" hidden>
+      <button class="btn" type="button" id="print">Save as PDF</button>
+      <label><input type="checkbox" id="prices" /> Show prices</label>
+      <a class="btn ghost" href="/artworks">Back to artworks</a>
+    </div>
+  </div>
+  <div id="works"><p class="center">Loading your selection…</p></div>
+
+  <script>
+    import { picked, setPrices, showPrices } from "../scripts/selection";
+    type Work = { title: string; details: string; price: string; image: string };
+    const box = document.getElementById("works")!, tools = document.getElementById("tools")!;
+    const prices = document.getElementById("prices") as HTMLInputElement, print = document.getElementById("print") as HTMLButtonElement;
+    const say = (text: string) => {
+      const p = document.createElement("p"), a = document.createElement("a");
+      p.className = "center"; a.href = "/artworks"; a.textContent = "Go to the artworks";
+      p.append(text, " ", a, "."); box.replaceChildren(p);
+    };
+    const el = (tag: string, text: string, name = "") => { const n = document.createElement(tag); n.textContent = text; n.className = name; return n; };
+
+    // One painting comes in the address, a whole selection from the visitor's own browser.
+    const asked = new URLSearchParams(location.search).get("works");
+    const ids = asked ? asked.split(",") : picked().map((p) => p.id);
+    const show = () => box.classList.toggle("no-prices", !prices.checked);
+    prices.checked = showPrices(); show();
+    prices.addEventListener("change", () => { setPrices(prices.checked); show(); });
+
+    try {
+      const all = new Map<string, Work>(ids.length ? Object.entries(await (await fetch("/selection-works.json")).json()) : []);
+      const works = ids.map((id) => all.get(id)).filter((w) => w !== undefined);
+      if (!works.length) say("There is nothing in your selection yet.");
+      else {
+        box.replaceChildren(...works.map((w) => {
+          const f = document.createElement("section"), img = document.createElement("img");
+          f.className = "picked"; img.src = w.image; img.alt = w.title;
+          f.append(img, el("h2", w.title), el("p", w.details), el("p", w.price, "picked-price"));
+          return f;
+        }));
+        tools.hidden = false;
+      }
+    } catch { say("Your selection couldn't be loaded. Please try again."); }
+
+    // The browser's print window saves the PDF. Pictures have to arrive first or they come out blank.
+    print.addEventListener("click", async () => {
+      print.disabled = true; print.textContent = "Preparing…";
+      await Promise.allSettled([...box.querySelectorAll("img")].map((i) => i.decode()));
+      print.disabled = false; print.textContent = "Save as PDF";
+      window.print();
+    });
+  </script>
+</Base>
