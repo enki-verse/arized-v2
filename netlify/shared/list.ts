@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Store } from "@netlify/blobs";
 import { personKey, type Letter } from "./desk.ts";
-import { first, firstMail, FROM, LEAVE, NAME, render, REPLY, type Mail, type Post } from "./letters.ts";
+import { first, firstMail, FROM, LEAVE, mayReturn, NAME, render, REPLY, type Mail, type Post } from "./letters.ts";
 
 export const canMail = () => Boolean(process.env.RESEND_API_KEY);
 export const siteUrl = () => (process.env.URL || "https://arized-v2.netlify.app").replace(/^http:(?!\/\/localhost)/, "https:").replace(/\/$/, ""); // Netlify may give its own address as http, and unsubscribe links must be https
@@ -145,13 +145,14 @@ export async function sendAll(store: Store, key: string, count: number): Promise
 
 /* bringing a list across */
 export type Coming = { email: string; name: string; at: number; state: "in" | "left" | "bounced"; left?: number };
-/** Add people from another list. Whoever has left, here or there, stays off, unless they signed up here after leaving there. */
+/** Add people from another list. Whoever has left, here or there, stays off, unless they signed up here after leaving there, or were only marked as gone by an earlier list (see mayReturn). */
 export async function bring(store: Store, list: Coming[]) {
-  const out = { added: 0, already: 0, off: 0 };
+  const out = { added: 0, already: 0, off: 0 }, posts: Post[] = (await Promise.all((await store.list({ prefix: "post/" })).blobs.map((b) => store.get(b.key, { type: "json" })))).filter(Boolean);
   await Promise.all(list.map(async (c) => {
     const key = personKey(c.email), old: Letter | null = await store.get(key, { type: "json" });
     if (c.state === "in") {
-      if (old && isOn(old)) { out.already++; return; } if (old) { out.off++; return; }
+      if (old && isOn(old)) { out.already++; return; } if (old && !mayReturn(old, posts)) { out.off++; return; }
+      if (old) { const { state: _, left: __, ...rest } = old; await store.setJSON(key, { ...rest, name: rest.name || c.name }); out.added++; return; }
       await store.setJSON(key, { at: c.at, name: c.name, email: c.email, from: "Mailchimp", token: randomBytes(16).toString("base64url") }); out.added++; return;
     }
     out.off++; if (old && (!isOn(old) || old.at > (c.left ?? Infinity))) return;

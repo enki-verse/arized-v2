@@ -2,7 +2,7 @@
 import { isEmail } from "../../../netlify/shared/letters";
 import type { Coming } from "../../../netlify/shared/list";
 
-export type Found = { people: Coming[]; never: number; bad: number; unknown: string[] };
+export type Found = { people: Coming[]; never: number; bad: number; unknown: string[]; sheets: { name: string; count: number; kind: string }[] };
 
 export function csv(s: string): Record<string, string>[] {
   const rows: string[][] = [[]]; let cell = "", quoted = false; s = s.replace(/^\uFEFF/, "");
@@ -32,14 +32,16 @@ export async function unzip(b: ArrayBuffer): Promise<{ name: string; text: strin
 }
 const when = (s = "") => { const t = Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(s) ? s.replace(" ", "T") + "Z" : s); return Number.isFinite(t) ? t : undefined; };
 export async function read(files: File[]): Promise<Found> {
-  const sheets: { name: string; text: string }[] = [], got = new Map<string, Coming>(), out: Found = { people: [], never: 0, bad: 0, unknown: [] };
+  const sheets: { name: string; text: string }[] = [], got = new Map<string, Coming>(), out: Found = { people: [], never: 0, bad: 0, unknown: [], sheets: [] };
   for (const f of files) sheets.push(...(/\.zip$/i.test(f.name) ? await unzip(await f.arrayBuffer()) : [{ name: f.name, text: await f.text() }]));
   const rank = { in: 0, bounced: 1, left: 2 };
   for (const { name, text } of sheets) {
     const rows = csv(text), head = rows[0] ?? {}; if (!rows.length) continue;
-    // the kind is in the file's name; the columns say so too, whatever the file has been called since
-    const kind = "unsub_time" in head ? "unsubscribed" : "clean_time" in head ? "cleaned" : /unsubscribed|non-?subscribed|cleaned|subscribed/i.exec(name.split("/").pop()!)?.[0].toLowerCase();
+    // The kind is in the file's name. The columns can't be relied on for it: a file of subscribed people may have an empty column for when they left.
+    const file = name.split("/").pop()!, kind = /unsubscribed|non-?subscribed|cleaned|subscribed/i.exec(file)?.[0].toLowerCase();
+    if (/(^|\/)sms/i.test(name)) continue; // who agreed to text messages, which says nothing about email
     if (!kind || !("email address" in head || "email" in head)) { out.unknown.push(name); continue; }
+    out.sheets.push({ name: file, count: rows.length, kind: kind.startsWith("non") ? "never signed up" : kind === "cleaned" ? "address not working" : kind });
     if (kind.startsWith("non")) { out.never += rows.length; continue; }
     const state = kind === "subscribed" ? "in" : kind === "cleaned" ? "bounced" : "left";
     for (const r of rows) {

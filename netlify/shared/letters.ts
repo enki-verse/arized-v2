@@ -21,6 +21,12 @@ One small favour: hit reply and say hello, or tell me which painting brought you
 
 Ari` } });
 
+/**
+ * Whether someone who is off the list may be put back by a list that says they are subscribed. Only while nobody can have left through an email from here:
+ * they were never sent the welcome, and no letter has gone out. After that, whoever is off stays off.
+ */
+export const mayReturn = (l: { welcomed?: number }, posts: { sent?: unknown }[]) => !l.welcomed && !posts.some((p) => p.sent);
+
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/;
 export const isEmail = (s: unknown): s is string => typeof s === "string" && s.length <= 200 && EMAIL.test(s);
 /** The first name, for a greeting. Anyone can type anything into the sign-up form, so only something that looks like a name is ever put into an email. */

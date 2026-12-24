@@ -1,6 +1,6 @@
 /** Letters: writing and sending them, the welcome for new people, and the list itself. */
 import type { Letter } from "../../../netlify/shared/desk";
-import { NAME, render, type Post } from "../../../netlify/shared/letters";
+import { mayReturn, render, type Post } from "../../../netlify/shared/letters";
 import { imageUrl } from "../../lib/picture";
 import { read, type Found } from "./bring";
 import { $, built, button, choose, desk, el, field, pic, say, send as sendTo, twice, work, type Keyed } from "./ui";
@@ -99,11 +99,13 @@ function persons() {
 }
 function bringing() {
   const box = $("lCome"); if (!found) { box.replaceChildren(); return; }
-  const f = found, by = (s: string) => f.people.filter((p) => p.state === s).length, here = new Map(desk.papers.letters.map((l) => [l.email.toLowerCase(), l])), fresh = f.people.filter((p) => p.state === "in" && !here.has(p.email.toLowerCase())).length;
+  const f = found, by = (s: string) => f.people.filter((p) => p.state === s).length, here = new Map(desk.papers.letters.map((l) => [l.email.toLowerCase(), l])), known = f.people.filter((p) => p.state === "in").map((p) => here.get(p.email.toLowerCase())), fresh = known.filter((l) => !l).length, back = known.filter((l) => l && !on(l) && mayReturn(l, desk.papers.posts)).length;
   const line = (n: number, s: string) => n > 0 && el("li", { textContent: `${n} ${s}` });
   box.replaceChildren(el("div", { className: "paper" }, el("h2", { textContent: f.people.length ? "What's in the file" : "No contacts were found in that file" }), el("ul", {},
-    line(fresh, "to add"), line(by("in") - fresh, "on your list here already, or have left it"), line(by("left"), "unsubscribed, and will stay unsubscribed"), line(by("bounced"), "with an address that stopped working, left off"), line(f.never, "in Mailchimp but never signed up for letters, left off"), line(f.bad, "that could not be read as an email address"),
+    line(fresh, "to add"), line(back, "marked here as not getting letters, though Mailchimp says they're subscribed. They'll be put back on"), line(by("in") - fresh - back, "on your list here already, or have left it"), line(by("left"), "unsubscribed, and will stay unsubscribed"), line(by("bounced"), "with an address that stopped working, left off"), line(f.never, "in Mailchimp but never signed up for letters, left off"), line(f.bad, "that could not be read as an email address"),
     ...f.unknown.map((n) => el("li", { className: "warn", textContent: `“${n}” was left out, because it doesn't say whether its people are subscribed. Use the zip exactly as Mailchimp gave it.` }))),
+    f.sheets.length > 0 && el("p", { className: "sub", textContent: `Read from: ${f.sheets.map((s) => `${s.name} (${s.count}, ${s.kind})`).join("; ")}` }),
+    f.people.length > 0 && !by("in") && el("p", { className: "warn", textContent: "There are no subscribed people in this file, so nobody would be added. Choose the whole zip from Mailchimp, or every file inside it together." }),
     f.people.length > 0 && !by("left") && el("p", { className: "sub", textContent: "No unsubscribed people are in this file. If some have left your Mailchimp list, use the whole zip instead." }),
     el("p", { className: "sub", textContent: "Nobody is emailed when you add them." }),
     el("p", { className: "does" }, f.people.length > 0 && button("Add them", async (b) => {
