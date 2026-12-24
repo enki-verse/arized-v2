@@ -6,6 +6,7 @@ Needs `npm i --no-save playwright-core`, Google Chrome, and Python with Pillow a
 - `./turn.sh` checks that clouds and mist hold still as you turn.
 - `node look.mjs [rotunda|hall|small|wide]` looks closely at a painting with real clicks, taps, pinches and Esc (`MOBILE=1` for a phone); `node look-live.mjs` does it on the running page, with Back and the painting's own page.
 - `PW=<folder with playwright-core> node --experimental-strip-types tools/studio.mjs` (in the repo, after a build) goes through the whole studio desk with the real functions, a throwaway store and a stand-in for Claude: arranging and opening an exhibition, the draft in 3D, recordings, paintings, exhibitions, replies, Publish, and what the build plugin takes in. `tools/desk.mjs` does the lock and enquiries. `tools/letters.mjs` does the letters list, the welcome and sending, against a stand-in for Resend, so nothing is ever really sent.
+- `PW=<folder with playwright-core and miniflare@4> node --experimental-strip-types tools/originals.mjs` does the full-size pictures, with the real worker in front of a stand-in bucket.
 - `node loading.mjs [Mbit/s] [address]` times a phone visit to a built copy on a slow connection.
 - `node walk.mjs` walks every path with real collisions, goes into the chapel, and tries to walk off the edges.
 - `node tris.mjs '[{"x":0,"z":56,"yaw":0}]'` triangles and draw calls (use `MOBILE=1`; the dev server must be running).

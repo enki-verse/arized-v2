@@ -1,0 +1,8 @@
+{
+  // Ari's full-size pictures. See README.md in this folder.
+  "name": "arized-originals",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "vars": { "SITE": "https://arized.art", "ORIGINS": "https://arized.art,https://arized-v2.netlify.app" },
+  "r2_buckets": [{ "binding": "SHELF", "bucket_name": "arized-originals" }]
+}

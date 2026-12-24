@@ -2,6 +2,7 @@
 import type { Enquiry, State } from "../../../netlify/shared/desk";
 import { showing } from "../../../netlify/shared/hang";
 import { stateOf, type Artwork } from "../../../netlify/shared/site";
+import { backupStands } from "./backup";
 import { connect } from "./connect";
 import { hangs } from "./hangs";
 import { joined, letters } from "./letters";
@@ -32,6 +33,7 @@ function today() {
     card("#numbers", "Visits in 7 days", String(week), `${before} in the 7 days before`),
     card("#numbers", "Most looked at", top ? work(top[0])!.title : "Nothing yet", top ? `${top[1]} close looks in 7 days` : "Close looks in Ouranos show here"),
     card("#hangs", "In Ouranos", hang?.title || (hang ? "Untitled" : "The first hang"), next ? `Next: ${next.title || "Untitled"}, ${when(next.opens!)}` : hang ? `Since ${when(hang.opens!)}` : "Arrange your own"),
+    card("#works", "Backup of your paintings", backupStands().big, backupStands().small),
     card("#letters", "Letters list", String(joined().length), joined().length === 1 ? "person" : "people"),
   );
   $("count").textContent = String(fresh); $("count").hidden = !fresh;

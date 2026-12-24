@@ -4,6 +4,7 @@ import type { Kept } from "../../../netlify/shared/hang";
 import type { Mail, Post } from "../../../netlify/shared/letters";
 import type { Note } from "../../../netlify/shared/claude";
 import type { PlanIds } from "../../../netlify/shared/hang";
+import type { Backup, Shelf } from "../../../netlify/shared/originals";
 import { lay, type Catalogue, type Edits } from "../../../netlify/shared/site";
 import type { Voice } from "../../../netlify/shared/voice";
 import { imageUrl } from "../../lib/picture";
@@ -12,12 +13,12 @@ import type { Counted } from "./numbers";
 export type Keyed<T> = T & { key: string };
 export type Papers = Counted & {
   enquiries: Keyed<Enquiry>[]; letters: Keyed<Letter>[]; notes: Keyed<Note>[]; posts: Keyed<Post>[]; mail: Mail; edits: Edits; published: number; sentRev: number;
-  hangs: Kept[]; voices: Record<string, Voice>; can: { claude: boolean; build: boolean; mail: boolean };
+  hangs: Kept[]; voices: Record<string, Voice>; originals: Shelf; backup: Backup; can: { claude: boolean; build: boolean; mail: boolean; originals: boolean };
 };
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** What the page was built with: the catalogue before any changes, the first hang, and when Ari last published before the build. */
-export const built = JSON.parse($("base").textContent!) as { catalogue: Catalogue; firstPlan: PlanIds; hangable: string[]; published: number };
+export const built = JSON.parse($("base").textContent!) as { catalogue: Catalogue; firstPlan: PlanIds; hangable: string[]; published: number; sizes: Record<string, [number, number]> };
 export const desk = { papers: null as unknown as Papers, now: built.catalogue, signIn: (_why?: string) => {}, redraw: () => {} };
 /** Lay Ari's changes over the catalogue again, hidden works included, and show the result everywhere. */
 export function relay() { desk.now = lay(built.catalogue, desk.papers.edits, true); }

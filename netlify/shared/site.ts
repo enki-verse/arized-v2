@@ -85,7 +85,7 @@ export function change(old: Edits, b: any, has: { work: (id: string) => boolean;
       const f = workFields({ state: "unavailable", medium: "", dimensions: "", price: null, description: "", year: new Date(now).getFullYear(), ...w });
       if (!f.title) throw "A painting needs a title."; if (!f.images) throw "A painting needs a picture.";
       const id = free(f.title, work);
-      e.added.push({ exhibitions: [], dateAdded: new Date(now).toISOString(), ...f, id } as Artwork); ids.push(id);
+      e.added.push({ exhibitions: [], dateAdded: new Date(now).toISOString(), ...f, id } as Artwork); ids.push(id); if (w.hidden === true) flip(e.hidden, id, true);
       if (typeof w.show === "string" && show(w.show)) into(w.show, id, Array.isArray(b.showWorks?.[w.show]) ? b.showWorks[w.show].filter((x: unknown) => typeof x === "string" && work(x)) : e.newShows.find((s) => s.id === w.show)?.artworks ?? []);
     }
   } else if (b?.op === "sale") {
