@@ -6,8 +6,10 @@
 export const IMAGE_ORIGIN =
   "https://raw.githubusercontent.com/enki-verse/arized-website/main/";
 
+/** Where the picture itself is kept. */
+export const source = (path: string) => (path.startsWith("/") ? path : IMAGE_ORIGIN + path.split("/").map(encodeURIComponent).join("/"));
 export function imageUrl(path: string, width?: number) {
-  const src = path.startsWith("/") ? path : IMAGE_ORIGIN + path.split("/").map(encodeURIComponent).join("/");
+  const src = source(path);
   if (import.meta.env.DEV || !width) return src;
   return `/.netlify/images?url=${encodeURIComponent(src)}&w=${width}&q=80`;
 }

@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { Store } from "@netlify/blobs";
 import { personKey, type Letter } from "./desk.ts";
-import { first, firstMail, FROM, LEAVE, mayReturn, NAME, render, REPLY, type Mail, type Post } from "./letters.ts";
+import { first, firstMail, FROM, LEAVE, mayReturn, NAME, render, REPLY, type Mail, type Picture, type Post } from "./letters.ts";
 
 export const canMail = () => Boolean(process.env.RESEND_API_KEY);
 export const siteUrl = () => (process.env.URL || "https://arized-v2.netlify.app").replace(/^http:(?!\/\/localhost)/, "https:").replace(/\/$/, ""); // Netlify may give its own address as http, and unsubscribe links must be https
@@ -114,6 +114,20 @@ export async function prepare(store: Store, budget = 6000) {
   for (const [e, c] of inside) if (!on.has(e)) jobs.push(() => call("DELETE", `/contacts/${c.id}/segments/${seg}`));
   let done = 0; while (done < jobs.length && Date.now() - start < budget) await jobs[done++]();
   return { segment: seg, left: jobs.length - done, changed: done, count: on.size };
+}
+
+/* writing */
+export const POST = /^post\/\d{10,16}-[0-9a-f]{8}$/, text = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+export const clean = (b: any) => ({ subject: text(b.subject, 200).replace(/\s+/g, " "), words: text(b.words, 30_000) });
+function picture(p: any): Picture | null {
+  return p && typeof p.path === "string" && /^(\/pictures\/|https:\/\/raw\.githubusercontent\.com\/enki-verse\/arized-website\/)[^\s"<>]+$/.test(p.path) && /^[a-z0-9-]{1,240}$/.test(p.work) ? { path: p.path, title: text(p.title, 200), work: p.work } : null;
+}
+export const missing = (o: { subject: string; words: string }) => (!o.subject ? "It needs a subject first." : !o.words ? "It needs some words first." : /\[name\]/.test(o.subject) ? "[name] works in the letter, but not in the subject." : "");
+/** Keep a letter that is being written. Throws a sentence for Ari when it can't be. */
+export async function savePost(store: Store, b: any): Promise<Post & { key: string }> {
+  if (b.key) { const old: Post | null = POST.test(b.key) ? await store.get(b.key, { type: "json" }) : null; if (!old) throw "That letter is no longer there."; if (old.sent) throw "That letter has already been sent."; }
+  const key: string = b.key ?? `post/${Date.now()}-${randomBytes(4).toString("hex")}`, next: Post = { at: Date.now(), ...clean(b), picture: picture(b.picture) };
+  await store.setJSON(key, next); return { key, ...next };
 }
 
 /* sending */

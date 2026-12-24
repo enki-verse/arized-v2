@@ -4,7 +4,7 @@ import HostOpening from "../components/HostOpening.astro";
 import { original, published } from "../lib/data";
 import { firstPlan, packs } from "../lib/ouranos";
 const base = { catalogue: original, firstPlan, hangable: Object.keys(packs), published };
-const tabs = [["today", "Today"], ["enquiries", "Enquiries"], ["works", "Paintings"], ["hangs", "Ouranos"], ["shows", "Exhibitions"], ["voices", "Recordings"], ["numbers", "Numbers"], ["openings", "Openings"], ["letters", "Letters"]];
+const tabs = [["today", "Today"], ["enquiries", "Enquiries"], ["works", "Paintings"], ["hangs", "Ouranos"], ["shows", "Exhibitions"], ["voices", "Recordings"], ["numbers", "Numbers"], ["openings", "Openings"], ["letters", "Letters"], ["claude", "Claude"]];
 ---
 <!doctype html>
 <html lang="en">
@@ -90,6 +90,7 @@ const tabs = [["today", "Today"], ["enquiries", "Enquiries"], ["works", "Paintin
           <table><thead><tr><th>Person</th><th>Joined</th><th></th></tr></thead><tbody id="lOut"></tbody></table>
           <div id="lGone"></div>
         </section>
+        <section id="claude" hidden><h1>Claude</h1><div id="cOut"></div></section>
       </main>
     </div>
     <dialog id="choose" aria-labelledby="chooseTitle">
@@ -161,6 +162,7 @@ const tabs = [["today", "Today"], ["enquiries", "Enquiries"], ["works", "Paintin
   #choose form { display: flex; justify-content: space-between; align-items: center; gap: 1rem; } #choose h2 { margin: 0; font-size: 1.25rem; } #chooseFind { flex: 1; min-width: 150px; font: inherit; font-size: 16px; padding: 0.7rem 0.8rem; border: 1px solid #cfc7b8; border-radius: 6px; background: #fff; }
   #chooseOut { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 0.9rem; align-content: start; } .pickme { display: block; border: 0; background: none; color: inherit; font: inherit; font-size: 0.92rem; line-height: 1.35; text-align: left; cursor: pointer; } .pickme img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: 0.4rem; border-radius: 4px; background: #efe9dd; } .pickme :is(strong, span, em) { display: block; overflow-wrap: anywhere; } .pickme span, .pickme em { color: #5f5a52; } .pickme:hover strong { text-decoration: underline; }
   .sheet { display: block; width: 100%; height: 520px; margin-bottom: 1.2rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; } #letters details { margin: 0.8rem 0; } #letters summary { padding: 0.6rem 0; cursor: pointer; } #letters details > label { display: block; margin-bottom: 1rem; font-size: 0.95rem; } #letters ul { padding-left: 1.2rem; } #letters .rows { padding: 0; } #letters td .warn { display: block; margin: 0.3rem 0; } #lCome { margin-top: 1.2rem; } #lWrite > .line { margin-bottom: 1rem; }
+  #claude code { padding: 0.5rem 0.7rem; border-radius: 4px; background: #efe9dd; overflow-wrap: anywhere; } #claude ol { padding-left: 1.3rem; margin: 1rem 0; } #claude ol li { margin-bottom: 0.5rem; } .desk .may { align-items: flex-start; margin-bottom: 0.8rem; }
   .note { margin-top: 2rem; font-size: 0.92rem; }
   @media (max-width: 760px) {
     .side { position: sticky; z-index: 5; top: 0; inset: auto; width: auto; flex-flow: row; gap: 0; padding: 0.4rem 0.5rem; overflow-x: auto; scrollbar-width: none; } #bar { position: static; } .wallset { gap: 1.4rem 0.8rem; align-items: end; } .newone { flex-direction: column; } .side a, .side button { flex: none; padding: 0 0.75rem; } .brand { display: none; }
