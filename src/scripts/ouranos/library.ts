@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
-import { BRIDGES } from "./bridges";
+import { BRIDGES, deckY } from "./bridges";
 import { farGround, HOUSE, land, LIBRARY, MID } from "./far-map";
 import type { Kit } from "./kit";
 import type { Readable } from "./reader";
@@ -502,7 +502,14 @@ function islandModel(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.M
   const dome = (r: number, x: number, y: number, z: number, h: number) => { add(new THREE.CylinderGeometry(r, r * 1.08, h, 24), white, x, y + h / 2, z); add(new THREE.SphereGeometry(r * 0.94, 24, 12, 0, 7, 0, Math.PI / 2), white, x, y + h, z); };
   dome(12, 0, 0, 0, 7); dome(3.6, 0, 4, -57, 5); for (const e of [-1, 1]) { dome(3.4, e * 57, 3.4, -15, 4.5); add(new THREE.BoxGeometry(31, 7, 11), white, e * 30, 3.5, 27); add(new THREE.CylinderGeometry(0.1, 6.6, 3, 4, 1).rotateY(Math.PI / 4).scale(3.3, 1, 1.2), clay, e * 30, 8.5, 27); }
   dome(16, HOUSE.x, HOUSE.y, HOUSE.z, 16); add(new THREE.CylinderGeometry(10, 10, 13, 8).rotateY(Math.PI / 8), white, X, Y + 6.5, Z); add(new THREE.ConeGeometry(10.6, 11, 8).rotateY(Math.PI / 8), clay, X, Y + 18.5, Z);
-  for (const b of BRIDGES) { const n = 14; for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; add(new THREE.BoxGeometry(4.5, 1.5 + 9 * Math.pow(Math.abs(2 * f - 1), 2.3), b.len / n + 0.1), white, b.a[0] + b.dx * b.len * f, b.ya + (b.yb - b.ya) * f + b.rise * Math.sin(Math.PI * f) - 0.7 - 4.5 * Math.pow(Math.abs(2 * f - 1), 2.3), b.a[1] + b.dz * b.len * f, Math.atan2(b.dx, b.dz)); } }
+  for (const b of BRIDGES) {
+    const n = 14, turn = Math.atan2(b.dx, b.dz);
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n, x = b.a[0] + b.dx * b.len * f, z = b.a[1] + b.dz * b.len * f, y = deckY(b, b.len * f), foot = Math.pow(Math.abs(2 * f - 1), 2.3);
+      if (!b.rope) { add(new THREE.BoxGeometry(4.5, 1.5 + 9 * foot, b.len / n + 0.1), white, x, y - 0.7 - 4.5 * foot, z, turn); continue; }
+      const plank = new THREE.BoxGeometry(3.4, 0.9, b.len / n + 0.4).rotateX(-Math.atan2(deckY(b, b.len * (i + 1) / n) - deckY(b, b.len * i / n), b.len / n)); add(plank, clay, x, y, z, turn); // the one that hangs
+    }
+  }
   // one mesh for each colour
   w.updateMatrixWorld(true);
   const by = new Map<THREE.Material, THREE.BufferGeometry[]>(), keep = ["position", "normal", "color"];

@@ -16,7 +16,7 @@ console.log("textures ready in", Date.now() - t0, "ms");
 for (const [name, v] of Object.entries(views)) {
   const t = Date.now();
   await page.evaluate(v => window.__ouranos.render(v), v);
-  await page.screenshot({ path: `${outDir}/o-${size}-${name}.jpg`, type: "jpeg", quality: 75 });
+  await page.screenshot({ path: `${outDir}/o-${size}-${name}.jpg`, type: "jpeg", quality: 75, timeout: 150000 });
   console.log(name, Date.now() - t, "ms");
 }
 if (errors.length) console.log("ERRORS", [...new Set(errors)].slice(0, 10));

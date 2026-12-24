@@ -5,12 +5,17 @@
 import * as THREE from "three";
 import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./baked";
 import { BRIDGES, bridgeEdge, DECK, deckY, LINKS, onBridge, type Bridge, type P2 } from "./bridges";
-import { CLEARINGS, curve, farEdge, farFloor, farGround, FORECOURT, HOUSE, land, LIBRARY, MID, octagon, offPath, PATHS, sunk } from "./far-map";
+import { makeChains } from "./chains";
+import { makeFarGround } from "./far-ground";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, HOUSE, JETTY, jettyAt, land, LIBRARY, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
 import { makeHouse } from "./house";
 import type { Kit } from "./kit";
 import { makeLibrary } from "./library";
+import { makeJetty, makePond } from "./pond";
+import { makeRopeBridge } from "./rope-bridge";
 import { tower } from "./land";
 import { nextFrame } from "./scanned";
+import { makeWild } from "./wild";
 
 const S = THREE.MathUtils.smoothstep;
 /** Rock towers: x, z, height, radius. They stand near the rim, and lead the eye from place to place. */
@@ -23,7 +28,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   await nextFrame();
 
   /* the land itself */
-  local.add(makeGround(land.landTop(turf, fancy ? 1 : 1.35), kit)); await nextFrame();
+  local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35), kit)); await nextFrame();
   const under = land.landUnder(here, fancy ? 0.9 : 0.6);
   { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
   await nextFrame();
@@ -38,7 +43,9 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   }
 
   /* what people built */
-  for (const b of BRIDGES) { all.add(makeBridge(b, kit)); await nextFrame(); }
+  for (const b of BRIDGES) if (!b.rope) { all.add(makeBridge(b, kit)); await nextFrame(); }
+  const hung = makeRopeBridge(BRIDGES.find((b) => b.rope)!, { a: kit.homeGround, b: farGround }, kit); all.add(hung.group); await nextFrame();
+  all.add(makeChains(kit)); await nextFrame();
   makeBenches(all, kit);
   makeHouse(all, kit); await nextFrame();
   const library = await makeLibrary(all, kit);
@@ -50,17 +57,20 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   const rnd = kit.dice(41), spot = () => [MID.x + (rnd() * 2 - 1) * land.reach, MID.z + (rnd() * 2 - 1) * land.reach] as const;
   plant(kit, spot, rnd, solid);
   await stoneField(kit, spot, rnd, solid);
+  const pond = makePond(kit), stage = makeJetty(kit); all.add(pond.mesh, stage.group); await nextFrame();
+  const wild = await makeWild(all, kit, solid);
   kit.flowers(fancy ? 2600 : 1200, {
     on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
-    drift: (x, z) => farEdge(x, z) > 3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2,
-    one: (x, z) => farEdge(x, z) > 0.6 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && !solid(x, z, 0),
+    drift: (x, z) => farEdge(x, z) > 3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
+    one: (x, z) => farEdge(x, z) > 0.6 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.8 && !solid(x, z, 0),
   });
   await nextFrame();
+  const hue = new THREE.Color();
   const grass = await kit.grass({
     on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 85,
-    bare: (x, z) => offPath(x, z) < 0.05 || bridgeEdge(x, z) > -0.5 || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
-    tall: (x, z) => 1 + 0.75 * gold(x, z),
-    tint: (x, z, c) => { const g = gold(x, z); if (g > 0) c.lerp(new THREE.Color(2.5, 1.45, 0.75), g * 0.9); },
+    bare: (x, z) => offStone(x, z) < 0.05 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || bridgeEdge(x, z) > -0.5 || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
+    tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)), // trodden short beside the paths
+    tint: (x, z, c) => { const g = gold(x, z), k = turfAt(x, z); c.lerp(hue.setRGB(...k.hue), k.dye); if (g > 0) c.lerp(hue.setRGB(2.5, 1.45, 0.75), g * 0.9); },
   });
 
   const light = async () => {
@@ -71,20 +81,25 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await light();
-  library.frost();
+  library.frost(); pond.mirror();
 
   return {
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
     floor: farFloor,
     /** Paved, for the sound of steps. */
-    paved: (x: number, z: number) => offPath(x, z) < 0 || bridgeEdge(x, z) > 0,
+    paved: (x: number, z: number) => offStone(x, z) < 0 || (bridgeEdge(x, z) > 0 && !hung.over(x, z)),
+    /** On planks. */
+    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z),
+    /** How far the swinging bridge carries whoever stands on it, and how it leans. */
+    sway: hung.sway,
+    homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
     indoors: library.indoors,
     walks: walks(),
     readables: library.readables,
     update(t: number, cam: THREE.Vector3) {
       grass(cam);
       for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
-      library.update(t, cam);
+      library.update(t, cam); wild.update(cam); stage.update(t); hung.update(t, cam, kit.calm());
     },
   };
 }
@@ -94,21 +109,22 @@ export type Far = Awaited<ReturnType<typeof makeFar>>;
 const front = (x: number, z: number) => Math.cos(Math.atan2(x - HOUSE.x, z - HOUSE.z) - HOUSE.turn); // 1 straight before the house, down the stairs
 const gold = (x: number, z: number) => S(front(x, z), 0.55, 0.86) * (1 - S(Math.hypot(x - HOUSE.x, z - HOUSE.z), 44, 56)) * S(Math.hypot(x - HOUSE.x, z - HOUSE.z), 23, 27);
 
-/** The turf, coloured in soft patches like the first island's. */
-function makeGround(geo: THREE.BufferGeometry, kit: Kit) {
-  const pos = geo.attributes.position as THREE.BufferAttribute, col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + MID.x, z = pos.getZ(i) + MID.z, n = Math.sin(x * 0.37) * Math.cos(z * 0.29) * 0.5 + Math.sin(x * 1.3 + z * 0.8) * 0.25;
-    if (offPath(x, z) < 0.1) { col.set([0.4 + n * 0.04, 0.32 + n * 0.03, 0.21 + n * 0.02], i * 3); continue; }
-    const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05), dry = Math.min(1, Math.max(0, farGround(x, z) * 0.03 + patch * 0.45 - 0.1));
-    col.set([0.19 + dry * 0.16 + n * 0.03, 0.33 + dry * 0.07 + n * 0.04, 0.09 + dry * 0.05 + n * 0.02], i * 3);
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
-  const m = new THREE.Mesh(geo, groundLit(kit.surface(kit.nm("ground", new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), "ground"), FAR_GROUND));
-  m.receiveShadow = true; m.userData.area = FAR_GROUND.name;
-  return m;
-}
+/** What the grass is like in each kind of country: how thick, how tall, and its colour over the usual green, with how much of that. */
+const TURF: Record<Country, { thick: number; tall: number; hue: [number, number, number]; dye: number }> = {
+  wood: { thick: 0.22, tall: 0.75, hue: [0.62, 0.7, 0.5], dye: 0.8 }, wet: { thick: 1, tall: 1.65, hue: [0.72, 1.12, 0.62], dye: 0.8 }, scrub: { thick: 0.42, tall: 0.6, hue: [2.0, 1.5, 1.35], dye: 0.75 },
+  heath: { thick: 1, tall: 0.5, hue: [1.12, 1.12, 0.95], dye: 0.7 }, blossom: { thick: 1, tall: 0.85, hue: [0.78, 1.02, 0.95], dye: 0.7 }, grove: { thick: 0.9, tall: 1.15, hue: [1.65, 1.25, 0.7], dye: 0.6 },
+};
+const turfAt = (() => {
+  const now = { x: NaN, z: NaN, thick: 1, tall: 1, dye: 0, hue: [1, 1, 1] as [number, number, number] };
+  return (x: number, z: number) => {
+    if (x === now.x && z === now.z) return now;
+    Object.assign(now, { x, z, thick: 1, tall: 1, dye: 0 }); let most = 0;
+    for (const k of COUNTRIES) { const w = country(k, x, z), t = TURF[k]; if (w <= 0) continue; now.thick += (t.thick - now.thick) * w; now.tall += (t.tall - now.tall) * w; if (w > most) { most = w; now.hue = t.hue; now.dye = t.dye * w; } }
+    return now;
+  };
+})();
+/** A steady chance number for a place, from 0 to 1. */
+const chance = (x: number, z: number) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /* ---------- bridges ---------- */
 /**
@@ -177,7 +193,7 @@ function makeBridge(b: Bridge, kit: Kit) {
 
 /** A bench on each clearing, set to face the best of the view. */
 function makeBenches(to: THREE.Object3D, kit: Kit) {
-  const face: P2[] = [[-60, -60], [-60, -90], [0, -80], [-50, -200]]; // towards the first island, or the house
+  const face: P2[] = [[-60, -60], [-60, -90], [0, -80], [41, -194]]; // towards the first island, or over the pond
   CLEARINGS.forEach((c, i) => {
     const turn = Math.atan2(face[i][0] - c.x, face[i][1] - c.z), g = new THREE.Group(), bx = c.x - Math.sin(turn) * 2.6, bz = c.z - Math.cos(turn) * 2.6;
     g.position.set(bx, farGround(bx, bz), bz); g.rotation.y = turn; g.userData.area = "bridges";
@@ -196,6 +212,7 @@ function pave(kit: Kit) {
   const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
   const crossed: P2[][] = [];
   for (const p of PATHS) {
+    if (p.dirt) continue;
     const k = kit.mason(farGround, rnd, built), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
     let row = 0, last = NaN;
     const skip = (x: number, z: number) => built(x, z) || [...CLEARINGS, FORECOURT].some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 0.1) || crossed.some((c) => c.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 1.1));
@@ -216,6 +233,7 @@ function pave(kit: Kit) {
     for (const m of kit.paving(k.ms, k.cs, k.cut, HOME_GROUND)) if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x: -10, z: -40, r: 130 });
   }
   for (const b of BRIDGES) {
+    if (b.rope) continue;
     const k = kit.mason((x, z) => deckY(b, onBridge(b, x, z)[0]) - 0.03, rnd, () => false), n = 4, w = (2 * DECK) / n, h = Math.atan2(b.dx, b.dz);
     let row = 0;
     for (let s = 0.3; s < b.len - 0.2; s += k.SD) {
@@ -234,8 +252,10 @@ function tread(k: ReturnType<Kit["mason"]>, x: number, z: number, cx: number, cz
 }
 
 /* ---------- plants and stones ---------- */
+/** From the landing stage across the water to the library: kept open. */
+const jettyView = (x: number, z: number) => { const [s, o] = jettyAt(x, z); return s > 0 && s < 26 && Math.abs(o) < 3 + s * 0.22; };
 function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
-  const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [], spots: P2[] = [];
+  const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [], violet: THREE.Matrix4[] = [], spots: P2[] = [];
   const foot = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => farGround(x + Math.sin(k * 0.785) * r, z + Math.cos(k * 0.785) * r)));
   const put = (list: THREE.Matrix4[], x: number, z: number, s: number, y = foot(x, z, 0.32 * s) - 0.06) => {
     list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28), new THREE.Vector3(s, s * (0.95 + rnd() * 0.15), s)));
@@ -245,14 +265,27 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
     const d = Math.hypot(x - HOUSE.x, z - HOUSE.z), a = Math.cos(Math.atan2(x - HOUSE.x, z - HOUSE.z) - HOUSE.turn);
     return d < 27 || (a > 0.6 && d < 62) || octagon(x - LIBRARY.x, z - LIBRARY.z) < 15 || (Math.abs(x - LIBRARY.x) < 9 && z > LIBRARY.z && z < LIBRARY.z + 34) || CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 3.5) || bridgeEdge(x, z) > -5;
   };
-  for (let i = 0; i < 20000 && spots.length < 118; i++) {
+  /** Trees of one kind of country, `apart` metres from each other. */
+  const stand = (where: Country, n: number, apart: number, one: (x: number, z: number, k: number) => void) => {
+    let k = 0;
+    for (let i = 0; i < 16000 && k < n; i++) {
+      const [x, z] = spot();
+      if (country(where, x, z) < 0.35 + rnd() * 0.4 || farEdge(x, z) < 4 || offPath(x, z) < 1.7 || shore(x, z) < 2.5 || (where !== "wood" && open(x, z)) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 28 || Math.hypot(x - GLADE.x, z - GLADE.z) < 5.5 || jettyView(x, z) || solid(x, z, 1.5) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < apart)) continue;
+      spots.push([x, z]); one(x, z, k++);
+    }
+  };
+  stand("wood", 44, 5.2, (x, z) => put(pine, x, z, 0.85 + rnd() * 0.6));
+  stand("blossom", 21, 7, (x, z) => put(violet, x, z, 0.46 + rnd() * 0.2));
+  stand("grove", 25, 6.8, (x, z) => put(olive, x, z, 1.9 + rnd() * 1.0));
+  stand("scrub", 5, 14, (x, z) => put(olive, x, z, 1.15 + rnd() * 0.4)); // a few, stunted by the wind
+  stand("wet", 4, 8, (x, z) => put(fig, x, z, 2.2 + rnd() * 0.6));
+  for (let i = 0, k = 0; i < 20000 && k < 34; i++) {
     const [x, z] = spot();
-    if (farEdge(x, z) < 4.5 || offPath(x, z) < 1.9 || open(x, z) || solid(x, z, 2) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
-    // trees gather in groves, with meadow between them
+    if (farEdge(x, z) < 4.5 || offPath(x, z) < 1.9 || open(x, z) || solid(x, z, 2) || shore(x, z) < 4 || jettyView(x, z) || COUNTRIES.some((c) => country(c, x, z) > 0.15) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
+    // elsewhere they gather in groves, with meadow between them
     if (Math.sin(x * 0.055 + 1.3) * Math.cos(z * 0.06 + x * 0.02) < -0.25 + rnd() * 0.3) continue;
-    spots.push([x, z]);
-    const k = spots.length;
-    if (k % 5 === 1) put(pine, x, z, 0.95 + rnd() * 0.4); else put(k % 2 ? olive : fig, x, z, 1.6 + rnd() * 1.1);
+    spots.push([x, z]); k++;
+    if (k % 6 === 1) put(pine, x, z, 0.95 + rnd() * 0.4); else put(k % 2 ? olive : fig, x, z, 1.6 + rnd() * 1.1);
   }
   // a pair of old pines beside the house, and one by the library, to give them their scale
   const by = (cx: number, cz: number, a: number, d: number, s: number) => { const x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (farEdge(x, z) > 3) { put(pine, x, z, s); spots.push([x, z]); } };
@@ -267,16 +300,16 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   }
   // and a few by the library's door
   for (const e of [-1, 1]) for (const d of [3.4, 5.2]) { const x = LIBRARY.x + e * d, z = LIBRARY.z + LIBRARY.out + 1.6; put(laurel, x, z, 0.75 + rnd() * 0.15); kit.circs.push({ x, z, r: 0.6 }); }
-  for (const [k, v] of Object.entries({ olive, fig, pine, laurel })) (kit.planted[k] ??= []).push(...v);
-  kit.grow({ olive, fig, pine, laurel });
+  for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
+  kit.grow({ olive, fig, pine, laurel }); void kit.blossom(violet);
 }
 async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
-  for (let i = 0; i < 9000 && ms.length < 170; i++) {
-    const [x, z] = spot(), big = rnd() < 0.2, s = big ? 0.9 + rnd() * 1.2 : 0.2 + rnd() * 0.5;
-    if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1) continue;
+  for (let i = 0; i < 9000 && ms.length < 190; i++) {
+    const [x, z] = spot(), dry = country("scrub", x, z), big = rnd() < 0.2, s = big ? 0.9 + rnd() * 1.2 : 0.2 + rnd() * 0.5;
+    if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
     ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, farGround(x, z) - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6.28, (rnd() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
-    cs.push(new THREE.Color(1.35, 1.35, 1.35).multiplyScalar(0.9 + rnd() * 0.35));
+    cs.push(new THREE.Color(1.35, 1.35, 1.35).lerp(new THREE.Color(2.1, 2.05, 2.0), dry).multiplyScalar(0.9 + rnd() * 0.35));
     if (big) kit.circs.push({ x, z, r: s * 1.1 });
   }
   (kit.planted.rock ??= []).push(...ms);
@@ -291,6 +324,7 @@ function walks(): P2[] {
   for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);
   for (let i = 0; i < 24; i++) out.push([HOUSE.x + Math.sin(i * 0.2618) * (HOUSE.r + 0.9), HOUSE.z + Math.cos(i * 0.2618) * (HOUSE.r + 0.9)], [HOUSE.x + Math.sin(i * 0.2618) * 19, HOUSE.z + Math.cos(i * 0.2618) * 19]);
   for (let i = 0; i < 12; i++) { out.push([LIBRARY.x + Math.sin(i * 0.5236) * 13.4, LIBRARY.z + Math.cos(i * 0.5236) * 13.4]); }
+  for (const s of [-1.2, 0.4, 2, 3.6, 5]) out.push([POND.x + Math.sin(JETTY.turn) * (JETTY.back - s), POND.z + Math.cos(JETTY.turn) * (JETTY.back - s)]);
   for (const d of [12.6, 11, 9.2, 7.4, 5, 2.5]) out.push([LIBRARY.x, LIBRARY.z + d]);
   for (const r of [3, 5.4]) for (let i = 0; i < 12; i++) out.push([LIBRARY.x + Math.sin(i * 0.5236) * r, LIBRARY.z + Math.cos(i * 0.5236) * r]);
   return out;

@@ -42,6 +42,8 @@ function shape(x: number, z: number) {
   return d;
 }
 
+/** How far down the cliffs go before the root of the island takes over. */
+const DROP = 19;
 export type Rim = { x: number; z: number; ix: number; iz: number }[];
 /**
  * A floating piece of land from a rough distance function, negative inside. It lives in the square of half-width `reach` around (0, 0);
@@ -113,12 +115,21 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
     return g;
   }
 
+  /** A place on the cliff nearest to (x, z), `down` metres under its lip, and the way the rock faces there. */
+  function cliff(height: (x: number, z: number) => number, x: number, z: number, down: number) {
+    let at = 0, near = 1e9; rim.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < near) { near = d; at = i; } });
+    const spot = (i: number, y0: number) => { const p = rim[(i + rim.length) % rim.length], t = y0 / DROP, y = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4) - 0.5 - y0, back = 9 * t ** 2.2 - worn(p.x, y, p.z, 2.6).out * step(0, 0.08, t) - 0.15; return new THREE.Vector3(p.x + p.ix * back, y, p.z + p.iz * back); };
+    const o = spot(at, down), n = spot(at + 1, down).sub(spot(at - 1, down)).cross(spot(at, down + 0.9).sub(spot(at, down - 0.9))).normalize(), p = rim[at];
+    if (n.x * p.ix + n.z * p.iz > 0) n.negate();
+    return { at: o, out: n };
+  }
+
   /** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. */
   function landUnder(height: (x: number, z: number) => number, detail: number) {
     const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
     // cliffs: from a turfy lip, down and then back in under the island
     const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, ring = rim.filter((_, i) => i % skip === 0), n = ring.length;
-    const rows = Math.round(30 * detail), D = 19;
+    const rows = Math.round(30 * detail), D = DROP;
     for (let j = 0; j <= rows + 2; j++) {
       const t = Math.max(0, (j - 2) / rows);
       for (let i = 0; i <= n; i++) {
@@ -149,12 +160,12 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
     }
     return { cliffs, root: finish(P2, C2, I2), depth };
   }
-  return { rim, reach, edge, inland, landTop, landUnder };
+  return { rim, reach, edge, inland, cliff, landTop, landUnder };
 }
 
 /** Half the width of the square the island fits in. */
 export const REACH = 136;
-export const { rim: RIM, edge, inland, landTop, landUnder } = makeLand(shape, REACH, [30, 58]);
+export const { rim: RIM, edge, inland, cliff, landTop, landUnder } = makeLand(shape, REACH, [30, 58]);
 
 /** Each headland walk as evenly spaced points, one every quarter metre. */
 export const HEADLAND_WALKS = WALKS.map((w) => new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"))

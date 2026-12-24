@@ -1773,6 +1773,7 @@ function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
 
 let plantUpdate: (cam: THREE.PerspectiveCamera) => void = () => {};
 let growTrees: Kit["grow"] = () => {};
+let growViolet: Kit["blossom"] = async () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
 function makePlants(scene: THREE.Scene, fancy: boolean) {
@@ -1837,10 +1838,25 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   const scans = Promise.all([
     plantScanned(scene, { model: "scan-olive", ms: olive, leaf: oliveLeaf, bark: scanMat("scan-olive-bark"), twigs, radius: 2.6 }, near[0], near[1]),
     plantScanned(scene, { model: "scan-fig", ms: fig, leaf: oliveLeaf, bark: scanMat("scan-fig-bark"), twigs, radius: 3 }, near[0], near[1]),
-    plantScanned(scene, { model: "scan-pine", ms: pine, leaf: needleMat, bark: pineBark, radius: 6.5 }, fancy ? 26 : 8, fancy ? 70 : 24),
+    plantScanned(scene, { model: "scan-pine", ms: pine, leaf: needleMat, bark: pineBark, radius: 6.5, finest: 2 }, fancy ? 26 : 8, fancy ? 70 : 24),
     plantScanned(scene, { model: "scan-laurel", ms: laurel, leaf: leafMat("scan-laurel_col", [0.75, 1.0, 0.7]), bark: laurelMat, radius: 1.3 }, fancy ? 22 : 8, fancy ? 45 : 26),
   ]).then((trees) => {
     plantUpdate = (cam) => trees.forEach((t) => t.update(cam));
+    growViolet = async (ms) => {
+// a truss of little violet bells on every card
+      const truss = canvasTex(256, (g, D) => {
+        const r = mulberry32(33);
+        for (let i = 0; i < 74; i++) {
+          const u = 0.06 + 0.88 * r(), half = 0.44 * Math.sin(Math.PI * Math.min(1, u * 1.04)) ** 0.6, x = u * D, y = (0.5 + (r() * 2 - 1) * half) * D, s = (0.05 + r() * 0.028) * D, turn = r() * 6.28, l = 68 + (i / 74) * 14 + r() * 6;
+          for (let k = 0; k < 5; k++) { const a = turn + k * 1.257; g.fillStyle = `hsl(${264 + r() * 14}, ${64 + r() * 20}%, ${l + r() * 7 - 3}%)`; g.beginPath(); g.ellipse(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.52, s * 0.36, a, 0, 7); g.fill(); }
+          g.fillStyle = "hsla(268, 45%, 40%, 0.6)"; g.beginPath(); g.arc(x, y, s * 0.2, 0, 7); g.fill();
+        }
+      });
+      truss.flipY = false; truss.anisotropy = 4;
+      const petals = foliageMaterial(truss, 0.002); petals.alphaTest = 0.35; petals.vertexColors = true; petals.roughness = 0.75;
+      const bark = scanMat("scan-blossom-bark"), t = await plantScanned(scene, { model: "scan-blossom", ms, leaf: petals, bark, radius: 13, finest: 2 }, fancy ? 14 : 6, fancy ? 60 : 30);
+      trees.push(t); void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
+    };
     growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
     return async () => { for (const t of trees) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
@@ -2414,6 +2430,7 @@ export function start(data: Shown<Work>) {
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
   const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = atOnce(sowGrass(scene, ...sown));
   const patches = makeFlowers(scene, fancy ? 3500 : 1800);
+  let farLife: typeof life | null = null, inRing = false;
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
   const clouds = makeClouds(scene);
@@ -2828,9 +2845,11 @@ export function start(data: Shown<Work>) {
     const land = await makeFar({
       scene, fancy, sun: SUN_DIR, segs, circs, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     }, { baked: !params.has("raw") });
     far = land;
+    const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
+    farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
     nav.add(land.walks);
     renderer.shadowMap.needsUpdate = true;
     onFar();
@@ -2839,7 +2858,7 @@ export function start(data: Shown<Work>) {
   function onFar() {
     hud.add([
       { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
-      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] },
+      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] }, { name: "Lily pond", x: 29.5, z: -195.8, look: [44, -194], at: [38, -209] },
     ]);
   }
   document.getElementById("mapBtn")!.addEventListener("click", openMap);
@@ -2969,6 +2988,7 @@ export function start(data: Shown<Work>) {
   const place = (t: number, dt = 0) => {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
+    if (far && !settings.calm) { const [x, y, z, lean] = far.sway(pos.x, pos.z); camera.position.x += x * 0.8; camera.position.y += y; camera.position.z += z * 0.8; camera.rotation.z = lean * 0.4; } // the rope bridge carries the visitor along
     near.update(dt);
     sky.position.set(camera.position.x, 0, camera.position.z);
     const w = worm(t);
@@ -2985,7 +3005,7 @@ export function start(data: Shown<Work>) {
     plantUpdate(camera);
     rocks(t);
     birds(t);
-    life(t, camera.position);
+    { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
     far?.update(t, camera.position);
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
@@ -3006,7 +3026,7 @@ export function start(data: Shown<Work>) {
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_L, HALL_L + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
@@ -3020,6 +3040,7 @@ export function start(data: Shown<Work>) {
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
     opening?.update(performance.now() / 1000, dt);
+    if (started && far) { const here = Math.hypot(camera.position.x - far.glade.x, camera.position.z - far.glade.z) < far.glade.r; if (here && !inRing) sound.bells(); inRing = here; }
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
   if (shotMode) {
@@ -3065,7 +3086,7 @@ export function start(data: Shown<Work>) {
           const m = ob as THREE.InstancedMesh; if (!m.isMesh || (m.frustumCulled && !view.intersectsObject(m))) return;
           let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area ?? "";
           const g = m.geometry, k = Math.min(g.drawRange.count, (g.index ?? g.attributes.position).count) / 3 * (m.isInstancedMesh ? m.count : 1);
-          out.push([`${area} ${(m.material as THREE.Material).name ?? ""} ${g.type} x${m.isInstancedMesh ? m.count : 1} @${Math.round(m.position.x)},${Math.round(m.position.z)}`, Math.round(k)]);
+          out.push([`${area} ${(m.material as THREE.Material).name ?? ""} ${m.name || g.type + (m.isInstancedMesh ? " " + m.parent?.name + " " + (m.instanceMatrix.array as Float32Array).slice(12, 15).map(Math.round).join() : "")} x${m.isInstancedMesh ? m.count : 1} @${Math.round(m.position.x)},${Math.round(m.position.z)}`, Math.round(k)]);
         });
         const sum = new Map<string, number>(); for (const [k, v] of out) { const key = k.replace(/ x\d+ @.*/, (t) => (v > 3e4 ? t : "")); sum.set(key, (sum.get(key) ?? 0) + v); }
         return [...sum].sort((a, b) => b[1] - a[1]).slice(0, n);

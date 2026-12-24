@@ -17,9 +17,12 @@ const out = await p.evaluate(() => {
   route("chapel bridge and the stairs", [[0, -50.5], [6.6, -53], [6.8, -60], [2, -64.5], [0.9, -67], [-8, -151], [-10.5, -156], [-18.5, -164], [-22, -172], [-29.5, -178], [-34, -183], [-37, -186.5]]);
   route("round the house", [[-34, -183], [-29.5, -192], [-28.6, -204]]); route("behind the house", [[-73, -196], [-71, -206], [-64, -217], [-52, -221]]);
   route("east bridge and the library", [[88.5, -80.5], [89.2, -85], [90.6, -89], [95.4, -126.5], [97, -134], [98, -143], [99, -152], [99, -160], [91, -171], [80, -176], [80, -186], [78, -191], [76, -188]]);
-  route("west bridge and the meadows", [[-112, 37], [-117, 34.6], [-119.6, 31], [-149.7, -24.5], [-157, -35], [-169, -46]]);
+  route("west bridge and the meadows", [[-112, 37], [-117, 34.6], [-120.4, 29.4], [-147.2, -19.8], [-150.4, -25], [-157, -35], [-169, -46]]);
+  route("round the headland", [[-176, -52], [-192, -43], [-187, -26], [-172, -20], [-155, -30]]);
+  route("round the pines", [[-63, -218.5], [-80, -236], [-102, -216], [-99, -192], [-90, -172]]);
   route("ridge and rim", [[-169, -54], [-158, -78], [-146, -106], [-127, -126], [-118, -131], [-92, -137], [-66, -143], [-34, -148], [-11, -155], [4, -168], [30, -181], [54, -181], [70, -177.5], [79, -176]]);
   route("the clearing south of the hills", [[4, -168], [12, -180], [17, -191]]);
+  route("out on the landing stage", [[17, -191], [23.4, -197.6], [27, -196.2], [31, -195.6], [36.4, -195]]);
   // nobody may walk off the second land or over a parapet
   for (const [n, x, z] of [["west", -165, -60], ["ridge", -140, -112], ["hill", -10, -158], ["library", 97, -165]]) for (let a = 0; a < 6.28; a += 0.4) { const r = W(x, z, x + 400 * Math.sin(a), z + 400 * Math.cos(a), 25), h = window.__ouranos.h(r[0], r[1]); if (!Number.isFinite(h) || h < -1) bad.push(`fell from the ${n} at ${r} (${h})`); }
   for (const [x, z] of [[-3.5, -109], [93, -108], [-134, 3]]) for (let a = 0; a < 6.28; a += 0.4) { const r = W(x, z, x + 30 * Math.sin(a), z + 30 * Math.cos(a), 12), h = window.__ouranos.h(r[0], r[1]); if (!Number.isFinite(h) || h < -1) bad.push(`over the parapet at ${r} (${h})`); }

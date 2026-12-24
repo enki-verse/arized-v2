@@ -99,6 +99,7 @@ def stand(src, wanted, mats_, kind):
         M = C @ Matrix([el[i::4] for i in range(4)]) @ C.inverted()
         for me in ms: i = bpy.data.objects.new(kind, me); i.matrix_world = M; sc.collection.objects.link(i)
 for k in ("olive", "fig", "laurel", "pine"): stand(f"{DIR}/scan-{k}.glb", ["leaves1", "bark1"], [leaf, bark], k)
+if planted.get("violet"): stand(f"{DIR}/scan-blossom.glb", ["leaves1", "bark1"], [material("petal", (.36, .22, .55), through=.35), bark], "violet")
 stand(f"{DIR}/scan-rocks.glb", ["r1"], [rock], "rock")
 
 # ---- light: a bright cloudy sky all around (the island floats among clouds) and a warm sun

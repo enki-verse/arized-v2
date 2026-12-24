@@ -30,6 +30,12 @@ export type Kit = {
   flowers: (count: number, meadow: { on: Ground; rnd: () => number; spot: () => readonly [number, number]; height: Height; drift: (x: number, z: number) => boolean; one: (x: number, z: number) => boolean }) => unknown;
   /** Plant more of the trees that the island already has. */
   grow: (trees: Partial<Record<"olive" | "fig" | "pine" | "laurel", THREE.Matrix4[]>>) => void;
+  /** Plant the violet trees, which grow only on the second land. */
+  blossom: (ms: THREE.Matrix4[]) => Promise<void>;
+  /** Make small plants sway in the wind: how far, at what height. */
+  sway: (m: THREE.MeshStandardMaterial, amount: number, height: number) => THREE.MeshStandardMaterial;
+  /** Whether the visitor asked for less movement. */
+  calm: () => boolean;
   /** Scanned boulders at these places. */
   boulders: (ms: THREE.Matrix4[], cs: THREE.Color[]) => Promise<unknown>;
   /** The first island's ground, for the model of it in the library. */

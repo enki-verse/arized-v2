@@ -65,7 +65,7 @@ function* floatGeometry(src: THREE.BufferGeometry): Generator<void, THREE.Buffer
 /** Objects drawn only while the shadow map is being redrawn (the sun is fixed, so that is rare). */
 export const shadowOnly: THREE.Object3D[] = [];
 
-export type ScanTree = { model: string; ms: THREE.Matrix4[]; leaf: THREE.Material; bark: THREE.Material; twigs?: THREE.Material; radius: number };
+export type ScanTree = { model: string; ms: THREE.Matrix4[]; leaf: THREE.Material; bark: THREE.Material; twigs?: THREE.Material; radius: number; /** At most this many at once in the finest weight, the nearest ones. */ finest?: number };
 /**
  * Plant a scanned tree at each matrix. `hiTo` and `midTo` are the distances where it steps down in weight.
  * The two lighter weights are planted at once. The finest is much the largest file, so it comes when `refine` is called.
@@ -83,7 +83,7 @@ export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number
     if (c && lod < 3) for (let i = 0; i < c.array.length; i++) c.array[i] = 255 * Math.min(1, 0.38 + 0.95 * (c.array[i] / 255));
     const im = new THREE.InstancedMesh(geo, mat, at.length);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    im.frustumCulled = false; im.receiveShadow = true; im.count = 0;
+    im.frustumCulled = false; im.receiveShadow = true; im.count = 0; im.name = `${t.model} ${name}`;
     scene.add(im);
     lods[lod].push(im);
     if (lod === 1) { casters.push(geo); shade(geo, t.ms); }
@@ -115,10 +115,12 @@ export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number
   const update = (cam: THREE.PerspectiveCamera) => {
     cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const n = [0, 0, 0, 0];
+    const n = [0, 0, 0, 0], most = Math.min(t.finest ?? 4, hiTo < 10 ? 1 : 4); // a phone draws one tree at its finest, the nearest
+    let hi = hiTo;
+    if (fine) { const close = at.filter((a) => a.p.distanceTo(cam.position) < hiTo && fr.intersectsSphere(a.s)).map((a) => a.p.distanceTo(cam.position)).sort((a, b) => a - b); if (close.length > most) hi = close[most]; }
     for (const a of at) {
       if (!fr.intersectsSphere(a.s)) continue;
-      const d = a.p.distanceTo(cam.position), l = d < hiTo && fine ? 0 : d < midTo ? 1 : d < lightTo ? 2 : 3;
+      const d = a.p.distanceTo(cam.position), l = d < hi && fine ? 0 : d < midTo ? 1 : d < lightTo ? 2 : 3;
       for (const im of lods[l]) im.setMatrixAt(n[l], a.m);
       n[l]++;
     }

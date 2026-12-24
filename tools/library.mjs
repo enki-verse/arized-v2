@@ -30,7 +30,7 @@ for (let i = 0; i < 12; i++) { await p.selectOption("#bookList", String(i)); awa
 if (mob) await p.tap("#bookClose"); else await p.keyboard.press("Escape");
 await run(0.2); check("closed again", !(await shown("book")));
 // the letter, on the little table by the sofa
-await p.evaluate(() => window.__ouranos.stand(84.5, -194.6, -1.9)); await run(0.1, true); check("the letter is offered", (await p.locator("#bookCallSaid").innerText()).includes("letter") && (await shown("bookCall"))); await snap("letter-near");
+await p.waitForTimeout(900); await p.evaluate(() => window.__ouranos.stand(84.5, -194.6, -1.9)); await run(0.1, true); check("the letter is offered", (await p.locator("#bookCallSaid").innerText()).includes("letter") && (await shown("bookCall"))); await snap("letter-near");
 if (mob) await p.tap("#bookCall"); else await p.keyboard.press("e"); await p.waitForFunction(() => document.querySelector("#letterText [data-story]"), null, { timeout: 10000 }); await p.waitForTimeout(700); await snap("letter");
 const said = await p.locator("#letterText").innerText(); check("it holds the story", /dragons/.test(said) && /2019/.test(said) && !/Kastrup/.test(said)); if (mob) await p.tap("#letterClose"); else await p.keyboard.press("Escape"); await run(0.2); check("folded up again", !(await shown("letter")));
 await p.evaluate(() => dispatchEvent(new Event("pagehide"))); await p.reload({ waitUntil: "load" }); await enter(); l = await run(0.2, true);

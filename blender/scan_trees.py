@@ -6,6 +6,7 @@ Shade inside the crown is baked into vertex colours.
 
   python scan_trees.py searsia_lucida laurel 4
   python scan_trees.py island_tree_02 olive      ->  public/models/scan-olive.glb  (leaves0..2, bark0..2, twigs0..1)
+  LEAVES=0.45 CARDS=1 python scan_trees.py jacaranda_tree blossom      the violet trees
 Source glTFs are downloaded to $PH (default ~/ph).
 """
 import bpy, sys, os, glob, numpy as np
@@ -15,8 +16,10 @@ from scipy.sparse.csgraph import connected_components
 src, name = sys.argv[1:3]
 PH = os.environ.get("PH", os.path.expanduser("~/ph"))
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../public/models")
+CARDS = bool(os.environ.get("CARDS"))             # leaves carry a picture of a whole truss of blossom instead of their own texture
 rng = np.random.default_rng(4)
-LEAVES = [(1.0, 4), (0.3, 2), (0.075, 2)]        # share of leaves kept, triangles per leaf
+K = float(os.environ.get("LEAVES", 1))              # of a tree with very many leaves, only this share
+LEAVES = [(K, 4), (0.3 * K, 2), (0.075 * K, 2)]  # share of leaves kept, triangles per leaf
 BARK = [9000, 2600, 700]
 TWIGS = [22000, 3500]
 
@@ -61,7 +64,7 @@ out = []
 t = tri[mi == kind["leaves"]]; inv, N = islands(t)
 order = np.argsort(inv, kind="stable"); t, inv = t[order], inv[order]
 start = np.searchsorted(inv, np.arange(N)); cnt = np.bincount(inv)
-hexa = np.zeros((N, 6), int); area = np.zeros(N)
+hexa = np.zeros((N, 6), int); area = np.zeros(N); card = np.zeros((N, 6, 2))
 for k in range(N):
     vs = np.unique(t[start[k]:start[k] + cnt[k]])
     P, Q = co[vs], uvv[vs]
@@ -70,11 +73,12 @@ for k in range(N):
     area[k] = L * np.ptp(b)
     pick = lambda lo, hi, sg: vs[np.argmax(np.where((s >= lo) & (s <= hi), sg * b, -9))]
     hexa[k] = [vs[np.argmin(a)], pick(.15, .5, 1), pick(.5, .85, 1), vs[np.argmax(a)], pick(.5, .85, -1), pick(.15, .5, -1)]
+    if CARDS: at = np.searchsorted(vs, hexa[k]); card[k] = np.c_[s[at], np.clip(b[at] / (np.ptp(b) + 1e-9), -.5, .5) + .5]
 print(src, "leaves", N, flush=True)
 perm = rng.permutation(N)
 for lod, (share, tris) in enumerate(LEAVES):
-    keep = perm[: max(1, int(N * share))]; g = (share ** -0.44 if lod else 1.06) * (1.7 if JOIN > 1 else 1)
-    H = hexa[keep]; P = co[H]; ctr = P.mean(1, keepdims=True); P = ctr + (P - ctr) * g; U = uvv[H]
+    keep = perm[: max(1, int(N * share))]; g = (share ** -0.44 if share < 1 else 1.06) * (1.7 if JOIN > 1 else 1)
+    H = hexa[keep]; P = co[H]; ctr = P.mean(1, keepdims=True); P = ctr + (P - ctr) * g; U = card[keep] if CARDS else uvv[H]
     if tris == 2: P, U, f = P[:, [0, 1, 3, 4]], U[:, [0, 1, 3, 4]], np.array([[0, 1, 2], [0, 2, 3]])
     else: f = np.array([[0, 1, 5], [1, 2, 5], [2, 4, 5], [2, 3, 4]])
     q = P.shape[1]; F = (f[None] + (np.arange(len(keep)) * q)[:, None, None]).reshape(-1, 3)

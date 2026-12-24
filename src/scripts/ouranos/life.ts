@@ -15,7 +15,7 @@ function wingTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function makeLife(scene: THREE.Scene, o: { homes: [number, number][]; ground: (x: number, z: number) => number; petals: number; indoors: (x: number, z: number) => boolean }) {
+export function makeLife(scene: THREE.Scene, o: { homes: [number, number][]; ground: (x: number, z: number) => number; petals: number; indoors: (x: number, z: number) => boolean; /** The colour of the petals that fall around a place. */ tint?: (x: number, z: number, c: THREE.Color) => void }) {
   const r = (() => { let s = 77; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(); // its own dice, so nothing else on the island moves
   // two wings hinged on the body; the hinge turns in the vertex shader
   const wing = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0.5, 0, 0).rotateX(-Math.PI / 2), left = wing.clone().scale(-1, 1, 1), geo = new THREE.BufferGeometry();
@@ -41,8 +41,9 @@ export function makeLife(scene: THREE.Scene, o: { homes: [number, number][]; gro
   petals.frustumCulled = false; scene.add(petals);
   const fall = Array.from({ length: o.petals }, () => ({ x: r() * 22, z: r() * 22, t: r() * 30, sp: 0.32 + r() * 0.25, a: r() * 6.28 }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), wrap = (v: number, c: number) => c + (((v - c) % 22) + 33) % 22 - 11;
-  return (t: number, eye: THREE.Vector3) => {
-    uT.value = t;
+  return (t: number, eye: THREE.Vector3, here = true) => {
+    flies.visible = petals.visible = here; if (!here) return;
+    uT.value = t; o.tint?.(eye.x, eye.z, petals.material.color);
     each.forEach((b, i) => {
       // a wandering figure round its own patch of flowers, with quick little ups and downs
       const at = (k: number) => [b.x + b.w * Math.sin(k * b.v + b.a) + 0.8 * Math.sin(k * 1.31 + b.b), b.z + b.w * Math.sin(k * b.v * 0.77 + b.b) + 0.8 * Math.cos(k * 1.13 + b.a)];

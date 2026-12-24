@@ -18,7 +18,7 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 
 1. `python3 -m venv ~/bvenv && ~/bvenv/bin/pip install bpy scipy pillow`
 2. With the dev server running: `node tools/export-bake.mjs /tmp/bake`
-3. Copy `scan-olive.glb`, `scan-fig.glb`, `scan-laurel.glb`, `scan-pine.glb` and `scan-rocks.glb`, as written by `blender/scan_trees.py`, `blender/stone_pine.py` and `blender/scan_rocks.py`, into `/tmp/bake`.
+3. Copy `scan-olive.glb`, `scan-fig.glb`, `scan-laurel.glb`, `scan-pine.glb`, `scan-blossom.glb` and `scan-rocks.glb`, as written by `blender/scan_trees.py`, `blender/stone_pine.py` and `blender/scan_rocks.py`, into `/tmp/bake`.
 4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24`, and on the second land `<bridges|house|library|study|far-ground>` (`outer` is the chapel, the two round temples and the lookout benches; `outer`, `ground`, `far-ground` and the rotunda are baked at 2048; `study` is the library's room, lit by its coloured windows) (about two minutes each on four cores).
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glbz`.
 
