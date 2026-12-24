@@ -27,4 +27,9 @@ const works = auctionPaintings
       <p>Funds from this auction go towards something I have been dreaming of for a long time: an art book of my paintings, with selected fiction, philosophy and spells. A talisman people can hold and enter into.</p>
     </div>
   </div>
+  {/* The QR codes on the printed wall cards point to /auction#painting, which used to open that painting. */}
+  <script is:inline define:vars={{ ids: auctionPaintings.map((p) => p.id).filter((id) => getArtwork(id)) }}>
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (ids.includes(id)) location.replace(`/artworks/${id}`);
+  </script>
 </Base>
