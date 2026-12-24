@@ -4,13 +4,14 @@
  *   welcome {on, subject, words}                         the welcome email
  *   test {to, key} or {to, welcome}                      one copy, to Ari
  *   bring {people}                                       people from another list, a hundred at a time
+ *   person {key, phone, texts, post}                     how else to reach someone
  *   greet {key}                                          the welcome again, for someone it did not reach
  *   pull                                                 take in who has unsubscribed
  *   send {key, count}                                    to everyone; answers {left} while the list is being made ready
  */
 import { getStore } from "@netlify/blobs";
 import { isIn, KEY, ours } from "../shared/desk.ts";
-import { isEmail, type Post } from "../shared/letters.ts";
+import { isEmail, phone, type Post } from "../shared/letters.ts";
 import { bring, canMail, clean, greet, isOn, missing, POST, pull, Refused, savePost, sendAll, settings, text, tryOut, why, type Coming } from "../shared/list.ts";
 
 const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
@@ -33,8 +34,14 @@ export default async (req: Request) => {
     }
     if (b?.op === "bring") {
       if (!Array.isArray(b.people) || b.people.length > 100) return no("That list could not be read.");
-      const list = b.people.filter((p: any) => isEmail(p?.email) && ["in", "left", "bounced"].includes(p.state)).map((p: any): Coming => ({ email: p.email, name: text(p.name, 120), at: time(p.at) ?? Date.now(), state: p.state, left: time(p.left) }));
+      const list = b.people.filter((p: any) => isEmail(p?.email) && ["in", "left", "bounced"].includes(p.state)).map((p: any): Coming => ({ email: p.email, name: text(p.name, 120), at: time(p.at) ?? Date.now(), state: p.state, left: time(p.left), phone: phone(p.phone), post: text(p.post, 400) }));
       return json(await bring(store, list));
+    }
+    if (b?.op === "person") {
+      const old = typeof b.key === "string" && KEY.test(b.key) && b.key.startsWith("letter/") ? await store.get(b.key, { type: "json" }) : null; if (!old) return no("That person is no longer there.", 404);
+      const number = phone(b.phone), { phone: _, texts: __, post: ___, ...rest } = old; if (text(b.phone, 40) && !number) return no("That phone number could not be read. Check it for missing digits.");
+      const address = text(b.post, 400), next = { ...rest, ...(number && { phone: number, ...(b.texts === true && { texts: true }) }), ...(address && { post: address }) }; await store.setJSON(b.key, next);
+      return json({ phone: next.phone, texts: next.texts, post: next.post });
     }
     if (!canMail()) return no("Sending is not switched on yet.", 503);
     if (b?.op === "test") {

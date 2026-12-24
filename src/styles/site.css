@@ -313,6 +313,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .footer-links a:hover { color: var(--gold); }
 .copyright { max-width: 1100px; margin: 48px auto 0; padding-top: 24px; border-top: 1px solid rgba(244,241,232,0.1); font-size: 13px; color: #9a8d7a; text-align: center; }
 .newsletter-copy { color: #cfc2ad; max-width: 32rem; }
+.newsletter-note { margin: 10px 0 0; font-size: 0.9rem; }
 .newsletter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .newsletter-row input { flex: 1 1 160px; padding: 14px 16px; border-radius: 8px; border: 1px solid #4a3a2c; background: rgba(255,255,255,0.06); color: #fff; }
 .newsletter-row input::placeholder { color: #a5927a; }

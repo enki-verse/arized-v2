@@ -27,6 +27,15 @@ Ari` } });
  */
 export const mayReturn = (l: { welcomed?: number }, posts: { sent?: unknown }[]) => !l.welcomed && !posts.some((p) => p.sent);
 
+/** A phone number as it's dialled from anywhere, or nothing if it isn't one. Australian mobiles may come without +61, or without their first 0 after a visit to Excel. */
+export function phone(v: unknown) {
+  const s = String(v ?? "").trim().replace(/^'/, "").replace(/\(0\)/g, "").replace(/(?!^\+)[\s().\-\u2010-\u2015]/g, "").replace(/^00/, "+").replace(/^\+610/, "+61"); if (!/^\+?\d{8,15}$/.test(s)) return "";
+  return s.replace(/^(?:0|61|)([45]\d{8})$/, "+61$1");
+}
+/** Whether a text can reach it. Only Australian landlines can be told apart. */
+export const canText = (p = "") => p.startsWith("+") ? !/^\+61[2378]/.test(p) : p !== "" && !/^0[2378]/.test(p);
+export const spaced = (p: string) => p.replace(/^\+61(\d{3})(\d{3})(\d{3})$/, "+61 $1 $2 $3");
+
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]{2,}$/;
 export const isEmail = (s: unknown): s is string => typeof s === "string" && s.length <= 200 && EMAIL.test(s);
 /** The first name, for a greeting. Anyone can type anything into the sign-up form, so only something that looks like a name is ever put into an email. */

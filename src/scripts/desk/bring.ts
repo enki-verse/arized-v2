@@ -1,5 +1,5 @@
 /** Reads what Mailchimp gives when a list is exported: a zip with one file for each kind of contact. Nothing leaves the browser until Ari says so. */
-import { isEmail } from "../../../netlify/shared/letters";
+import { isEmail, phone } from "../../../netlify/shared/letters";
 import type { Coming } from "../../../netlify/shared/list";
 
 export type Found = { people: Coming[]; never: number; bad: number; unknown: string[]; sheets: { name: string; count: number; kind: string }[] };
@@ -30,6 +30,13 @@ export async function unzip(b: ArrayBuffer): Promise<{ name: string; text: strin
   }
   return out;
 }
+/** What a contact's row says about reaching them by phone or post. Headings are whatever Ari called them in Mailchimp. */
+function reach(r: Record<string, string>) {
+  const heads = Object.keys(r), find = (re: RegExp, not = /email|e-mail|\bip\b|_ip$/) => heads.filter((h) => re.test(h) && !not.test(h)).map((h) => r[h]).filter(Boolean);
+  const numbers = [...find(/mobile|cell/), ...find(/phone|sms/, /consent|status|optin|opt-in|email/)].map(phone).filter(Boolean);
+  const parts = [...find(/address/), ...find(/^(suburb|town|city)$/), ...find(/^(state|province)$/), ...find(/^(post ?code|postal code|zip|zip ?code)$/)], post = [...new Set(parts)].join(", ").replace(/\s*\n\s*|\s{2,}/g, ", ").replace(/(, )+/g, ", ");
+  return { ...(numbers[0] && { phone: numbers[0] }), ...(find(/address/).length > 0 && { post }) };
+}
 const when = (s = "") => { const t = Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(s) ? s.replace(" ", "T") + "Z" : s); return Number.isFinite(t) ? t : undefined; };
 export async function read(files: File[]): Promise<Found> {
   const sheets: { name: string; text: string }[] = [], got = new Map<string, Coming>(), out: Found = { people: [], never: 0, bad: 0, unknown: [], sheets: [] };
@@ -46,7 +53,7 @@ export async function read(files: File[]): Promise<Found> {
     const state = kind === "subscribed" ? "in" : kind === "cleaned" ? "bounced" : "left";
     for (const r of rows) {
       const email = r["email address"] || r.email; if (!isEmail(email)) { out.bad++; continue; }
-      const p: Coming = { email, name: [r["first name"], r["last name"]].filter(Boolean).join(" "), at: when(r.confirm_time) ?? when(r.optin_time) ?? Date.now(), state, left: when(r.unsub_time) ?? when(r.clean_time) }, had = got.get(email.toLowerCase());
+      const p: Coming = { email, name: [r["first name"], r["last name"]].filter(Boolean).join(" "), at: when(r.confirm_time) ?? when(r.optin_time) ?? Date.now(), state, left: when(r.unsub_time) ?? when(r.clean_time), ...(state === "in" && reach(r)) }, had = got.get(email.toLowerCase());
       if (!had || rank[state] > rank[had.state]) got.set(email.toLowerCase(), p);
     }
   }

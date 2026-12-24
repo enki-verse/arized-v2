@@ -2,7 +2,7 @@
  * The studio desk's lock and its papers. One password (OURANOS_NUMBERS_PASSWORD, set in Netlify) opens everything.
  * Signing in leaves a sealed cookie that page scripts cannot read; changing the password signs every device out.
  */
-import type { Standing } from "./letters.ts";
+import { phone, type Standing } from "./letters.ts";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const COOKIE = "__Host-desk", DAYS = 30;
@@ -26,8 +26,8 @@ export const ours = (req: Request) => req.headers.get("origin") === new URL(req.
 export type State = "new" | "answered" | "reserved" | "sold" | "closed";
 export const STATES: State[] = ["new", "answered", "reserved", "sold", "closed"];
 export type Enquiry = { kind: "enquiry" | "contact"; at: number; name: string; email: string; message: string; about: string; work: string; state: State; note: string; draft: string };
-/** Someone on the letters list. No state means they get letters. The token is what lets them, and nobody else, leave through a link. */
-export type Letter = { at: number; name: string; email: string; from: string; state?: Standing; left?: number; token?: string; welcomed?: number; trouble?: string; rejoined?: boolean };
+/** Someone on the letters list. `texts` means they agreed to be texted; `post` is a postal address. No state means they get letters. The token is what lets them, and nobody else, leave through a link. */
+export type Letter = { at: number; name: string; email: string; from: string; state?: Standing; left?: number; token?: string; welcomed?: number; trouble?: string; rejoined?: boolean; phone?: string; texts?: boolean; post?: string };
 const cut = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 
 export const personKey = (email: string) => `letter/${sha(email.toLowerCase()).toString("hex").slice(0, 24)}`;
@@ -41,7 +41,8 @@ export function file(d: Record<string, unknown>, at = Date.now()) {
       work: /\/artworks\/([a-z0-9-]{1,240})\/?$/.exec(cut(d.link, 400))?.[1] ?? "", state: "new", note: "", draft: "",
     },
   });
-  if (email && (!message || d.newsletter)) out.push({ key: personKey(email), value: { at, name, email, from: message ? "contact page" : cut(d.source, 40) || "site" } });
+  const number = phone(d.phone);
+  if (email && (!message || d.newsletter)) out.push({ key: personKey(email), value: { at, name, email, from: message ? "contact page" : cut(d.source, 40) || "site", ...(number && { phone: number, texts: true }) } });
   return out;
 }
 /** What may be changed on an enquiry. */
