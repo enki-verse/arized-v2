@@ -13,6 +13,9 @@ const { source = "footer" } = Astro.props;
     <input id="nl-name" name="name" autocomplete="given-name" placeholder="First name" />
     <label class="sr-only" for="nl-email">Email</label>
     <input id="nl-email" name="email" type="email" autocomplete="email" placeholder="Email" required />
+    <label class="sr-only" for="nl-phone">Mobile, optional</label>
+    <input id="nl-phone" name="phone" type="tel" autocomplete="tel" placeholder="Mobile (optional)" maxlength="30" aria-describedby="nl-texts" />
     <button class="btn" type="submit">Join</button>
   </div>
+  <p class="newsletter-copy newsletter-note" id="nl-texts">Leave your mobile if you'd like a text from Ari about exhibition openings. You can stop them at any time.</p>
 </form>

@@ -12,7 +12,7 @@ import { CAN, wrote, type Grant, type May } from "./connect.ts";
 import { change, KEY, STATES, type Enquiry } from "./desk.ts";
 import { alter, edits, lastSent, publish } from "./edits.ts";
 import { hangings, showing } from "./hang.ts";
-import { first, type Post } from "./letters.ts";
+import { canText, first, type Post } from "./letters.ts";
 import { canMail, isOn, missing, people, POST, savePost, settings, tryOut, why } from "./list.ts";
 import { numbers, today } from "./numbers.ts";
 import { lay, stateOf, type Artwork, type Exhibition } from "./site.ts";
@@ -38,7 +38,7 @@ export function toolbox(who: Grant & { id: string }) {
   tool("look_at_the_desk", "Look at the desk", "What is going on: enquiries waiting, visits this week, how many people get the letters, changes not yet on the public site, what hangs in Ouranos (the 3D gallery). Start here.", {}, null, "reads", async () => {
     const [n, keys, list, hangs, x, last, mail] = await Promise.all([numbers(getStore("ouranos-numbers")), desk.list({ prefix: "enquiry/" }), people(desk), hangings(site), now(), lastSent(site), settings(desk)]);
     const enq = (await Promise.all(keys.blobs.map((b) => desk.get(b.key, { type: "json" })))).filter(Boolean) as Enquiry[], visits = (a: string, b: string) => n.site.filter((d) => d.day > a && d.day <= b).reduce((t, d) => t + d.visits, 0), up = showing(hangs);
-    return { enquiries: Object.fromEntries(STATES.map((k) => [k, enq.filter((e) => e.state === k).length])), visits_last_7_days: visits(today(7), today(0)), visits_7_days_before: visits(today(14), today(7)), people_on_letters_list: list.filter(isOn).length, welcome_email: mail.welcome.on ? "on" : "off", sale: x.sale, paintings: x.works.length, changes_waiting_to_be_published: x.e.rev > last.edits.rev, last_published: last.at ? at(last.at) : null,
+    return { enquiries: Object.fromEntries(STATES.map((k) => [k, enq.filter((e) => e.state === k).length])), visits_last_7_days: visits(today(7), today(0)), visits_7_days_before: visits(today(14), today(7)), people_on_letters_list: list.filter(isOn).length, of_them_yes_to_texts: list.filter((p) => isOn(p) && p.texts && canText(p.phone)).length, welcome_email: mail.welcome.on ? "on" : "off", sale: x.sale, paintings: x.works.length, changes_waiting_to_be_published: x.e.rev > last.edits.rev, last_published: last.at ? at(last.at) : null,
       ouranos_exhibitions: hangs.map((h) => ({ title: h.title || "Untitled", words: h.words, state: h.id === up?.id ? "showing" : h.opens === null ? "draft" : `opens or opened ${at(h.opens)}` })), you_may: who.can.map((k) => CAN[k][0]) };
   });
   tool("read_numbers", "Read the numbers", "Visits, pages, where visitors came from, their countries, and which paintings they looked at closely in Ouranos, for the last so many days. Totals only.", { days: z.number().int().min(1).max(90).default(30) }, null, "reads", async ({ days }) => {

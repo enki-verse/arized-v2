@@ -46,8 +46,8 @@ export const isOn = (p: Letter) => (p.state ?? "in") === "in";
 /** Someone signed up on the site. Gives the person when they are new to the list, or back on it. */
 export async function join(store: Store, key: string, l: Letter): Promise<Person | null> {
   const old: Letter | null = await store.get(key, { type: "json" });
-  if (old && isOn(old)) { if (!old.name && l.name) await store.setJSON(key, { ...old, name: l.name }); return null; }
-  const p: Person = { key, ...l, token: old?.token ?? randomBytes(16).toString("base64url"), ...(old && { rejoined: true, welcomed: old.welcomed }) };
+  if (old && isOn(old)) { if ((!old.name && l.name) || l.phone) await store.setJSON(key, { ...old, name: old.name || l.name, ...(l.phone && { phone: l.phone, texts: true }) }); return null; }
+  const p: Person = { key, ...(old?.phone && { phone: old.phone }), ...(old?.post && { post: old.post }), ...l, token: old?.token ?? randomBytes(16).toString("base64url"), ...(old && { rejoined: true, welcomed: old.welcomed }) };
   await keep(p, store); return p;
 }
 const single = (o: Pick<Post, "subject" | "words" | "picture">, to: string, name: string, leave: string) => ({ from: FROM, to: [to], reply_to: REPLY, subject: o.subject, ...render(o, siteUrl(), { name: first(name) || "there", leave }) });
@@ -158,16 +158,17 @@ export async function sendAll(store: Store, key: string, count: number): Promise
 }
 
 /* bringing a list across */
-export type Coming = { email: string; name: string; at: number; state: "in" | "left" | "bounced"; left?: number };
+export type Coming = { email: string; name: string; at: number; state: "in" | "left" | "bounced"; left?: number; phone?: string; post?: string };
 /** Add people from another list. Whoever has left, here or there, stays off, unless they signed up here after leaving there, or were only marked as gone by an earlier list (see mayReturn). */
 export async function bring(store: Store, list: Coming[]) {
-  const out = { added: 0, already: 0, off: 0 }, posts: Post[] = (await Promise.all((await store.list({ prefix: "post/" })).blobs.map((b) => store.get(b.key, { type: "json" })))).filter(Boolean);
+  const out = { added: 0, already: 0, off: 0, filled: 0 }, posts: Post[] = (await Promise.all((await store.list({ prefix: "post/" })).blobs.map((b) => store.get(b.key, { type: "json" })))).filter(Boolean);
   await Promise.all(list.map(async (c) => {
     const key = personKey(c.email), old: Letter | null = await store.get(key, { type: "json" });
-    if (c.state === "in") {
-      if (old && isOn(old)) { out.already++; return; } if (old && !mayReturn(old, posts)) { out.off++; return; }
-      if (old) { const { state: _, left: __, ...rest } = old; await store.setJSON(key, { ...rest, name: rest.name || c.name }); out.added++; return; }
-      await store.setJSON(key, { at: c.at, name: c.name, email: c.email, from: "Mailchimp", token: randomBytes(16).toString("base64url") }); out.added++; return;
+    if (c.state === "in") { // a number from another list comes without a yes to texts
+      const more = { ...(c.phone && !old?.phone && { phone: c.phone }), ...(c.post && !old?.post && { post: c.post }) }, some = Object.keys(more).length > 0;
+      if (old && isOn(old)) { out.already++; if (some) { out.filled++; await store.setJSON(key, { ...old, ...more }); } return; } if (old && !mayReturn(old, posts)) { out.off++; return; }
+      if (old) { const { state: _, left: __, ...rest } = old; await store.setJSON(key, { ...rest, name: rest.name || c.name, ...more }); out.added++; return; }
+      await store.setJSON(key, { at: c.at, name: c.name, email: c.email, from: "Mailchimp", token: randomBytes(16).toString("base64url"), ...more }); out.added++; return;
     }
     out.off++; if (old && (!isOn(old) || old.at > (c.left ?? Infinity))) return;
     await store.setJSON(key, { ...(old ?? { at: c.at, name: c.name, email: c.email, from: "Mailchimp" }), state: c.state, left: c.left ?? Date.now() });
