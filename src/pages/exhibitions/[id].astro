@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ArtCard from "../../components/ArtCard.astro";
+import SelectionTray from "../../components/SelectionTray.astro";
 import { exhibitions, artworksIn, imageUrl, parseSize, type Exhibition } from "../../lib/data";
 
 export function getStaticPaths() {
@@ -50,4 +51,5 @@ const heroPath = e.thumbnailImage || works[0]?.images.large;
     </>
   )}
   <p class="center" style="margin-top:56px"><a class="btn ghost" href="/exhibitions">All exhibitions</a></p>
+  <SelectionTray />
 </Base>

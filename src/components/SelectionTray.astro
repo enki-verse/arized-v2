@@ -1,0 +1,50 @@
+---
+/** The strip along the bottom that holds the paintings a visitor is collecting. */
+---
+<section class="tray" id="tray" aria-label="Your selection" hidden>
+  <div class="tray-bar">
+    <h2>Selection (<span data-picked-count>0</span>)</h2>
+    <a class="tray-view" id="trayView" href="/selection" hidden>View and save as PDF</a>
+    <button type="button" id="trayClear" hidden>Clear all</button>
+    <button type="button" id="trayHide">Hide</button>
+  </div>
+  <ul class="tray-list" id="trayList"></ul>
+</section>
+<script>
+  import { add, clear, onPicked, pickOf, remove, wirePicks } from "../scripts/selection";
+  const tray = document.getElementById("tray")!, list = document.getElementById("trayList")!, toggle = document.getElementById("trayToggle");
+  const open = (on: boolean) => {
+    tray.hidden = !on;
+    toggle?.setAttribute("aria-expanded", String(on));
+    document.body.style.paddingBottom = on ? `${tray.offsetHeight}px` : "";
+  };
+  let before = -1;
+  wirePicks();
+  onPicked((now) => {
+    document.querySelectorAll("[data-picked-count]").forEach((n) => { n.textContent = String(now.length); });
+    document.getElementById("trayView")!.hidden = document.getElementById("trayClear")!.hidden = !now.length;
+    list.replaceChildren(...now.map((p) => {
+      const li = document.createElement("li"), img = document.createElement("img"), out = document.createElement("button");
+      img.src = p.thumb; img.alt = p.title;
+      out.type = "button"; out.className = "tray-out"; out.textContent = "×"; out.setAttribute("aria-label", `Remove ${p.title}`);
+      out.addEventListener("click", () => remove(p.id));
+      li.append(img, out);
+      return li;
+    }));
+    if (!now.length) { const li = document.createElement("li"); li.className = "tray-empty"; li.textContent = "Press + on a painting, or drag it here."; list.append(li); }
+    // Opens by itself when there is something in it, but stays hidden once hidden until another is added.
+    if (now.length > Math.max(before, 0)) open(true);
+    before = now.length;
+  });
+  toggle?.addEventListener("click", () => open(tray.hidden));
+  document.getElementById("trayHide")!.addEventListener("click", () => open(false));
+  document.getElementById("trayClear")!.addEventListener("click", clear);
+
+  // Paintings can also be dragged into the tray, as on the original site.
+  let dragged: HTMLElement | null = null;
+  document.addEventListener("dragstart", (e) => { dragged = (e.target as HTMLElement).closest?.(".art-item")?.querySelector<HTMLElement>("[data-pick]") ?? null; if (dragged) open(true); });
+  document.addEventListener("dragend", () => { dragged = null; tray.classList.remove("dropping"); });
+  tray.addEventListener("dragover", (e) => { if (dragged) { e.preventDefault(); tray.classList.add("dropping"); } });
+  tray.addEventListener("dragleave", () => tray.classList.remove("dropping"));
+  tray.addEventListener("drop", (e) => { if (dragged) { e.preventDefault(); add(pickOf(dragged)); } });
+</script>

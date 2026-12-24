@@ -6,12 +6,15 @@ const st = status(art);
 const exIds = exhibitionsFor(art).map((e) => e.id).join(" ");
 const size = parseSize(art.dimensions);
 ---
-<a class="art-card" href={`/artworks/${art.id}`} data-status={st} data-ex={exIds} data-title={art.title.toLowerCase()}
-  data-w={size?.w} data-h={size?.h}>
-  <img src={artImage(art, 640)} alt={art.title} loading={eager ? "eager" : "lazy"} decoding="async" />
-  {st === "available" && <span class="art-dot">Available</span>}
-  <div class="art-info">
-    <h3>{art.title}</h3>
-    <p>{art.year}{art.dimensions ? ` · ${art.dimensions}` : ""}</p>
-  </div>
-</a>
+<div class="art-item">
+  <a class="art-card" href={`/artworks/${art.id}`} data-status={st} data-ex={exIds} data-title={art.title.toLowerCase()}
+    data-w={size?.w} data-h={size?.h}>
+    <img src={artImage(art, 640)} alt={art.title} loading={eager ? "eager" : "lazy"} decoding="async" />
+    {st === "available" && <span class="art-dot">Available</span>}
+    <div class="art-info">
+      <h3>{art.title}</h3>
+      <p>{[art.year, art.dimensions].filter(Boolean).join(" · ")}</p>
+    </div>
+  </a>
+  <button class="art-pick" type="button" data-pick={art.id} data-title={art.title} data-thumb={artImage(art, 320)} aria-pressed="false" aria-label={`Add ${art.title} to your selection`}></button>
+</div>
