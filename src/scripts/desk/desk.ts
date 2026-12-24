@@ -2,6 +2,7 @@
 import type { Enquiry, State } from "../../../netlify/shared/desk";
 import { showing } from "../../../netlify/shared/hang";
 import { stateOf, type Artwork } from "../../../netlify/shared/site";
+import { connect } from "./connect";
 import { hangs } from "./hangs";
 import { joined, letters } from "./letters";
 import { dayBack, showNumbers } from "./numbers";
@@ -114,7 +115,7 @@ async function load() {
   if (!r?.ok) return signIn("The desk could not be loaded. Please try again.");
   papers = desk.papers = await r.json(); relay(); stopCounting();
   $("in").hidden = true; $("desk").hidden = false;
-  today(); enquiries(); numbers(); letters(); hangs(); catalogue(); shows(); voices(); bar(); turn();
+  today(); enquiries(); numbers(); letters(); hangs(); catalogue(); shows(); voices(); bar(); turn(); connect();
 }
 $("in").addEventListener("submit", async (ev) => {
   ev.preventDefault(); $("inSaid").textContent = "Signing in…";
@@ -122,5 +123,5 @@ $("in").addEventListener("submit", async (ev) => {
   if (r?.ok) { pass.value = ""; $("inSaid").textContent = ""; return load(); }
   $("inSaid").textContent = r?.status === 401 ? "That password is not right." : r?.status === 429 ? "Too many tries. Please wait a minute." : r?.status === 503 ? "No password has been set in Netlify yet." : "That did not work. Please try again.";
 });
-$("out").addEventListener("click", async () => { const r = await post("/api/desk/in", { out: true }); if (r?.ok) { for (const id of ["eOut", "lOut", "lGone", "lCome", "lWrite", "tNote"]) $(id).replaceChildren(); signIn("Signed out."); } else say("That did not work. Please try again."); });
+$("out").addEventListener("click", async () => { const r = await post("/api/desk/in", { out: true }); if (r?.ok) { for (const id of ["eOut", "lOut", "lGone", "lCome", "lWrite", "cOut", "tNote"]) $(id).replaceChildren(); signIn("Signed out."); } else say("That did not work. Please try again."); });
 load();

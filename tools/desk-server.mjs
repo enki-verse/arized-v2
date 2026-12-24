@@ -1,5 +1,5 @@
 // The built site with the real functions behind it, on this machine: a local blob store, a test password and stand-ins for Claude and Resend.
-// Used by desk.mjs, studio.mjs and letters.mjs.
+// Used by desk.mjs, studio.mjs, letters.mjs and claude.mjs. Set DESK_PORT to run two at once.
 import { createServer } from "node:http";
 import { readFile, readdir, mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -10,7 +10,7 @@ export const { chromium } = createRequire(resolve(process.env.PW ?? ".") + "/x.j
 
 const blobs = new BlobsServer({ directory: await mkdtemp(join(tmpdir(), "desk-")), token: "t" }), { port } = await blobs.start();
 process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: `http://localhost:${port}`, uncachedEdgeURL: `http://localhost:${port}`, token: "t", siteID: "s", deployID: "d" })).toString("base64");
-export const PASS = (process.env.OURANOS_NUMBERS_PASSWORD = "only-for-this-test"), S = "http://localhost:4398", O = { origin: S, "content-type": "application/json" };
+export const PASS = (process.env.OURANOS_NUMBERS_PASSWORD = "only-for-this-test"), S = `http://localhost:${process.env.DESK_PORT ?? 4398}`, O = { origin: S, "content-type": "application/json" };
 /** Everything the desk sent to Claude, and what Claude answers. */
 export const claude = { asked: [], says: "Hi [name],\n\nYes, it is still available.\n\nAri" };
 const pretend = createServer((q, a) => { const c = []; q.on("data", (d) => c.push(d)); q.on("end", () => { claude.asked.push(JSON.parse(Buffer.concat(c))); a.writeHead(200, { "content-type": "application/json" }); a.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: claude.says }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }); });
@@ -50,7 +50,7 @@ const server = createServer(async (q, a) => {
   }
   const file = join("dist", extname(u.pathname) ? u.pathname : join(u.pathname, "index.html"));
   try { const b = await readFile(file); a.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }); a.end(b); } catch { a.writeHead(404); a.end(); }
-}).listen(4398);
+}).listen(new URL(S).port);
 export const post = (p, b, h = O) => fetch(S + p, { method: "POST", headers: h, body: b instanceof Uint8Array ? b : JSON.stringify(b) });
 export const signedIn = async () => ({ ...O, cookie: (await post("/api/desk/in", { password: PASS })).headers.get("set-cookie").split(";")[0] });
 export const stop = async () => { server.close(); pretend.close(); mailer.close(); await blobs.stop(); };

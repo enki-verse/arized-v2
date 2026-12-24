@@ -10,8 +10,10 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
     "@astrojs/sitemap": "^3.7.8",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@netlify/blobs": "^11.1.15",
     "astro": "^7.5.2",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
   }
 }

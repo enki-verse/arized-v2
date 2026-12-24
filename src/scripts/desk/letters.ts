@@ -1,7 +1,7 @@
 /** Letters: writing and sending them, the welcome for new people, and the list itself. */
 import type { Letter } from "../../../netlify/shared/desk";
 import { mayReturn, render, type Post } from "../../../netlify/shared/letters";
-import { imageUrl } from "../../lib/picture";
+import { source } from "../../lib/picture";
 import { read, type Found } from "./bring";
 import { $, built, button, choose, desk, el, field, pic, say, send as sendTo, twice, work, type Keyed } from "./ui";
 
@@ -51,7 +51,7 @@ function writing() {
     art.replaceChildren(...(p.picture && work(p.picture.work) ? [el("img", { src: pic(work(p.picture.work)!.images.thumbnail, 160), alt: "" }), el("span", { className: "grow", textContent: p.picture.title }), button("Take it out", () => { p.picture = null; picture(); e.draw(); changed(); })] : [button("Add a painting", () => choose({
       title: "A painting for the letter", foot: "One is enough. Letters with many pictures look like advertising to Gmail.",
       list: () => { const out = new Set(built.catalogue.works.map((w) => w.id)), live = desk.papers.sentRev === desk.papers.edits.rev; return desk.now.works.filter((w) => (live || out.has(w.id)) && !desk.papers.edits.hidden.includes(w.id) && (w.images.large || w.images.medium)).map((w) => ({ id: w.id })); }, // only ones with a page to open
-      done: (id) => { const w = work(id)!; p.picture = { path: imageUrl(w.images.large || w.images.medium), title: w.title, work: id }; picture(); e.draw(); changed(); },
+      done: (id) => { const w = work(id)!; p.picture = { path: source(w.images.large || w.images.medium), title: w.title, work: id }; picture(); e.draw(); changed(); },
     }))]));
   };
   picture();

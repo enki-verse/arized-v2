@@ -1,8 +1,7 @@
-import artworksFile from "../data/artworks.json";
-import documentationFile from "../data/documentation.json";
+import { original } from "../../netlify/shared/catalogue";
 import auctionResults from "../data/auction-results.json";
 import auctionSnapshot from "../data/auction-preview.json";
-import { lay, noEdits, stateOf, type Artwork, type Catalogue, type Edits, type Exhibition, type WorkState } from "../../netlify/shared/site";
+import { lay, noEdits, stateOf, type Artwork, type Edits, type WorkState } from "../../netlify/shared/site";
 import { imageUrl } from "./picture";
 import type { Kept } from "../../netlify/shared/hang";
 
@@ -17,33 +16,8 @@ export type { Artwork, Exhibition } from "../../netlify/shared/site";
 const desk = Object.values(import.meta.glob<{ published: number; edits: Edits | null; hang: Kept | null }>("../data/desk.json", { eager: true, import: "default" }))[0];
 export const published = desk?.published ?? 0, hangNow = desk?.hang ?? null;
 
-/**
- * Clean the catalogue on the way in:
- * - the same painting entered twice (same id) is merged, keeping the first entry
- *   and the union of its exhibitions;
- * - works sold at the Imagined Worlds auction are marked sold, since
- *   artworks.json still lists some of them as available.
- */
-const soldAtAuction = new Set(auctionResults.sold);
-const cleaned: Artwork[] = (() => {
-  const seen = new Map<string, Artwork>();
-  for (const raw of artworksFile.artworks as unknown as Artwork[]) {
-    const prev = seen.get(raw.id);
-    if (prev) {
-      prev.exhibitions = [...new Set([...prev.exhibitions, ...raw.exhibitions])];
-      continue;
-    }
-    const a = { ...raw, exhibitions: [...(raw.exhibitions || [])] };
-    if (soldAtAuction.has(a.id)) {
-      a.forSale = false;
-      a.available = false;
-    }
-    seen.set(a.id, a);
-  }
-  return [...seen.values()];
-})();
 /** The catalogue before anything from the desk is laid over it. */
-export const original: Catalogue = { works: cleaned, shows: documentationFile.exhibitions as unknown as Exhibition[], sale: artworksFile.sale };
+export { original };
 const now = lay(original, desk?.edits ?? noEdits());
 export const { works: artworks, sale } = now;
 export const exhibitions = now.shows.slice().sort((a, b) => (b.year || 0) - (a.year || 0));

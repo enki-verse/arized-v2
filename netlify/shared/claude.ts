@@ -4,10 +4,10 @@
  * Names, email addresses and phone numbers are taken out before anything is sent.
  */
 import Anthropic from "@anthropic-ai/sdk";
-import catalogue from "../../src/data/artworks.json" with { type: "json" };
+import { original } from "./catalogue.ts";
 import type { Enquiry } from "./desk.ts";
 import type { Day, Site } from "./numbers.ts";
-import { lay, noEdits, stateOf, type Artwork, type Edits } from "./site.ts";
+import { lay, noEdits, stateOf, type Edits } from "./site.ts";
 
 export const ready = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const MODEL = "claude-opus-5-6";
@@ -21,8 +21,7 @@ export function hide(e: Pick<Enquiry, "name" | "email" | "message">) {
   return s;
 }
 const facts = (edits: Edits | null) => {
-  const seen = new Map<string, Artwork>(); for (const w of catalogue.artworks as unknown as Artwork[]) if (!seen.has(w.id)) seen.set(w.id, w);
-  const { works, sale } = lay({ works: [...seen.values()], shows: [], sale: catalogue.sale }, edits ?? noEdits(), true), at = new Map(works.map((w) => [w.id, w]));
+  const { works, sale } = lay({ ...original, shows: [] }, edits ?? noEdits(), true), at = new Map(works.map((w) => [w.id, w]));
   return (id: string) => {
     const w = at.get(id); if (!w) return null;
     const state = stateOf(w), off = sale.enabled && !w.excludeFromSale && w.price ? Math.round(w.price * (1 - sale.percentOff / 100)) : null;
