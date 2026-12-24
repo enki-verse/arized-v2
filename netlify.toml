@@ -25,6 +25,20 @@
   status = 301
 [[redirects]]
   from = "/exhibition-template.html"
+  query = { id = ":id" }
+  to = "/exhibitions/:id"
+  status = 301
+[[redirects]]
+  from = "/exhibition-template"
+  query = { id = ":id" }
+  to = "/exhibitions/:id"
+  status = 301
+[[redirects]]
+  from = "/exhibition-template"
+  to = "/exhibitions"
+  status = 301
+[[redirects]]
+  from = "/exhibition-template.html"
   to = "/exhibitions"
   status = 301
 [[redirects]]

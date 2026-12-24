@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ArtCard from "../../components/ArtCard.astro";
-import { exhibitions, artworksIn, imageUrl, type Exhibition } from "../../lib/data";
+import { exhibitions, artworksIn, imageUrl, parseSize, type Exhibition } from "../../lib/data";
 
 export function getStaticPaths() {
   return exhibitions.map((e) => ({ params: { id: e.id }, props: { e } }));
@@ -15,7 +15,7 @@ const paras = (e.description || "").split(/\n\s*\n/).filter(Boolean);
 const day = (d: string) => new Date(`${d}T00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const dates = e.startDate && e.endDate ? `${day(e.startDate)} to ${day(e.endDate)}` : e.startDate ? `Opened ${day(e.startDate)}` : "";
 const credit = [dates, e.curator && !/^ari zed$/i.test(e.curator.trim()) ? `Curated by ${e.curator}` : ""].filter(Boolean).join(". ");
-const heroPath = works[0]?.images.large || e.thumbnailImage;
+const heroPath = e.thumbnailImage || works[0]?.images.large;
 ---
 <Base title={e.name} description={paras[0]?.slice(0, 160) || `${e.name}, ${e.year}`}
   image={e.thumbnailImage ? imageUrl(e.thumbnailImage, 1200) : undefined}
@@ -33,6 +33,9 @@ const heroPath = works[0]?.images.large || e.thumbnailImage;
   <div class="gallery">
     {works.map((a) => <ArtCard art={a} />)}
   </div>
+  {works.some((a) => parseSize(a.dimensions)) && (
+    <p class="center" style="margin-top:40px"><a class="btn ghost" href={`/artworks?exhibition=${e.id}&view=scale`}>See these at relative size</a></p>
+  )}
   {photos.length > 0 && (
     <>
       <h2 class="section-title">Installation</h2>

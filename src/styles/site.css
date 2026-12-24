@@ -173,6 +173,10 @@ p { margin: 0 0 1.1em; }
 .prose .cta-section > * { position: relative; }
 .prose .cta-section h3, .prose .cta-section h2 { color: var(--cream-2); font-size: clamp(1.8rem, 3vw, 2.3rem); margin: 0 0 14px; }
 .prose .cta-section p { color: rgba(244,241,232,0.85); margin-bottom: 28px; }
+.prose .archive-box { border: 2px solid var(--gold); border-radius: 16px; background: #fff; padding: clamp(28px, 5vw, 48px); margin-bottom: 40px; }
+.prose .archive-box h3 { margin-top: 0; color: var(--brown); }
+.prose .archive-box p:last-child { margin-bottom: 0; }
+.prose .caution { border: 1px solid var(--gold); border-radius: 8px; background: rgba(218, 165, 32, 0.1); padding: 20px 24px; font-style: italic; color: var(--brown); }
 .prose .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 0 0 56px; }
 .prose .stat-item { background: #fff; border: 1px solid var(--line); padding: 28px 16px; text-align: center; border-radius: 16px; box-shadow: var(--shadow-md); }
 .prose .stat-number { display: block; font: 300 2.8rem/1 var(--serif); color: var(--brown); margin-bottom: 8px; }
