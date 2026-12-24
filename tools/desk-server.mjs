@@ -9,6 +9,7 @@ import { BlobsServer } from "@netlify/blobs/server";
 export const { chromium } = createRequire(resolve(process.env.PW ?? ".") + "/x.js")("playwright-core");
 
 const blobs = new BlobsServer({ directory: await mkdtemp(join(tmpdir(), "desk-")), token: "t" }), { port } = await blobs.start();
+process.env.ORIGINALS_AT ??= ""; // never the real pictures; originals.mjs brings its own stand-in
 process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: `http://localhost:${port}`, uncachedEdgeURL: `http://localhost:${port}`, token: "t", siteID: "s", deployID: "d" })).toString("base64");
 export const PASS = (process.env.OURANOS_NUMBERS_PASSWORD = "only-for-this-test"), S = `http://localhost:${process.env.DESK_PORT ?? 4398}`, O = { origin: S, "content-type": "application/json" };
 /** Everything the desk sent to Claude, and what Claude answers. */

@@ -7,8 +7,8 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, si
 import type { Store } from "@netlify/blobs";
 import { slug } from "./site.ts";
 
-/** Where originals/worker.js runs. While this is empty the desk doesn't offer full-size pictures. */
-const DOOR = "";
+/** Where originals/worker.js runs. Left empty, the desk doesn't offer full-size pictures. */
+const DOOR = "https://arized-originals.arized.workers.dev";
 export const door = () => (process.env.ORIGINALS_AT ?? DOOR).replace(/\/$/, "");
 
 export type Original = { key: string; name: string; bytes: number; w: number; h: number; at: number };

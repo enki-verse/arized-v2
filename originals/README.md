@@ -4,7 +4,7 @@ The largest picture Ari has of each painting, for prints. They sit in a private 
 
 `worker.js` stands in front of the bucket. The desk (`netlify/functions/desk-original.mts`) gives a signed-in browser a pass for one file, one action and a limited time; the worker checks the pass and moves the file, in pieces, so size is not a problem. The desk makes its own signing key the first time and keeps it in Netlify; the worker reads the public half from `/api/originals/key`. There is no password to copy anywhere.
 
-To switch it on:
+Switched on 24 Dec 2026. To set it up again:
 
 1. Turn on R2 in the Cloudflare dashboard, and make a bucket called `arized-originals`. Leave public access off.
 2. In this folder: `npx wrangler deploy`. It prints an address such as `https://arized-originals.NAME.workers.dev`.
