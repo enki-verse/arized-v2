@@ -21,7 +21,7 @@ const state = await p.evaluate(() => ({ ...sessionStorage })); cdp.send("Page.cr
 await page(); state["ouranos-pos2"] = JSON.stringify({ x: 80, z: -191.5, yaw: 0, pitch: 0 }); await p.addInitScript((s) => { if (!sessionStorage.length) for (const [k, v] of Object.entries(s)) sessionStorage.setItem(k, v); }, state); // a tab keeps these when its page is loaded again
 await p.goto(url); check("the next page asks for less", !!(await kept("ouranos-tight"))); const said = await enter(); check("and takes the visitor back", /Return/i.test(said), said);
 await p.waitForFunction(() => document.getElementById("bookCall").classList.contains("show"), null, { timeout: 240000 }); check("the book is offered", true);
+await p.waitForFunction(() => +localStorage.getItem("ouranos-pace") >= 2, null, { timeout: 120000 }).catch(() => {}); check("the picture has fitted itself to this slow machine", +(await kept("ouranos-pace")) >= 2, "level " + (await kept("ouranos-pace"))); // it only times the frames while nothing is open
 await p.locator("#bookCall").dispatchEvent("click"); await p.waitForFunction(() => document.querySelector("#book.show")?.innerText.length > 2000, null, { timeout: 20000 }); check("the book opens", await shows("book"));
 check("nothing in the book leads away", !(await p.locator("#book .book-foot").innerText()).match(/Catalogues/i)); await p.locator("#bookNext").dispatchEvent("click"); await p.waitForTimeout(3000); check("the page turns", !(await p.locator(".page-stage").count()));
-check("the picture has fitted itself to this slow machine", +(await kept("ouranos-pace")) >= 2, "level " + (await kept("ouranos-pace")));
 console.log("errors", errs, "BAD", bad); await b.close(); process.exit(bad.length || errs.length ? 1 : 0);

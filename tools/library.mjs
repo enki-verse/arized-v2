@@ -5,7 +5,7 @@ const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args
 const p = await (await b.newContext({ viewport: { width: W, height: H }, isMobile: mob, hasTouch: mob })).newPage();
 const bad = []; p.on("pageerror", (e) => bad.push(e.message));
 const check = (what, ok, more = "") => { console.log(ok ? "ok  " : "BAD ", what, more); if (!ok) bad.push(what); };
-const snap = (n) => p.screenshot({ path: `/tmp/o/l-${tag}-${n}.jpg`, type: "jpeg", quality: 80 });
+const snap = (n) => p.screenshot({ path: `/tmp/o/l-${tag}-${n}.jpg`, type: "jpeg", quality: 80, timeout: 120000 });
 const run = (s, draw = false) => p.evaluate(([s, d]) => { const n = Math.round(s / 0.05); for (let i = 0; i < n; i++) window.__ouranos.tick(0.05, d && i === n - 1); return window.__ouranos.look(); }, [s, draw]);
 const enter = async () => { await p.waitForFunction(() => window.__ouranos, null, { timeout: 60000 }); await p.waitForFunction(() => !document.getElementById("enter").disabled, null, { timeout: 60000 }); await p.evaluate(() => document.getElementById("enter").click()); await p.waitForTimeout(300); };
 const shown = (id) => p.evaluate((id) => document.getElementById(id).classList.contains("show"), id);
