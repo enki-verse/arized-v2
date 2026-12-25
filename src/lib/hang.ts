@@ -4,16 +4,17 @@
  * Works for sale take the best places: a third of the rotunda, the walls beside the arches that face whoever walks in,
  * and the middle of each group. Small works share a wall, hung close together.
  */
-import { centred } from "./wall";
+import { centred, type LongHall, openEnds } from "./wall";
 
 export type Hung = { id: string; w: number; h: number; year: number; status: string }; // size in cm
 export type HallPlan<T> = {
-  end: T | null;
   /** Beside the arches, facing the visitor walking in; then the same walls seen on the way out. */
   ahead: (T | null)[]; behind: (T | null)[];
-  /** Two side walls in each of four rooms, in the order they hang. `group` walls are a close hang of small works. */
+  /** Two side walls in each of three rooms, in the order they hang. `group` walls are a close hang of small works. */
   walls: { room: number; side: 1 | -1; group: boolean; set: T[] }[];
 };
+/** One of the four walls in Vatel's library. */
+export type LibraryWall<T> = { group: boolean; set: T[] };
 const RECENT = 2020, WALL = 670, SMALL = 52;
 const area = (x: Hung) => x.w * x.h, sale = (x: Hung) => x.status === "available";
 
@@ -31,8 +32,8 @@ export function planHang<T extends Hung>(all: T[]) {
   const spare = older.filter((x) => !greats.includes(x));
   const chapel = take(of((x) => !sale(x) && !small(x) && x.w <= 200 && x.h <= 200), 1)[0] ?? spare.shift()!;
 
-  const halls: HallPlan<T>[] = [0, 1].map(() => ({ end: null as unknown as T, ahead: [], behind: [], walls: [] }));
-  // the far wall, seen through every arch from the door
+  // planned as four rooms and a far wall in each hall; two of the rooms are then carried over to the library
+  const halls: LongHall<T>[] = [0, 1].map(() => ({ end: null, ahead: [], behind: [], walls: [] }));
   for (const h of halls) h.end = spare.shift()!;
   // beside the arches: for sale first, then the finest of the rest
   const front = take(of((x) => sale(x) && !small(x)), 12);
@@ -62,5 +63,5 @@ export function planHang<T extends Hung>(all: T[]) {
   for (const h of halls) h.behind.push(...[0, 0, 0, 0, 0, 0].flatMap(() => { const i = missed.length ? missed.findIndex((x) => x.w <= 230) : -1; return i >= 0 ? missed.splice(i, 1) : []; }));
   for (const x of spare) if (rows.some((r) => width(r.set) < 420)) place(x); else break;
   for (const r of rows) r.set = centred(r.set);
-  return { rotunda, chapel, halls, missed };
+  return { rotunda, chapel, ...openEnds(halls), missed };
 }

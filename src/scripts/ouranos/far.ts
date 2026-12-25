@@ -4,15 +4,15 @@
  */
 import * as THREE from "three";
 import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./baked";
-import { BRIDGES, bridgeEdge, DECK, deckY, LINKS, onBridge, type Bridge, type P2 } from "./bridges";
+import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bridges";
 import { makeChains } from "./chains";
 import { makeFarGround } from "./far-ground";
-import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, HOUSE, JETTY, jettyAt, land, LIBRARY, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, HOUSE, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
 import { makeHouse } from "./house";
 import type { Kit } from "./kit";
 import { makeLibrary } from "./library";
 import { makeJetty, makePond } from "./pond";
-import { makeRopeBridge } from "./rope-bridge";
+import { makeRopeBridges } from "./rope-bridge";
 import { tower } from "./land";
 import { nextFrame } from "./scanned";
 import { makeWild } from "./wild";
@@ -43,8 +43,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   }
 
   /* what people built */
-  for (const b of BRIDGES) if (!b.rope) { all.add(makeBridge(b, kit)); await nextFrame(); }
-  const hung = makeRopeBridge(BRIDGES.find((b) => b.rope)!, { a: kit.homeGround, b: farGround }, kit); all.add(hung.group); await nextFrame();
+  const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group);
   all.add(makeChains(kit)); await nextFrame();
   makeBenches(all, kit);
   makeHouse(all, kit); await nextFrame();
@@ -68,7 +67,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   const hue = new THREE.Color();
   const grass = await kit.grass({
     on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 85,
-    bare: (x, z) => offStone(x, z) < 0.05 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || bridgeEdge(x, z) > -0.5 || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
+    bare: (x, z) => offStone(x, z) < 0.05 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || underBridge(x, z) || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
     tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)), // trodden short beside the paths
     tint: (x, z, c) => { const g = gold(x, z), k = turfAt(x, z); c.lerp(hue.setRGB(...k.hue), k.dye); if (g > 0) c.lerp(hue.setRGB(2.5, 1.45, 0.75), g * 0.9); },
   });
@@ -77,7 +76,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     if (!baked) return;
     const on = (area: string, parent: THREE.Object3D = all, room?: string, eye?: string) => bakeLater(scene, parent, area, !fancy, room, eye);
     await Promise.all([
-      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("bridges"), on("house"), on("library"), on("study", library.room, "true", library.eye),
+      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house"), on("library"), on("study", library.room, "true", library.eye),
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await light();
@@ -87,15 +86,17 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
     floor: farFloor,
     /** Paved, for the sound of steps. */
-    paved: (x: number, z: number) => offStone(x, z) < 0 || (bridgeEdge(x, z) > 0 && !hung.over(x, z)),
+    paved: (x: number, z: number) => offStone(x, z) < 0 && !hung.over(x, z),
     /** On planks. */
     planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z),
-    /** How far the swinging bridge carries whoever stands on it, and how it leans. */
+    /** How far a swinging bridge carries whoever stands on it, and how it leans. */
     sway: hung.sway,
     homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
     indoors: library.indoors,
     walks: walks(),
     readables: library.readables,
+    /** Where paintings in the library hang; hidden while nobody is near. */
+    room: library.room,
     update(t: number, cam: THREE.Vector3) {
       grass(cam);
       for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
@@ -126,77 +127,13 @@ const turfAt = (() => {
 /** A steady chance number for a place, from 0 to 1. */
 const chance = (x: number, z: number) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/* ---------- bridges ---------- */
-/**
- * One slender arch of stone from cliff to cliff, its flanks opened by a row of smaller arches.
- * Drawn along x with the deck's own rise, then turned into place.
- */
-function makeBridge(b: Bridge, kit: Kit) {
-  const { mats } = kit, g = new THREE.Group(); g.userData.area = "bridges";
-  g.position.set(b.a[0], 0, b.a[1]); g.rotation.y = Math.atan2(-b.dz, b.dx);
-  const L = b.len, W = DECK + 0.32, IN = Math.min(8, L * 0.1), depth = 5 + L * 0.11; // how far the arch's feet stand below the deck
-  const top = (s: number) => deckY(b, s) - 0.42, far = (s: number) => Math.abs((2 * (s - IN)) / (L - 2 * IN) - 1), low = (s: number) => deckY(b, L / 2) - 1.5 - depth * Math.pow(far(s), 2.3), n = Math.round(L / 0.9);
-  // the arch with its flank
-  const side = new THREE.Shape(); side.moveTo(-3, b.ya - 1.4);
-  for (let i = 0; i <= n; i++) { const s = (i / n) * L; side.lineTo(s, top(s) - (s < IN || s > L - IN ? 0.25 : 0)); }
-  side.lineTo(L + 3, b.yb - 1.4); side.lineTo(L + 3, low(L) - 2); side.lineTo(L, low(L) - 2);
-  for (let i = n; i >= 0; i--) { const s = (i / n) * L; side.lineTo(s, low(s)); }
-  side.lineTo(0, low(0) - 2); side.lineTo(-3, low(0) - 2); side.closePath();
-  const GAP = 3.3, half = Math.floor(L / 2 / GAP);
-  for (let k = -half; k <= half; k++) {
-    const c = L / 2 + k * GAP, w = 1.15, crown = Math.min(top(c - w), top(c + w)) - 0.75, foot = (s: number) => low(s) + 1.05;
-    if (c < IN + 1 || c > L - IN - 1 || crown - w < Math.max(foot(c - w), foot(c + w)) + 0.15) continue;
-    const hole = new THREE.Path(); hole.moveTo(c - w, foot(c - w)); hole.lineTo(c - w, crown - w); hole.absarc(c, crown - w, w, Math.PI, 0, true); hole.lineTo(c + w, foot(c + w));
-    for (let i = 5; i >= 0; i--) hole.lineTo(c - w + (2 * w * i) / 6, foot(c - w + (2 * w * i) / 6));
-    side.holes.push(hole);
-  }
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: 2 * W - 0.5, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, 0.25 - W), mats.wall);
-  g.add(body);
-  /** A moulding run along the deck: its outline as [across, up] pairs, anticlockwise seen from the far end. */
-  const run = (line: [number, number][], s0: number, s1: number, mat: THREE.Material) => {
-    const m = Math.max(2, Math.round((s1 - s0) / 0.9)), P: number[] = [], I: number[] = [], k = line.length;
-    for (let i = 0; i <= m; i++) { const s = s0 + ((s1 - s0) * i) / m; for (let j = 0; j < k; j++) P.push(s, deckY(b, s) + line[j][1], line[j][0]); }
-    const G: number[] = [];
-    const quad = (a: number, c: number, d: number, e: number) => { for (const q of [a, c, d, a, d, e]) G.push(P[q * 3], P[q * 3 + 1], P[q * 3 + 2]); };
-    for (let i = 0; i < m; i++) for (let j = 0; j < k; j++) { const a = i * k + j, c = i * k + ((j + 1) % k); quad(a, a + k, c + k, c); }
-    for (let j = 1; j < k - 1; j++) I.push(0, j, j + 1);
-    for (let j = 0; j < I.length; j += 3) for (const base of [0, m * k]) for (const q of base ? [I[j], I[j + 2], I[j + 1]] : [I[j], I[j + 1], I[j + 2]]) G.push(P[(q + base) * 3], P[(q + base) * 3 + 1], P[(q + base) * 3 + 2]);
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(G, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((G.length / 3) * 2), 2)); geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, mat));
-  };
-  const box = (z0: number, z1: number, y0: number, y1: number): [number, number][] => [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
-  run(box(-W, W, -0.44, -0.05), 0, L, mats.stone);
-  for (const e of [-1, 1]) {
-    const flip = (l: [number, number][]) => (e > 0 ? l : l.map(([z, y]) => [-z, y] as [number, number]).reverse());
-    run(flip([[W - 0.06, -0.46], [W + 0.12, -0.34], [W + 0.16, -0.2], [W + 0.16, -0.06], [W - 0.06, -0.06]]), 0.5, L - 0.5, mats.marble); // string course
-    run(flip(box(W - 0.29, W + 0.02, -0.1, 0.8)), 0.5, L - 0.5, mats.wall); // parapet
-    run(flip([[W - 0.37, 0.79], [W + 0.1, 0.79], [W + 0.1, 0.89], [W - 0.05, 0.96], [W - 0.22, 0.96], [W - 0.37, 0.89]]), 0.5, L - 0.5, mats.marble); // coping
-    const posts = Math.max(2, Math.round((L - 1) / 7.2));
-    for (let i = 0; i <= posts; i++) {
-      const end = i === 0 || i === posts, s = 0.5 + ((L - 1) * i) / posts, h = end ? 1.75 : 1.12, w = end ? 0.72 : 0.5, y = deckY(b, s) - 0.45, z = e * (W - 0.13);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(w, h + 0.45, w), mats.wall); post.position.set(s, y + (h + 0.45) / 2, z);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.13, w + 0.16), mats.marble); cap.position.set(s, y + h + 0.45 + 0.065, z);
-      g.add(post, cap);
-      if (!end) continue;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 18), mats.marble); ball.position.set(s, y + h + 0.45 + 0.36, z); ball.userData.strip = 12; g.add(ball);
-      const x = b.a[0] + b.dx * s - b.dz * z, zz = b.a[1] + b.dz * s + b.dx * z;
-      kit.circs.push({ x, z: zz, r: 0.42 });
-    }
-  }
-  // where the parapets stand over land, they are walls from the outside too
-  for (const e of [-1, 1]) for (const [s0, s1] of [[0.5, 9], [L - 9, L - 0.5]]) {
-    const at = (s: number) => [b.a[0] + b.dx * s - b.dz * e * (W - 0.1), b.a[1] + b.dz * s + b.dx * e * (W - 0.1)], [ax, az] = at(s0), [bx, bz] = at(s1);
-    kit.segs.push({ ax, az, bx, bz, r: 0.2 });
-  }
-  return kit.shadowed(g);
-}
-
+/* ---------- benches ---------- */
 /** A bench on each clearing, set to face the best of the view. */
 function makeBenches(to: THREE.Object3D, kit: Kit) {
   const face: P2[] = [[-60, -60], [-60, -90], [0, -80], [41, -194]]; // towards the first island, or over the pond
   CLEARINGS.forEach((c, i) => {
     const turn = Math.atan2(face[i][0] - c.x, face[i][1] - c.z), g = new THREE.Group(), bx = c.x - Math.sin(turn) * 2.6, bz = c.z - Math.cos(turn) * 2.6;
-    g.position.set(bx, farGround(bx, bz), bz); g.rotation.y = turn; g.userData.area = "bridges";
+    g.position.set(bx, farGround(bx, bz), bz); g.rotation.y = turn; g.userData.area = "benches";
     g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.62), kit.mats.marble).translateY(0.48));
     for (const e of [-0.85, 0.85]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.5), kit.mats.stone).translateY(0.21).translateX(e));
     to.add(kit.shadowed(g));
@@ -205,7 +142,7 @@ function makeBenches(to: THREE.Object3D, kit: Kit) {
 }
 
 /* ---------- paths ---------- */
-/** Flagstones along every walk, real steps on the stairs, and a floor on the bridges. In lengths, so that far ones can be left out. */
+/** Flagstones along every walk, and real steps on the stairs. In lengths, so that far ones can be left out. */
 function pave(kit: Kit) {
   const out: { m: THREE.Mesh; x: number; z: number; r: number }[] = [], rnd = kit.dice(44);
   const built = (x: number, z: number) => Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOUSE.r + 0.2 || octagon(x - LIBRARY.x, z - LIBRARY.z) < LIBRARY.out + 1 || (Math.abs(x - LIBRARY.x) < 2.4 && z > LIBRARY.z && z < LIBRARY.z + LIBRARY.out + 3);
@@ -231,16 +168,6 @@ function pave(kit: Kit) {
     const k = kit.mason(kit.homeGround, rnd, () => false);
     for (const l of LINKS) { const p = curve(l); let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), [x, z] = p[i], h = Math.atan2(p[i + 1][0] - x, p[i + 1][1] - z), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; k.lay(x + Math.cos(h) * m, z - Math.sin(h) * m, h, c, k.SD, 0.012); } } }
     for (const m of kit.paving(k.ms, k.cs, k.cut, HOME_GROUND)) if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x: -10, z: -40, r: 130 });
-  }
-  for (const b of BRIDGES) {
-    if (b.rope) continue;
-    const k = kit.mason((x, z) => deckY(b, onBridge(b, x, z)[0]) - 0.03, rnd, () => false), n = 4, w = (2 * DECK) / n, h = Math.atan2(b.dx, b.dz);
-    let row = 0;
-    for (let s = 0.3; s < b.len - 0.2; s += k.SD) {
-      let o = -DECK;
-      for (const c of row++ % 2 ? [w / 2, w, w, w, w / 2] : [w, w, w, w]) { const m = o + c / 2; o += c; k.lay(b.a[0] + b.dx * s - b.dz * m, b.a[1] + b.dz * s + b.dx * m, h, c, k.SD); }
-    }
-    done(k, (b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2, b.len / 2);
   }
   return out;
 }

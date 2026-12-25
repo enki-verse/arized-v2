@@ -108,7 +108,7 @@ export function makeCloseLook(o: {
       curve.arcLengthDivisions = 400; curve.updateArcLengths();
       // at walking height on the way, easing from the height it starts at to the height of the painting
       const at = (s: number, v: THREE.Vector3) => { curve.getPointAt(s, v); const y = o.eye(v.x, v.z), a = s * len, b = (1 - s) * len; v.y = y + (start.y - o.eye(start.x, start.z)) * (1 - THREE.MathUtils.smoothstep(a, 0, 2.5)) + (end.y - o.eye(end.x, end.z)) * (1 - THREE.MathUtils.smoothstep(b, 0, 3)); return v; };
-      trip = { at, len, s: 0, secs: clamp(len / 6.5, 1.8, 13), walk: true, spin: 0, now: from.clone(), from, pos: start, q: from.clone(), zoom: was };
+      trip = { at, len, s: 0, secs: clamp(len / 6.5, 1.8, 13 + Math.max(0, len - 85) / 12), walk: true, spin: 0, now: from.clone(), from, pos: start, q: from.clone(), zoom: was };
     }
     if (calm()) { trip.secs = 0.01; trip.walk = false; }
     k = 1; settledAt = 0;

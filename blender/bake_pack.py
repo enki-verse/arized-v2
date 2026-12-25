@@ -23,7 +23,7 @@ def fill(x, mask):
     i = distance_transform_edt(~mask, return_distances=False, return_indices=True); return x[i[0], i[1]]
 srgb = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-8) ** (1 / 2.4) - .055)
 
-for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "bridges", "house", "library", "study", "far-ground"):
+for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "benches", "house", "library", "study", "far-ground"):
     f = f"{DIR}/{area}_sun.npy"
     if not os.path.exists(f): continue
     sky, sun = np.load(f"{DIR}/{area}_sky.npy"), np.load(f)

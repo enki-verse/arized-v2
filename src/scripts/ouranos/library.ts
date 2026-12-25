@@ -6,8 +6,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
-import { BRIDGES, deckY } from "./bridges";
-import { farGround, HOUSE, land, LIBRARY, MID } from "./far-map";
+import { BRIDGES, deckY, LIBRARY } from "./bridges";
+import { farGround, HOUSE, land, MID } from "./far-map";
 import type { Kit } from "./kit";
 import type { Readable } from "./reader";
 import { landTop, landUnder } from "./land";
@@ -280,7 +280,6 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
       }
     }
     const a = k * TURN, r = IN - 0.25, c = Math.cos(a), n = Math.sin(a); kit.segs.push({ ax: X + n * r - c * 3, az: Z + c * r + n * 3, bx: X + n * r + c * 3, bz: Z + c * r - n * 3, r: 0.3 });
-    if (k === 2) for (const e of [-1, 1]) { const l = new THREE.Group(); l.position.set(-1.3, F, IN - 0.98); l.rotation.x = 0.19; s.add(l); put(l, box(0.05, 2.75, 0.07), oak, e * 0.24, 1.37, 0); if (e > 0) for (let i = 1; i < 9; i++) put(l, box(0.46, 0.035, 0.07), oak, 0, i * 0.29, 0); }
   }
   for (const k of [1, 3, 5, 7]) { const s = side(g, k); put(s, box(6.1, 0.22, 0.05), walnut, 0, F + 0.11, IN - 0.03); put(s, box(6.1, 0.05, 0.05), brass, 0, 2.98, IN - 0.03); }
   {
@@ -505,9 +504,8 @@ function islandModel(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.M
   for (const b of BRIDGES) {
     const n = 14, turn = Math.atan2(b.dx, b.dz);
     for (let i = 0; i < n; i++) {
-      const f = (i + 0.5) / n, x = b.a[0] + b.dx * b.len * f, z = b.a[1] + b.dz * b.len * f, y = deckY(b, b.len * f), foot = Math.pow(Math.abs(2 * f - 1), 2.3);
-      if (!b.rope) { add(new THREE.BoxGeometry(4.5, 1.5 + 9 * foot, b.len / n + 0.1), white, x, y - 0.7 - 4.5 * foot, z, turn); continue; }
-      const plank = new THREE.BoxGeometry(3.4, 0.9, b.len / n + 0.4).rotateX(-Math.atan2(deckY(b, b.len * (i + 1) / n) - deckY(b, b.len * i / n), b.len / n)); add(plank, clay, x, y, z, turn); // the one that hangs
+      const f = (i + 0.5) / n, x = b.a[0] + b.dx * b.len * f, z = b.a[1] + b.dz * b.len * f, y = deckY(b, b.len * f);
+      const plank = new THREE.BoxGeometry(3.4, 0.9, b.len / n + 0.4).rotateX(-Math.atan2(deckY(b, b.len * (i + 1) / n) - deckY(b, b.len * i / n), b.len / n)); add(plank, clay, x, y, z, turn);
     }
   }
   // one mesh for each colour

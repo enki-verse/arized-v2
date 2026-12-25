@@ -3,14 +3,41 @@
  */
 export type Sized = { w: number; h: number; status?: string };
 /** Room for paintings in each kind of place. */
-export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, end: { w: 6, h: 3.2 }, pier: { w: 2.8, h: 3.2 }, wall: { w: 6.42, h: 3.2 } };
-export const PLACES = 15, PIERS = 6, WALL_MOST = 24;
+export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, pier: { w: 2.7, h: 3.2 }, wall: { w: 6.42, h: 3.2 }, library: { w: 6, h: 2.2 } };
+/** Places in the rotunda; rooms in each hall; places beside the arches as one walks in, and on the way out; the most on one wall. */
+export const PLACES = 15, ROOMS = 3, AHEAD = 6, BEHIND = 4, WALL_MOST = 24;
+/** The four walls of Vatel's library, as sides of its octagon counted from the door towards the east. */
+export const LIBRARY_WALLS = [5, 3, 1, 7];
+
+type Wall<T> = { room: number; side: 1 | -1; group: boolean; set: T[] };
+type Hall<T> = { ahead: (T | null)[]; behind: (T | null)[]; walls: Wall<T>[] };
+/** A hall as it was when it had four rooms and a far wall. */
+export type LongHall<T> = Hall<T> & { end: T | null };
+/**
+ * The halls once had four rooms each. The east hall's last room and the west hall's first became terraces at their far ends;
+ * what hung in those two, and on the far walls, hangs in Vatel's library.
+ */
+export function openEnds<T>([east, west]: LongHall<T>[]) {
+  const from = (h: Hall<T>, room: number) => ([1, -1] as const).map((side) => { const w = h.walls.find((x) => x.room === room && x.side === side); return { group: !!w?.group, set: [...(w?.set ?? [])] }; });
+  const library = [...from(east, 3), ...from(west, 0)], pad = (v: (T | null)[], n: number) => Array.from({ length: n }, (_, i) => v[i] ?? null), a = pad(west.ahead, 6), b = pad(west.behind, 6);
+  for (const x of [east.end, west.end, ...pad(east.behind, 6).slice(4), ...b.slice(0, 2)]) {
+    if (x === null) continue;
+    const row = library.filter((w) => !w.group).reverse().sort((p, q) => p.set.length - q.set.length)[0] ?? library[3]; // into the middle of the emptiest row
+    row.set.splice(row.set.length >> 1, 0, x);
+  }
+  const halls: Hall<T>[] = [
+    { ahead: pad(east.ahead, 6), behind: pad(east.behind, 6).slice(0, 4), walls: east.walls.filter((w) => w.room < 3) },
+    { ahead: [...a.slice(2), ...a.slice(0, 2)], behind: b.slice(2), walls: west.walls.filter((w) => w.room > 0).map((w) => ({ ...w, room: w.room - 1 })) },
+  ];
+  return { halls, library };
+}
+
 /** The centre of a painting hung by itself or in a row, above the floor. */
 export const mid = (h: number) => Math.max(1.55, h / 2 + 0.5);
 export type Spot<T> = { w: T; x: number; y: number };
 
 /** One wall: where each painting's centre is, measured from the middle of the wall and up from the floor. */
-export function hangWall<T extends Sized>(set: T[], group: boolean): { spots: Spot<T>[]; wide: number; tall: number } {
+export function hangWall<T extends Sized>(set: T[], group: boolean, most = ROOM.wall.w): { spots: Spot<T>[]; wide: number; tall: number } {
   const spots: Spot<T>[] = [];
   if (!set.length) return { spots, wide: 0, tall: 0 };
   const done = (wide: number) => ({ spots, wide, tall: Math.max(...spots.map((s) => s.y + s.w.h / 2)) });
@@ -32,7 +59,7 @@ export function hangWall<T extends Sized>(set: T[], group: boolean): { spots: Sp
     }
     return done(wide);
   }
-  const sum = set.reduce((t, w) => t + w.w, 0), gap = Math.max(0.12, Math.min(0.42, (ROOM.wall.w - sum) / Math.max(1, set.length - 1))), wide = sum + gap * (set.length - 1);
+  const sum = set.reduce((t, w) => t + w.w, 0), gap = Math.max(0.12, Math.min(0.42, (most - sum) / Math.max(1, set.length - 1))), wide = sum + gap * (set.length - 1);
   let x = -wide / 2;
   for (const w of set) { spots.push({ w, x: x + w.w / 2, y: mid(w.h) }); x += w.w + gap; }
   return done(wide);

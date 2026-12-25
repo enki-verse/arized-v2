@@ -5,7 +5,7 @@ calculates two kinds of light on every surface with Cycles: light from the open 
 sunlight bounced off everything around it. Direct sun is left out: the website draws that live.
 
   python bake.py court [size] [samples] [folder, default /tmp/bake]
-      areas: court rotunda hall-e hall-w outer ground columns, and on the second land bridges house library study far-ground
+      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house library study far-ground
   python bake_pack.py          mixes the two lights and writes public/light and public/models/baked-*.glb
 """
 import bpy, bmesh, sys, os, json, math, time
@@ -18,7 +18,7 @@ SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 DIR = sys.argv[4] if len(sys.argv) > 4 else "/tmp/bake"
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROUND = {"ground": (0, 0, 272), "far-ground": (-42, -130, 352)}       # x and z of the middle, and the width, as in src/scripts/ouranos/baked.ts
-HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("bridges", "house", "library", "study")
+HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "library", "study")
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.36, .20, .10), "paintred": (.32, .07, .04), "paintgreen": (.09, .16, .11), "paintblue": (.045, .10, .19), "paintochre": (.48, .25, .065), "paintrose": (.55, .25, .15), "frieze": (.74, .68, .56),

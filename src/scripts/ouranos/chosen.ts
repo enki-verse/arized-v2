@@ -2,15 +2,15 @@
  * Which exhibition hangs in Ouranos today. The page comes with the one that was up when the site was built;
  * if Ari has opened another since, or a date has passed, its paintings are fetched instead. `?draft=` shows Ari an unopened one.
  */
-import type { HallPlan } from "../../lib/hang";
+import type { HallPlan, LibraryWall } from "../../lib/hang";
 import type { Hanging, PlanIds } from "../../../netlify/shared/hang";
-export type Shown<W> = { rotunda: (W | null)[]; chapel: W | null; halls: HallPlan<W>[] };
+export type Shown<W> = { rotunda: (W | null)[]; chapel: W | null; halls: HallPlan<W>[]; library: LibraryWall<W>[] };
 type Page<W> = { mark: string; title: string; words: string; plan: PlanIds; works: Record<string, W> };
 
 /** Turn painting names into paintings; one that has left the catalogue leaves its place empty. */
 export function resolve<W>(p: PlanIds, works: Record<string, W>): Shown<W> {
-  const one = (id: string | null) => (id && Object.hasOwn(works, id) ? works[id] : null), row = (v: (string | null)[]) => v.map(one);
-  return { rotunda: row(p.rotunda), chapel: one(p.chapel), halls: p.halls.map((h) => ({ end: one(h.end), ahead: row(h.ahead), behind: row(h.behind), walls: h.walls.map((w) => ({ ...w, set: w.set.map(one).filter((x): x is Awaited<W> & W => !!x) })) })) };
+  const one = (id: string | null) => (id && Object.hasOwn(works, id) ? works[id] : null), row = (v: (string | null)[]) => v.map(one), all = (v: string[]) => v.map(one).filter((x): x is Awaited<W> & W => !!x);
+  return { rotunda: row(p.rotunda), chapel: one(p.chapel), halls: p.halls.map((h) => ({ ahead: row(h.ahead), behind: row(h.behind), walls: h.walls.map((w) => ({ ...w, set: all(w.set) })) })), library: p.library.map((w) => ({ ...w, set: all(w.set) })) };
 }
 const ask = async (url: string, ms: number) => { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 

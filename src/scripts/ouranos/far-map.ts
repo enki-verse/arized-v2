@@ -3,7 +3,7 @@
  * Only numbers here, in the island's own coordinates (x east, z south); far.ts builds what is seen.
  */
 import * as THREE from "three";
-import { BRIDGES, deckY, onBridge, type P2 } from "./bridges";
+import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
 import { makeLand } from "./land";
 
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -29,8 +29,6 @@ export const farEdge = (x: number, z: number) => land.edge(x - MID.x, z - MID.z)
 /* ---------- places ---------- */
 /** The house on the hill, turned to face the stairs that climb to it. */
 export const HOUSE = { x: -50, z: -200, y: 24, r: 22, turn: Math.atan2(15.5, 16.5) };
-/** Vatel's library: an octagon with its door to the south. */
-export const LIBRARY = { x: 80, z: -190, y: 12, in: 8.5, out: 9.4, floor: 0.45 };
 /** Level clearings with a bench, where more will stand one day. x, z, height, radius of the paving. */
 export const CLEARINGS = [{ x: -124, z: -130, y: 7, r: 4.6 }, { x: -172, z: -50, y: 3.5, r: 4.6 }, { x: 98, z: -146, y: 6, r: 4.2 }, { x: 20, z: -198, y: 7.5, r: 4.2 }];
 
@@ -65,8 +63,8 @@ export function farGround(x: number, z: number) {
   for (const c of CLEARINGS) level(c.x, c.z, c.y, c.r + 2.5, 22);
   for (const b of BRIDGES) {
     level(b.b[0], b.b[1], b.yb - 0.02, 1.8, 7.5);
-    // the turf stays under the last planks of the bridge that hangs
-    if (b.rope && Math.hypot(x - b.b[0], z - b.b[1]) < 6) { const s = (x - b.a[0]) * b.dx + (z - b.a[1]) * b.dz, o = Math.abs((x - b.a[0]) * b.dz - (z - b.a[1]) * b.dx); if (s < b.len) h += (Math.min(h, deckY(b, s) - 0.05) - h) * (1 - S(b.half + 0.1, b.half + 1, o)); }
+    // the turf stays under the last planks
+    if (Math.hypot(x - b.b[0], z - b.b[1]) < 6) { const s = (x - b.a[0]) * b.dx + (z - b.a[1]) * b.dz, o = Math.abs((x - b.a[0]) * b.dz - (z - b.a[1]) * b.dx); if (s < b.len) h += (Math.min(h, deckY(b, s) - 0.05) - h) * (1 - S(b.half + 0.1, b.half + 1, o)); }
   }
   { const d = Math.hypot(x - POND.x, z - POND.z); if (d < 26) { const w = shore(x, z); h += (POND.y + 0.2 - h) * (1 - S(1, 14, w)); h -= 0.2 * (1 - S(0, 1.4, w)) + 0.5 * (1 - S(-3.4, 0.3, w)); } }
   return h;
@@ -77,11 +75,11 @@ export const FORECOURT = { x: 80, z: -175.2, r: 2.7 };
 
 /* ---------- paths ---------- */
 /** The stairs from the long bridge up to the house, as in Ari's painting "Ouranous". */
-const STAIRS: P2[] = [[-8, -150], [-10.5, -156], [-18.5, -164], [-22, -172], [-29.5, -178], [-35.2, -184.2]];
+const STAIRS: P2[] = [[-7.8, -150], [-10.5, -156], [-18.5, -164], [-22, -172], [-29.5, -178], [-35.2, -184.2]];
 const WALKS: P2[][] = [
   [[-9, -153], [4, -168], [30, -181], [54, -181], [70, -177.5], [80, -176]], // east, to the library
   [[4, -168], [12, -180], [19, -193]], // the clearing south of the hills
-  [[95.4, -126], [97, -134], [98, -142]], [[99, -150], [99, -160], [91, -171], [81, -176]], // from the east bridge
+  [[95.1, -123.9], [96.8, -133], [98, -142]], [[99, -150], [99, -160], [91, -171], [81, -176]], // from the east bridge
   [[69, -178], [60, -196], [42, -208], [18, -217], [-8, -214], [-28.6, -205]], // round the north side to the house
   [[-72, -196], [-86, -178], [-102, -152], [-114, -140], [-121, -134]], // down the west side of the hill
   [[-11, -155], [-34, -148], [-66, -143], [-92, -137], [-120, -131]], // along the south rim
@@ -92,7 +90,7 @@ const WALKS: P2[][] = [
 ];
 export const curve = (w: P2[]) => { const c = new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"); return c.getSpacedPoints(Math.round(c.getLength() * 4)).map((p) => [p.x, p.z] as P2); };
 export type Path = { pts: P2[]; half: number; stairs: boolean; dirt: boolean };
-/** Every walk as points a quarter of a metre apart. Stone leads from the stone bridges to the library; the rest is worn into the turf by feet. */
+/** Every walk as points a quarter of a metre apart. Stone leads from the chapel's bridge and the eastern one to the library; the rest is worn into the turf by feet. */
 export const PATHS: Path[] = [{ pts: curve(STAIRS), half: 1.5, stairs: true, dirt: false }, ...WALKS.map((w, i) => ({ pts: curve(w), half: i < 4 && i !== 1 ? 1.2 : 0.85, stairs: false, dirt: i > 3 || i === 1 }))];
 
 const CELL = 0.75, REACH = 176, SIDE = Math.ceil((2 * REACH) / CELL) + 1, WIDE = 7;
