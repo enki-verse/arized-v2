@@ -18,6 +18,8 @@ console.log("no way:", await p.evaluate((s) => { const k = Object.keys(s), bad =
 console.log("cut off:", JSON.stringify((await p.evaluate(() => window.__ouranos.islands())).slice(1).map((s) => s.map((q) => q.map((v) => +v.toFixed(1))))));
 const stops = await p.evaluate(() => window.__ouranos.stops());
 console.log("works", stops.all.length, "tour", stops.tour.length);
+// neighbours in the order should be neighbours on the wall: anything further apart than this is a walk to another place
+console.log("apart:", stops.at.slice(1).map((q, i) => [Math.hypot(q[0] - stops.at[i][0], q[2] - stops.at[i][2]), stops.all[i], stops.all[i + 1]]).filter(([d]) => d > 5).map(([d, a, c]) => `${d.toFixed(1)} m ${a} > ${c}`).join("\n       "));
 // every step of the tour, then next all the way round: where it lands, how long it takes, how fast it turns
 const run = (kind, n) => p.evaluate(([kind, n]) => {
   const o = window.__ouranos, out = [];
