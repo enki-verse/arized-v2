@@ -26,6 +26,7 @@ import type { Shown } from "./ouranos/chosen";
 import { makeVoice } from "./voice";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
+import { walkOrder } from "./ouranos/walk-order";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
 import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
@@ -2636,22 +2637,10 @@ export function start(data: Shown<Work>) {
     ...[-1, 1].flatMap((sx) => [...ring(sx * THOLOS.x, THOLOS.z, 3.75, 16), ...ring(sx * THOLOS.x, THOLOS.z, 1.7, 8, Math.PI / 8), ...ring(sx * THOLOS.x, THOLOS.z, 4.9, 16)]),
   ], segs, circs, walkH, edge);
 
-  /* moving from painting to painting: every work in walking order, and a shorter tour of the best stops */
-  // Round each room clockwise, so that facing a painting, Next is the one to its right and Previous the one to its left.
+  /* moving from painting to painting, in the order they hang: Next, Previous and the tour all go this way */
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
-  const order = faces.map((f) => {
-    const p = f.getWorldPosition(new THREE.Vector3()), inHalls = Math.abs(p.z - HALL_Z) < HALL_W / 2 + 0.1 && Math.abs(p.x) > HALL_X - 1;
-    if (!inHalls) return { f, room: p.z < -40 ? 20 : 19, key: (6.2832 - Math.atan2(p.x, p.z)) % 6.2832 };
-    const along = Math.abs(p.x) - HALL_X, room = Math.min(3, Math.floor((along + 0.3) / ((HALL_L + 0.5) / 4))), mid = (room + 0.5) * ((HALL_L + 0.5) / 4) - 0.25;
-    return { f, room: room + (p.x > 0 ? 0 : 10), key: (6.2832 - Math.atan2((p.z - HALL_Z) * Math.sign(p.x), mid - along)) % 6.2832 };
-  }).sort((a, b) => a.room - b.room || a.key - b.key);
-  const highlights = [...new Set(order.map((o) => o.room))].flatMap((room) => {
-    const here = order.filter((o) => o.room === room), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
-    const best = [...here].sort((a, b) => +((b.f.userData.work as Work).status === "available") - +((a.f.userData.work as Work).status === "available") || size(b) - size(a)).slice(0, room === 19 ? 5 : 1);
-    if (room === 3 || room === 13) best.push([...here].sort((a, b) => size(b) - size(a))[0]); // the far end of each hall
-    return here.filter((o) => best.includes(o));
-  });
+  const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()) })), { x: HALL_X, z: HALL_Z, l: HALL_L, w: HALL_W });
   let tour: { stops: THREE.Mesh[]; at: number } | null = null;
   const DWELL = 9;
   function onward(by: number) {
@@ -2669,7 +2658,7 @@ export function start(data: Shown<Work>) {
     if (tour || !started) return;
     hud.shut();
     opening?.own();
-    const stops = highlights.map((o) => o.f);
+    const stops = order.map((o) => o.f);
     count.add("tours");
     tour = { stops, at: Math.max(0, near.face ? stops.indexOf(near.face) : 0) };
     near.go(stops[tour.at]);
@@ -2913,7 +2902,7 @@ export function start(data: Shown<Work>) {
       route: (a: P2, b: P2) => nav.route(a, b),
       islands: () => nav.islands(), near: (x: number, z: number, r = 4) => circs.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), free: (x: number, z: number) => [nav.free(x, z), +walkH(x, z).toFixed(2)],
       patch: () => patches.slice(0, 8),
-      stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
+      stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
