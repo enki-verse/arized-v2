@@ -5,16 +5,18 @@
  * and `data-site`, said only on the site. The lectern leaves both out.
  */
 import { CHAPTERS, chapterUrl } from "../../lib/book";
+import { IDEAS } from "./house-map";
 import { turnPage } from "./page-turn";
 
-export type Readable = { kind: "book" | "letter" | "castle"; x: number; y: number; z: number; near: number };
+/** `idea`: which part of the philosophy, on a blackboard or as the little castle on the balcony. */
+export type Readable = { kind: "book" | "letter" | "castle" | "board"; idea?: string; x: number; y: number; z: number; near: number };
 const KEY = "ouranos-book2"; // a new edition starts at its beginning
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void; /** An idea from the Philosophy page has been come upon. */ found: (idea: string) => void }) {
   const panel = $("book"), text = $("bookText"), list = $<HTMLSelectElement>("bookList"), prev = $<HTMLButtonElement>("bookPrev"), next = $<HTMLButtonElement>("bookNext"), call = $<HTMLButtonElement>("bookCall"), say = $("bookCallSaid");
   const letter = $("letter"), sheet = $("letterText"), idea = $("idea");
-  let at = -1, near: Readable["kind"] | null = null, asked = 0, stop = () => {};
+  let at = -1, near: Readable | null = null, asked = 0, stop = () => {};
   CHAPTERS.forEach(([, title], i) => list.add(new Option(title, String(i))));
 
   const chapter = async (n: number) => {
@@ -52,12 +54,19 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
     if (sheet.querySelector("[data-story]")) return;
     try { sheet.replaceChildren(...(await chapter(0)).querySelectorAll("[data-story]")); } catch { sheet.replaceChildren(sorry(0)); }
   };
+  /** One part of the philosophy, to be read up close. Seven of them are points of the star in the library. */
+  const show = (key: string) => {
+    const from = document.querySelector<HTMLTemplateElement>(`#ideas template[data-idea="${key}"]`), page = $("ideaText"); if (!from) return;
+    page.replaceChildren(from.content.cloneNode(true)); page.querySelector("h2")!.id = "ideaTitle"; page.scrollTop = 0;
+    if (IDEAS.includes(key)) { const p = document.createElement("p"); p.className = "idea-more"; p.textContent = "One of seven ideas. Somewhere in Vatel’s library, a point of the star is lit."; page.append(p); }
+    idea.classList.add("show"); page.focus({ preventScroll: true }); o.found(key);
+  };
   const shown = () => panel.classList.contains("show") || letter.classList.contains("show") || idea.classList.contains("show");
   const open = () => {
     if (shown() || !near) return;
     call.classList.remove("show"); o.onOpen();
-    if (near === "castle") { idea.classList.add("show"); $("ideaText").focus({ preventScroll: true }); o.found("castle"); return; }
-    if (near === "letter") { o.rustle(); void unfold(); letter.classList.add("show"); sheet.focus({ preventScroll: true }); return; }
+    if (near.idea) { show(near.idea); return; }
+    if (near.kind === "letter") { o.rustle(); void unfold(); letter.classList.add("show"); sheet.focus({ preventScroll: true }); return; }
     panel.classList.add("show");
     if (at < 0) { let [n, down] = [0, 0]; try { [n, down] = JSON.parse(localStorage.getItem(KEY) ?? "[0,0]"); } catch { /* start at the beginning */ } void turn(CHAPTERS[n] ? n : 0, down || 0); }
     text.focus({ preventScroll: true });
@@ -75,8 +84,8 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
   return {
     open, shut,
     /** What the visitor stands before, if anything; `busy` while something else fills the screen. */
-    offer(what: Readable["kind"] | null, busy: boolean) {
-      if (what && what !== near) say.textContent = { book: "Read The Magician’s Castle", letter: "Read the letter", castle: "Look at the little castle" }[what];
+    offer(what: Readable | null, busy: boolean) {
+      if (what && what !== near) say.textContent = { book: "Read The Magician’s Castle", letter: "Read the letter", castle: "Look at the little castle", board: "Read the board" }[what.kind];
       near = what; call.classList.toggle("show", !!what && !busy);
     },
     get near() { return near !== null; },

@@ -4,6 +4,7 @@
  * rug and sofa of Ari's painting "Library" (2009). Four of the walls under the windows are kept clear for paintings.
  */
 import * as THREE from "three";
+import { IDEAS } from "./house-map";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
 import { BRIDGES, deckY, LIBRARY } from "./bridges";
@@ -28,7 +29,6 @@ const GAIN: Record<number, number> = { 7: 1.9, 6: 1.6, 5: 1.25, 4: 1.1, 3: 1.05,
 type Pt = [number, number];
 type Pt3 = [number, number, number];
 /** The ideas on the Philosophy page, one to each point of the star. */
-const IDEAS = ["ground", "castle", "magician", "theatre", "avatars", "transformation", "imagination"];
 /** A pointed arch as points, from the bottom left over the tip to the bottom right. */
 function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
   const a = w / 2, h = tip - spring, R = (a * a + h * h) / (2 * a), end = Math.asin(h / R), left: Pt[] = [[-a, sill]];

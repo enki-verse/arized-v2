@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
 import { makeLand } from "./land";
-import { GREAT, HOUSE, HOUSE_STEPS, inHouse } from "./house-map";
+import { GREAT, HOUSE, HOUSE_STEPS, inHouse, offWing } from "./house-map";
 export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
 
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -159,6 +159,7 @@ function raised(x: number, z: number) {
   if (onJetty(x, z)) return Math.max(0, JETTY.y - farGround(x, z)) * Math.min(1, Math.max(0, jettyAt(x, z)[0] / 0.5));
   const { n, up, from, run } = HOUSE_STEPS, r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
   if (r < 17) return houseFloor(x, z);
+  if (r < 34 && offWing(x, z) < 0) return HOUSE.y + GREAT.floor - farGround(x, z);
   if (r < from) return n * up * Math.min(1, (from - r) / (n * run));
   const lx = x - LIBRARY.x, lz = z - LIBRARY.z;
   if (Math.abs(lx) < 12 && Math.abs(lz) < 15) {
@@ -170,6 +171,10 @@ function raised(x: number, z: number) {
 /** Where someone stands on this land or on a bridge, or null in the air. */
 export function farFloor(x: number, z: number) {
   let h: number | null = farEdge(x, z) > 0 ? farGround(x, z) + raised(x, z) : null;
-  for (const b of BRIDGES) { const [s, o] = onBridge(b, x, z); if (s >= 0 && s <= b.len && Math.abs(o) < b.half + 0.7) h = Math.max(h ?? -99, deckY(b, s)); }
+  for (const b of BRIDGES) { const [s, o] = onBridge(b, x, z); if (Math.abs(o) >= b.half + 0.85) continue; if (s >= 0 && s <= b.len) h = Math.max(h ?? -99, deckY(b, s)); else if (h === null && s > -2.1 && s < b.len + 2.1) h = s < 0 ? b.ya : b.yb; } // the last step onto the cliff holds as well, also where the rim curves away beside it
   return h;
 }
+
+/** The corn-gold slope either side of the stairs, from Ari's painting "Ouranous". */
+const front = (x: number, z: number) => Math.cos(Math.atan2(x - HOUSE.x, z - HOUSE.z) - HOUSE.turn); // 1 straight before the house, down the stairs
+export const gold = (x: number, z: number) => S(0.55, 0.86, front(x, z)) * (1 - S(44, 56, Math.hypot(x - HOUSE.x, z - HOUSE.z))) * S(23, 27, Math.hypot(x - HOUSE.x, z - HOUSE.z));

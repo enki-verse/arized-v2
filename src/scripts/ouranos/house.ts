@@ -1,10 +1,11 @@
 /*
  * The house on the hill, after Ari's painting "Ouranous": a sloping white drum, a band of tall arches, a smooth dome, and a low
- * wing to either side. This is the outside and its doors; the room within comes later, from house-room.ts, when somebody is near.
+ * wing to either side (wings.ts). This is the outside and its doors; the room within comes later, from house-room.ts, when somebody is near.
  */
 import * as THREE from "three";
-import { GREAT, HOUSE, HOUSE_STEPS, HOUSE_TREES, EYE } from "./house-map";
+import { EASEL, GREAT, HOUSE, HOUSE_STEPS, HOUSE_TREES, EYE } from "./house-map";
 import type { Kit } from "./kit";
+import { makeWings } from "./wings";
 
 export function makeHouse(to: THREE.Object3D, kit: Kit) {
   const { mats, nm } = kit, g = new THREE.Group(), leaves = new THREE.Group(), plug = new THREE.Group(); g.userData.area = "house";
@@ -49,30 +50,6 @@ export function makeHouse(to: THREE.Object3D, kit: Kit) {
   turned([[1.7, crown - 0.16], [1.62, crown + 0.1], [1.3, crown + 0.2], [0.62, crown + 0.26], [0.5, crown + 0.5], [0.36, crown + 0.62], [0.01, crown + 0.66]], 18, mats.stone);
   put(new THREE.SphereGeometry(0.34, 28, 18), mats.gold, 0, crown + 0.96);
 
-  /* the wings: long low loggias with a flat roof. `u` runs outward from the drum, and every arch stands clear of it */
-  for (const e of [-1, 1]) {
-    const TILT = -e * 0.16, w = new THREE.Group(); w.position.set(e * 22.2, 0, -2.6); w.rotation.y = TILT; g.add(w);
-    const W = 13, H = 6.3, Dp = 8, base = -4.6, T = 0.5, ARCHES = [-1.95, 1.35, 4.65], back = 1.2; // the passage runs from `back` to the front wall
-    put(box(W + 0.5, F - base, Dp + 0.5), mats.stone, 0, (F + base) / 2, 0, 0, w);
-    put(kit.wallWith(W, H - F, T, ARCHES.map((u) => [e * u, 1.05, 1.9, 3.5])), mats.whitewash, 0, F, Dp / 2 - T, 0, w);
-    put(kit.wallWith(Dp - 2 * T, H - F, T, [[-e * 2.32, 1.05, 1.5, 3.3]]), mats.whitewash, e * (W / 2 - T), F, 0, (e * Math.PI) / 2, w); // an arch at the end of the passage too
-    put(kit.wallWith(W, H - F, T, ARCHES.map((u) => [-e * u, 2.5, 0.95, 1.9])), mats.whitewash, 0, F, T - Dp / 2, Math.PI, w);
-    put(box(W - 2 * T, H - F, back + Dp / 2 - T - 0.24), dusk, 0, (H + F) / 2, (back - Dp / 2 + T + 0.24) / 2, 0, w); // the rooms: dark behind the little windows, violet along the passage
-    put(box(W - 0.2, 0.12, Dp / 2 - back), dusk, 0, H - 0.05, (Dp / 2 + back) / 2 - 0.1, 0, w);
-    put(box(W - 0.2, 0.3, Dp / 2 - back), mats.whitewash, 0, F + 0.1, (Dp / 2 + back) / 2 - 0.1, 0, w);
-    for (const u of ARCHES) {
-      put(kit.arched(0, 0, 0.1, 1.9, 3.5, 0.15), mats.whitewash, e * u, F + 1.05, Dp / 2 - 0.02, 0, w); put(box(2.35, 0.13, 0.4), mats.stone, e * u, F + 0.98, Dp / 2 + 0.04, 0, w);
-      put(box(1.25, 0.1, 0.3), mats.stone, e * u, F + 2.45, -Dp / 2 - 0.02, 0, w);
-    }
-    put(kit.arched(0, 0, 0.1, 1.5, 3.3, 0.15), mats.whitewash, e * (W / 2 - 0.02), F + 1.05, 2.32, (e * Math.PI) / 2, w); put(box(0.4, 0.13, 1.95), mats.stone, e * (W / 2 + 0.04), F + 0.98, 2.32, 0, w);
-    put(box(W + 0.55, 0.3, Dp + 0.55), mats.stone, 0, H + 0.15, 0, 0, w);
-    for (const s of [-1, 1]) { put(box(W + 0.2, 0.75, 0.32), mats.whitewash, 0, H + 0.67, s * (Dp / 2 - 0.06), 0, w); put(box(0.32, 0.75, Dp - 0.44), mats.whitewash, s * (W / 2 - 0.06), H + 0.67, 0, 0, w); }
-    for (const s of [-1, 1]) put(box(W + 0.34, 0.1, 0.46), mats.stone, 0, H + 1.09, s * (Dp / 2 - 0.06), 0, w);
-    put(box(0.46, 0.1, Dp - 0.58), mats.stone, e * (W / 2 - 0.06), H + 1.09, 0, 0, w);
-    const at = (x: number, z: number) => { const p = new THREE.Vector3(x, 0, z).applyMatrix4(new THREE.Matrix4().makeRotationY(TILT)).add(w.position).applyMatrix4(new THREE.Matrix4().makeRotationY(HOUSE.turn)); return [HOUSE.x + p.x, HOUSE.z + p.z]; };
-    for (const z of [-Dp / 2 + 1.4, 0, Dp / 2 - 1.4]) { const [ax, az] = at(-W / 2 + 1.4, z), [bx, bz] = at(W / 2 - 1.4, z); kit.segs.push({ ax, az, bx, bz, r: 1.75 }); }
-  }
-
   /* the great doors, in a deep porch */
   const hinges: THREE.Group[] = [];
   {
@@ -103,22 +80,24 @@ export function makeHouse(to: THREE.Object3D, kit: Kit) {
   ring(12.03, 0.185, step - 0.085, 0.3); ring(12.03, step + 0.085, turn - 0.185, 0.3); // the room's side of the wall, with the doorway to the stair
   ring(14.55, G.from - 0.02, G.end + 0.02, 0.33); // the outer side of stair and balcony
   seg(at(G.from - 0.03, 12.3), at(G.from - 0.03, 14.4), 0.12); seg(at(G.end + 0.03, 12.3), at(G.end + 0.03, 14.4), 0.12);
+  { const e = at(EASEL.a, EASEL.r), u = EASEL.turn + HOUSE.turn, w = EASEL.w / 2 - 0.1; seg([e[0] - Math.cos(u) * w, e[1] + Math.sin(u) * w], [e[0] + Math.cos(u) * w, e[1] - Math.sin(u) * w], 0.2); } // an easel with a board
   for (const a of [Math.PI / 2, Math.PI, 1.5 * Math.PI]) ring(6.55, a - 0.33, a + 0.33, 0.32); // three seats
   const [p, q] = [flat(-1.8, R0 + 0.72), flat(1.8, R0 + 0.72)], gate = { ax: p[0], az: p[1], bx: q[0], bz: q[1], r: 0.3, shut: true };
   const solid = { x: HOUSE.x, z: HOUSE.z, r: R0 + 0.5 }; kit.circs.push(solid); // while the land is planted, nothing may grow here
   kit.gates.push(gate);
   to.add(kit.shadowed(g), kit.shadowed(leaves), kit.shadowed(plug));
+  const wings = makeWings(to, kit);
 
   let open = 0;
   const c = Math.cos(HOUSE.turn).toFixed(4), s = Math.sin(HOUSE.turn).toFixed(4), east = `(vRoom.x - (${HOUSE.x.toFixed(1)}))`, south = `(vRoom.z - (${HOUSE.z.toFixed(1)}))`;
   return {
     /** How the eye settles in those parts of the house that are seen from within: the arches along the balcony, and the porch. As in the room itself. */
-    eye: `mix(1.0, ${EYE}, abs(${east} * ${c} - ${south} * ${s}) < 1.67 && ${east} * ${s} + ${south} * ${c} > 0.0 && vRoom.y < ${(HOUSE.y + 7).toFixed(1)} ? smoothstep(18.8, 16.2, length(vec2(${east}, ${south}))) : smoothstep(15.3, 14.5, length(vec2(${east}, ${south}))))`,
-    plug,
+    eye: `mix(1.0, ${EYE}, ${wings.inside} > 0.0 ? ${wings.inside} : abs(${east} * ${c} - ${south} * ${s}) < 1.67 && ${east} * ${s} + ${south} * ${c} > 0.0 && vRoom.y < ${(HOUSE.y + 7).toFixed(1)} ? smoothstep(18.8, 16.2, length(vec2(${east}, ${south}))) : smoothstep(15.3, 14.5, length(vec2(${east}, ${south}))))`,
+    plug, wings,
     /** The small trees in the room. They are planted with the land's, and stay behind closed doors until somebody comes. */
     trees: HOUSE_TREES.map((k) => { const [x, z] = at(k * step, G.wall - 0.66); return new THREE.Matrix4().compose(new THREE.Vector3(x, HOUSE.y + G.floor + 0.62, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, k * 1.9), new THREE.Vector3(1.15, 1.75, 1.15)); }),
     /** Everything outside has been planted: from now on only the walls are in the way, and the trees in the room. */
-    planted() { kit.circs.splice(kit.circs.indexOf(solid), 1); for (const k of HOUSE_TREES) { const [x, z] = at(k * step, 11.05); kit.circs.push({ x, z, r: 0.42 }); } },
+    planted() { kit.circs.splice(kit.circs.indexOf(solid), 1); wings.planted(); for (const k of HOUSE_TREES) { const [x, z] = at(k * step, 11.05); kit.circs.push({ x, z, r: 0.42 }); } },
     /** Turn the leaves: `near` asks for them to be open. Answers whether they moved. */
     swing(near: boolean, dt: number) {
       const to = near ? 1 : 0; if (open === to) return false;

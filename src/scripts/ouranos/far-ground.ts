@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { FAR_GROUND, groundLit } from "./baked";
-import { country, type Country, farGround, MID, offDirt, offStone, POND, shore } from "./far-map";
+import { country, type Country, farGround, gold, MID, offDirt, offStone, POND, shore } from "./far-map";
 import type { Kit } from "./kit";
 import { nextFrame } from "./scanned";
 
@@ -13,7 +13,7 @@ const S = THREE.MathUtils.smoothstep;
 /** Each country's green, over the common one: a share of it, and the colour itself. */
 const GREEN: Partial<Record<Country, [number, number, number, number]>> = { wood: [0.7, 0.17, 0.21, 0.07], wet: [0.75, 0.13, 0.31, 0.07], scrub: [0.6, 0.43, 0.41, 0.2], heath: [0.6, 0.27, 0.37, 0.12], blossom: [0.6, 0.18, 0.34, 0.12], grove: [0.5, 0.34, 0.37, 0.12] };
 
-/** Dirt (distance to its edge, from -1 to 3 metres), needles, dust and mud, over the whole square of the land. */
+/** Dirt (distance to its edge, from -1 to 3 metres; a crumbling line of it runs along the paving too), needles, dust and mud, over the whole square of the land. */
 async function landPicture(fancy: boolean) {
   const n = fancy ? 704 : 440, data = new Uint8Array(n * n * 4), cell = FAR_GROUND.span / n;
   for (let j = 0; j < n; j++) {
@@ -21,7 +21,7 @@ async function landPicture(fancy: boolean) {
     for (let i = 0; i < n; i++) {
       const x = FAR_GROUND.x - FAR_GROUND.span / 2 + (i + 0.5) * cell, z = FAR_GROUND.z - FAR_GROUND.span / 2 + (j + 0.5) * cell;
       const near = Math.hypot(x - POND.x, z - POND.z) < 20, w = near ? shore(x, z) : 9;
-      data.set([Math.min(1, Math.max(0, (offDirt(x, z) + 1) / 4)) * 255, country("wood", x, z) * 255, country("scrub", x, z) * 255, (1 - S(w, -0.4, 2.6)) * 255], (j * n + i) * 4);
+      data.set([Math.min(1, Math.max(0, (Math.min(offDirt(x, z), offStone(x, z) + 0.25) + 1) / 4)) * 255, country("wood", x, z) * 255, country("scrub", x, z) * 255, (1 - S(w, -0.4, 2.6)) * 255], (j * n + i) * 4);
     }
   }
   const t = new THREE.DataTexture(data, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -33,10 +33,10 @@ export async function makeFarGround(geo: THREE.BufferGeometry, kit: Kit) {
   for (let i = 0; i < pos.count; i++) {
     if (i % 12000 === 11999) await nextFrame();
     const x = pos.getX(i) + MID.x, z = pos.getZ(i) + MID.z, n = Math.sin(x * 0.37) * Math.cos(z * 0.29) * 0.5 + Math.sin(x * 1.3 + z * 0.8) * 0.25;
-    if (offStone(x, z) < 0.1) { col.set([0.4 + n * 0.04, 0.32 + n * 0.03, 0.21 + n * 0.02], i * 3); continue; }
     const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05), dry = Math.min(1, Math.max(0, farGround(x, z) * 0.03 + patch * 0.45 - 0.1));
     const c = [0.19 + dry * 0.16 + n * 0.03, 0.33 + dry * 0.07 + n * 0.04, 0.09 + dry * 0.05 + n * 0.02];
     for (const [k, [share, ...to]] of Object.entries(GREEN)) { const w = share * country(k as Country, x, z); if (w > 0) for (let q = 0; q < 3; q++) c[q] += (to[q] * (0.95 + n * 0.12) - c[q]) * w; }
+    const g = gold(x, z) * 0.75; if (g > 0) for (let q = 0; q < 3; q++) c[q] += ([0.42, 0.35, 0.12][q] * (0.95 + n * 0.12) - c[q]) * g;
     col.set(c, i * 3);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));

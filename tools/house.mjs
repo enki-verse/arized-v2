@@ -28,6 +28,17 @@ if (mob) await p.tap("#bookCall"); else await p.keyboard.press("e");
 await p.waitForTimeout(700); const said = await p.locator("#ideaText").innerText(); check("the idea opens", /reality tunnel/.test(said) && (await p.evaluate(() => document.getElementById("idea").classList.contains("show"))), said.length); await snap("idea");
 if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.2);
 check("and closes", !(await p.evaluate(() => document.getElementById("idea").classList.contains("show")))); check("a point of the star is lit", (await p.evaluate(() => window.__ouranos.lit())) === 1);
+// the blackboards in the wings: each can be read, in its own words, without a way out to the website
+const wing = (e, u, v) => { const c = Math.cos(0.16), s = Math.sin(0.16), lx = e * (22.2 + u * c - v * s), lz = -2.6 + u * s + v * c; return [-50 + lx * Math.cos(T) + lz * Math.sin(T), -200 - lx * Math.sin(T) + lz * Math.cos(T)]; };
+const said7 = [];
+for (const [e, u, v, ends, words] of [[1, -4.75, -1.5, 0, /extrinsic appearance/], [1, -0.85, -1.5, 0, /process of extrusion/], [1, 3.05, -1.5, 0, /reality tunnel/], [1, 4, -0.9, 1, /Our higher self/], [-1, 4, -0.9, 1, /everything we consciously experience/], [-1, 3.05, -1.5, 0, /medium of the ground of being/], [-1, -0.85, -1.5, 0, /restructure our theatre/], [-1, -4.75, -1.5, 0, /beauty provides reliable navigation/]]) {
+  const from = wing(e, u, v), to = ends ? wing(e, 6, v) : wing(e, u, -3.5); await p.evaluate((a) => window.__ouranos.stand(...a), [...from, Math.atan2(from[0] - to[0], from[1] - to[1])]); await run(0.15, u === -0.85);
+  if (u === -0.85) await snap(e > 0 ? "wing-e" : "wing-w");
+  const call = await p.locator("#bookCallSaid").textContent(); if (mob) await p.tap("#bookCall"); else await p.keyboard.press("e"); await p.waitForTimeout(80);
+  const text = await p.locator("#ideaText").textContent(); check(`board: ${await p.locator("#ideaText h2").textContent()}`, /board/i.test(call) && words.test(text) && !(await p.locator("#ideaText a").count())); said7.push(text);
+  if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.1);
+}
+check("eight different boards, and the whole star is lit", new Set(said7).size === 8 && (await p.evaluate(() => window.__ouranos.lit())) === 7);
 await p.evaluate(() => window.__ouranos.stand(80, -186, 0)); await run(0.3, true); await snap("star"); check("the room is put away from the library", !(await great()));
 await stand(0, 60); await run(0.1); await arrived(); check("and comes back", true);
 // from painting to painting, without walking there

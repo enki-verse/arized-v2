@@ -34,6 +34,7 @@ import { atOnce, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/
 import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
+import { sowUnderfoot } from "./ouranos/underfoot";
 import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
@@ -325,6 +326,7 @@ const NOISE_GLSL = `
 const texLoad = new THREE.TextureLoader();
 const scanCache = new Map<string, THREE.Texture>();
 const texWaits: Promise<unknown>[] = [];
+const SHOT = typeof location !== "undefined" && new URLSearchParams(location.search).has("shot"); // still pictures: everything is ready at once
 const PHONE = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches; // relief maps come at half size on phones
 function scanTex(name: string, color = false) {
   let t = scanCache.get(name);
@@ -347,11 +349,11 @@ function scanTex(name: string, color = false) {
  */
 type Surface = "marble" | "plaster" | "rock" | "ground";
 function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
-  const set = kind === "rock" ? "cliff_side" : kind === "ground" ? "sparse_grass" : "white_plaster_02";
+  const set = kind === "rock" ? "cliff_side" : kind === "ground" ? "turf" : "white_plaster_02";
   const scale = kind === "rock" ? 0.22 : kind === "marble" ? 0.55 : kind === "ground" ? 0.45 : 0.9;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tScanC = { value: scanTex(`${set}_col`, true) };
-    sh.uniforms.tScanR = { value: scanTex(`${set}_rgh`) };
+    if (kind !== "ground") sh.uniforms.tScanR = { value: scanTex(`${set}_rgh`) };
     sh.vertexShader = "varying vec3 vSWP; varying vec3 vSWN;\n" + sh.vertexShader.replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
       #ifdef USE_INSTANCING
         mat4 sm = modelMatrix * instanceMatrix;
@@ -361,12 +363,17 @@ function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
       vSWP = (sm * vec4(transformed, 1.0)).xyz;
       vSWN = normalize(mat3(sm) * objectNormal);`);
     const body = kind === "ground" ? `
-      // meadow floor: the scan of real grass thatch under the blades, coloured by the island's own patches
-      vec3 sc = texture2D(tScanC, vSWP.xz * ${scale.toFixed(2)}).rgb * 0.6 + texture2D(tScanC, vSWP.zx * 0.13 + 0.37).rgb * 0.4;
-      float green = smoothstep(1.05, 1.5, vColor.g / max(vColor.r, 0.01));
-      vec3 det = sc / vec3(0.31, 0.24, 0.083);
-      diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(dot(det, vec3(0.33))), det, 0.35), green * 0.85);
-      float bumpH = dot(sc, vec3(0.33)) * 0.03 * green;` : kind === "rock" ? `
+      // meadow floor: close turf between the modelled blades (blender/turf.py), coloured by the island's own patches;
+      // farther off the same turf is laid larger, so that the slopes keep a grain and never show a repeating weave
+      float off = smoothstep(2.0, 26.0, length(vViewPosition));
+      vec3 near = texture2D(tScanC, vSWP.xz * 0.62).rgb, wide = texture2D(tScanC, vSWP.zx * 0.17 + 0.37).rgb, far = texture2D(tScanC, (vSWP.xz + vSWP.zx * vec2(0.4, -0.4)) * 0.047).rgb;
+      vec3 sc = mix(near * 0.75 + wide * 0.25, wide * 0.55 + far * 0.45, off);
+      float green = max(smoothstep(0.88, 1.02, vColor.g / max(vColor.r, 0.01)), 1.0 - smoothstep(0.36, 0.48, vColor.b / max(vColor.r, 0.01))); // grass, green or corn-gold; not trodden earth
+      vec3 det = sc / vec3(0.116, 0.151, 0.0237);
+      float clumps = fbm3(vec3(vSWP.xz * 0.9, 4.0)), drifts = fbm3(vec3(vSWP.xz * 0.12, 7.0)); // thick here, thin and yellower there
+      det = pow(mix(vec3(dot(det, vec3(0.33))), det, 0.4), vec3(1.25)) * (0.6 + 0.56 * clumps) * mix(vec3(0.82, 0.92, 0.85), vec3(1.2, 1.08, 1.1), drifts);
+      diffuseColor.rgb *= mix(vec3(1.0), det, green * 0.92);
+      float bumpH = dot(sc, vec3(0.33)) * 0.05 * green * (1.0 - off);` : kind === "rock" ? `
       vec3 sc = tri3(tScanC, vSWP * ${scale.toFixed(2)}, tw);
       float l = dot(sc, vec3(0.333));
       // keep the crags' own golden colour; take light and shade, and only a little hue, from the scan
@@ -396,7 +403,7 @@ function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
       vec3 tri3(sampler2D t, vec3 p, vec3 w) { return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }
       ` + NOISE_GLSL + sh.fragmentShader
       .replace("#include <color_fragment>", "#include <color_fragment>\n vec3 tw = pow(abs(normalize(vSWN)), vec3(4.0)); tw /= tw.x + tw.y + tw.z;\n" + body)
-      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+      .replace("#include <roughnessmap_fragment>", kind === "ground" ? "#include <roughnessmap_fragment>" : `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * (0.6 + 0.8 * tri3(tScanR, vSWP * ${scale.toFixed(2)}, tw).r), 0.05, 1.0);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       {
@@ -412,7 +419,8 @@ function surfaceDetail(m: THREE.MeshStandardMaterial, kind: Surface) {
   m.customProgramCacheKey = () => "detail-" + kind;
   return m;
 }
-for (const n of ["white_plaster_02", "cliff_side", "sparse_grass"]) { scanTex(`${n}_col`, true); scanTex(`${n}_rgh`); }
+for (const n of ["white_plaster_02", "cliff_side"]) { scanTex(`${n}_col`, true); scanTex(`${n}_rgh`); }
+scanTex("turf_col", true);
 surfaceDetail(marble, "marble");
 const stone = nm("stone", new THREE.MeshStandardMaterial({ color: 0xcdbba0, roughness: 0.85 }));
 surfaceDetail(stone, "plaster");
@@ -1614,10 +1622,9 @@ function swayMaterial(m: THREE.MeshStandardMaterial, amount: number, heightRef: 
   return m;
 }
 /** A clump of individual curved blades, dark at the root and sunlit at the tip. */
-function grassClump(blades: number) {
+function grassClump(blades: number, SEG = 4) {
   const rr = mulberry32(21);
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
-  const SEG = 4;
   const C = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b);
   for (let b = 0; b < blades; b++) {
     const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 0.32;
@@ -1690,6 +1697,15 @@ const HOME_FIELD: Field = {
   // cropped short around the lookouts, so nothing stands in front of the view
   tall: (x, z) => LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1),
 };
+const G = { q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), sc: new THREE.Vector3() };
+/** One clump's place, size and colour. */
+function dressGrass(field: Field, x: number, z: number, rnd: () => number, m: THREE.Matrix4, c: THREE.Color) {
+  const s = 0.7 + rnd() * 0.7, y = field.height(x, z);
+  m.compose(G.v.set(x, y - 0.02, z), G.q.setFromEuler(G.e.set(0, rnd() * 6.28, 0)), G.sc.set(s, s * (0.75 + rnd() * 0.5) * field.tall(x, z), s));
+  const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05);
+  const dry = Math.max(0, Math.min(1, y * 0.08 + patch * 0.5 - 0.15 + (rnd() - 0.5) * 0.12)), lush = 0.9 + rnd() * 0.15;
+  c.setRGB((0.92 + dry * 0.38) * lush, (1.0 - dry * 0.06) * lush, (0.8 - dry * 0.3) * lush); field.tint?.(x, z, c);
+}
 /** Sown a tile at a time, so that a second field can grow while the visitor walks about. */
 function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: number, field = HOME_FIELD): Generator<void, (cam: THREE.Vector3) => void> {
   const { on, rnd, edge, height } = field;
@@ -1697,7 +1713,7 @@ function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
   const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6), on);
   const TILE = 10, R = field.reach;
   const tiles: { im: THREE.InstancedMesh; x: number; z: number; n: number }[] = [];
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+  const m = new THREE.Matrix4(), c = new THREE.Color();
   for (let tx = on.x - R; tx < on.x + R; tx += TILE) for (let tz = on.z - R; tz < on.z + R; tz += TILE) {
     const want = Math.round(TILE * TILE * perM2);
     if (edge(tx + TILE / 2, tz + TILE / 2) < -TILE) continue;
@@ -1710,13 +1726,8 @@ function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
     if (!pts.length) continue;
     const im = new THREE.InstancedMesh(geo, mat, pts.length);
     pts.forEach(([x, z], i) => {
-      const s = 0.7 + rnd() * 0.7;
-      m.compose(v.set(x, height(x, z) - 0.02, z), q.setFromEuler(e.set(0, rnd() * 6.28, 0)), sc.set(s, s * (0.75 + rnd() * 0.5) * field.tall(x, z), s));
+      dressGrass(field, x, z, rnd, m, c);
       im.setMatrixAt(i, m);
-      const patch = 0.5 + 0.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.13 - x * 0.05);
-      const dry = Math.max(0, Math.min(1, height(x, z) * 0.08 + patch * 0.5 - 0.15 + (rnd() - 0.5) * 0.12));
-      const lush = 0.9 + rnd() * 0.15;
-      c.setRGB((0.92 + dry * 0.38) * lush, (1.0 - dry * 0.06) * lush, (0.8 - dry * 0.3) * lush); field.tint?.(x, z, c);
       im.setColorAt(i, c);
     });
     im.computeBoundingSphere();
@@ -1725,7 +1736,15 @@ function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
     tiles.push({ im, x: tx + TILE / 2, z: tz + TILE / 2, n: pts.length });
     yield;
   }
+  // and thick turf round the visitor's feet
+  const under = sowUnderfoot(scene, {
+    geo: grassClump(PHONE ? 10 : 16, PHONE ? 2 : 3), reach: PHONE ? 11 : 17, perM2: PHONE ? 6 : 9, dice: mulberry32,
+    mat: groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6), on),
+    grows: (x, z) => edge(x, z) > 0.15 && !field.bare(x, z),
+    dress: (x, z, r, m, c) => { dressGrass(field, x, z, r, m, c); m.scale(G.sc.set(1, 0.5 + r() * 0.3, 1)); },
+  });
   return (cam: THREE.Vector3) => {
+    under(cam, edge(cam.x, cam.z) > -12 && cam.y - height(cam.x, cam.z) < 14, SHOT);
     const gone = on === HOME_GROUND && edge(cam.x, cam.z) < 0 ? 120 : field.gone;
     for (const t of tiles) {
       const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - TILE * 0.7);
@@ -2894,7 +2913,7 @@ export function start(data: Shown<Work>) {
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
       grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
-    far = land; if (found.has("castle")) land.shine("castle");
+    far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
     farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
     nav.add(land.walks);
@@ -3084,7 +3103,7 @@ export function start(data: Shown<Work>) {
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
     const read = far?.readables.find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
-    reader.offer(read?.kind ?? null, !started || near.away || busy());
+    reader.offer(read ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
     opening?.update(performance.now() / 1000, dt);
@@ -3102,6 +3121,16 @@ export function start(data: Shown<Work>) {
         for (let i = 0; i < secs * 30 && Math.hypot(tx - pos.x, tz - pos.z) > 0.2; i++) { yaw = Math.atan2(pos.x - tx, pos.z - tz); step(1 / 30); }
         input.fwd = 0;
         return [pos.x, pos.z, Math.hypot(tx - pos.x, tz - pos.z)].map((v) => +v.toFixed(1));
+      },
+      // stagger about for a while, as a thumb on the pad does, and say where the floor gave way
+      wander(x: number, z: number, secs: number, seed: number, dt = 0.05, run = true) {
+        const r = mulberry32(seed), falls: number[][] = []; pos.set(x, walkH(x, z) + EYE, z); input.run = run; let turn = 0, go = r() * 6.28;
+        for (let i = 0; i < secs / dt; i++) {
+          if (i % Math.ceil(0.4 / dt) === 0) { turn = (r() - 0.5) * 5; if (r() < 0.15) go = r() * 6.28; }
+          yaw = go += turn * dt; input.fwd = 1; const y = pos.y, ox = pos.x, oz = pos.z; step(dt);
+          if (pos.y < y - 1.2 || !Number.isFinite(pos.y)) { falls.push([ox, oz, pos.x, pos.z, y, pos.y].map((v) => +v.toFixed(2))); pos.set(x, walkH(x, z) + EYE, z); }
+        }
+        input.fwd = 0; input.run = false; return falls;
       },
       // look closely at a painting, zoomed by a factor about a point of the screen
       close(id: string) { started = true; openWork(byId(id)!, false); for (let i = 0; i < 60; i++) place(40, 0.05); return near.state; },

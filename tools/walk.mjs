@@ -31,6 +31,16 @@ const out = await p.evaluate(() => {
   route("into the great room", [H(0, 20), H(0, 17), H(0, 13), H(0, 9), H(0.6, 4), H(2, 3.5), H(4, 9), H(0.449, 9.6), H(0.449, 13.3)]);
   route("up to the balcony", up); res.balcony = window.__ouranos.h(...H(5.8, 13.3)); route("and down again", [...up].reverse());
   for (const [r0, n] of [[3, 16], [13.3, 40]]) for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; if (r0 > 10 && (a < 0.6 || a > 6)) continue; const q = H(a, r0), r = W(...q, ...H(a, 40), 6), d = Math.hypot(r[0] + 50, r[1] + 200); if (d > 15 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.2) bad.push(`through the wall of the house at ${r}`); if (r0 > 10) { const k = W(...q, -50, -200, 6), e = Math.hypot(k[0] + 50, k[1] + 200); if (e < 12) bad.push(`over the rail of the balcony at ${k}`); } }
+  // the wings: in from the terrace, past the boards, round the table and out again; no way through their walls from either side
+  const G = (e, u, v) => { const c = Math.cos(0.16), s = Math.sin(0.16), lx = e * (22.2 + u * c - v * s), lz = -2.6 + u * s + v * c; return [-50 + lx * Math.cos(T) + lz * Math.sin(T), -200 - lx * Math.sin(T) + lz * Math.cos(T)]; };
+  for (const e of [-1, 1]) {
+    route(e < 0 ? "west wing" : "east wing", [H(0, 20.3), H(e * 0.6, 19), G(e, -2.7, 5.1), G(e, -2.7, 2.6), G(e, -4.6, -1.9), G(e, -0.8, -1.9), G(e, 3, -1.9), G(e, 4.9, -0.9), G(e, 4.9, 2.4), G(e, 0.5, 2.4), G(e, -2.7, 2.6), G(e, -2.7, 5.1)]);
+    const inside = window.__ouranos.h(...G(e, 3, -1.9)); if (Math.abs(inside - 24.85) > 0.02) bad.push(`the floor of a wing is at ${inside}`);
+    for (let a = 0; a < 6.28; a += 0.3) { const q = G(e, 0.5, 2.2), r = W(...q, q[0] + 30 * Math.sin(a), q[1] + 30 * Math.cos(a), 6), h = window.__ouranos.h(r[0], r[1]); if (h < 24.8 && Math.hypot(r[0] - G(e, -2.7, 5)[0], r[1] - G(e, -2.7, 5)[1]) > 14) bad.push(`through the wall of a wing at ${r}`); }
+    for (const [u, v] of [[10, 0], [2, 9], [2, -9], [-4, -9]]) { const r = W(...G(e, u, v), ...G(e, 1, 0), 6), c = G(e, 1, 0); if (Math.hypot(r[0] - c[0], r[1] - c[1]) < 2) bad.push(`into a wing from ${u}, ${v}`); }
+  }
+  // staggering about by the posts at the ends of the bridges, slow and fast, with few and many frames
+  for (const [x, z] of [[-7.77, -149.76], [-10.5, -156], [0.42, -70.7], [91.2, -93.5], [95.1, -123.6], [-120, 30], [-147.5, -20.4]]) for (const [run, dt] of [[true, 0.05], [false, 0.02]]) { const f = window.__ouranos.wander(x, z, 90, 7 + x + dt * 100, dt, run); if (f.length) bad.push(`fell near ${x}, ${z}: ${JSON.stringify(f[0])}`); }
   // nobody may walk off the second land or over a parapet
   for (const [n, x, z] of [["west", -165, -60], ["ridge", -140, -112], ["hill", -10, -158], ["library", 97, -165]]) for (let a = 0; a < 6.28; a += 0.4) { const r = W(x, z, x + 400 * Math.sin(a), z + 400 * Math.cos(a), 25), h = window.__ouranos.h(r[0], r[1]); if (!Number.isFinite(h) || h < -1) bad.push(`fell from the ${n} at ${r} (${h})`); }
   for (const [x, z] of [[-3.5, -109], [93, -108], [-134, 3]]) for (let a = 0; a < 6.28; a += 0.4) { const r = W(x, z, x + 30 * Math.sin(a), z + 30 * Math.cos(a), 12), h = window.__ouranos.h(r[0], r[1]); if (!Number.isFinite(h) || h < -1) bad.push(`over the parapet at ${r} (${h})`); }

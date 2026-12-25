@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
+import { writeBoards } from "./boards";
 import { GREAT, HOUSE, HOUSE_SIDES, HOUSE_TREES, RECESS } from "./house-map";
 import type { Kit } from "./kit";
 import type { Readable } from "./reader";
@@ -146,11 +147,14 @@ export async function makeHouseRoom(kit: Kit) {
   const castle = littleCastle(kit); castle.position.set(...(at(0, 13.05, B + 1.75) as [number, number, number])); loose.add(castle);
   put(new THREE.CylinderGeometry(0.42, 0.5, 0.5, 14), marble, 0, B + 0.25, 13.05); put(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 28), marble, 0, B + 0.53, 13.05);
 
+  const written = new THREE.Group(); house.add(written); const boards = await writeBoards(written, kit);
   kit.shadowed(g); kit.shadowed(loose); day.castShadow = false; rosettes.castShadow = false;
   const spot = house.localToWorld(new THREE.Vector3(...(at(end - 0.02, 13.2, B + 1.6) as [number, number, number])));
   return {
     room,
-    readables: [{ kind: "castle", x: spot.x, y: spot.y, z: spot.z, near: 3.4 }] as Readable[],
+    readables: [{ kind: "castle", idea: "castle", x: spot.x, y: spot.y, z: spot.z, near: 3.4 }, ...boards.spots.map((s) => ({ kind: "board" as const, ...s }))] as Readable[],
+    /** Wipe the boards. */
+    wipe: boards.dispose,
     update(t: number) { castle.position.y = B + 1.75 + 0.05 * Math.sin(t * 0.7); castle.rotation.y = t * 0.08; },
   };
 }
