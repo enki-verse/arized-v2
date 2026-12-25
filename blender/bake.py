@@ -116,7 +116,7 @@ sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 4; sc.cycles.transparent_
 sc.render.bake.margin = 6
 
 for ar, lst in groups.items():
-    if ar == area or (ar in HOME and area not in FAR):                    # what stands on the other land only casts its shade, and can stay as it is
+    if (ar == area and ar != "columns") or (ar in HOME and area not in FAR):                    # what stands on the other land only casts its shade, and can stay as it is
         for _, o, mat in lst: soften(o, mat)
 say("scene ready,", len(bpy.data.objects), "objects")
 
