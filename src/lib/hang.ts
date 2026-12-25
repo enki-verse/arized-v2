@@ -4,7 +4,7 @@
  * Works for sale take the best places: a third of the rotunda, the walls beside the arches that face whoever walks in,
  * and the middle of each group. Small works share a wall, hung close together.
  */
-import { centred, type LongHall, openEnds } from "./wall";
+import { centred, type LongHall, openEnds, toHouse } from "./wall";
 
 export type Hung = { id: string; w: number; h: number; year: number; status: string }; // size in cm
 export type HallPlan<T> = {
@@ -63,5 +63,6 @@ export function planHang<T extends Hung>(all: T[]) {
   for (const h of halls) h.behind.push(...[0, 0, 0, 0, 0, 0].flatMap(() => { const i = missed.length ? missed.findIndex((x) => x.w <= 230) : -1; return i >= 0 ? missed.splice(i, 1) : []; }));
   for (const x of spare) if (rows.some((r) => width(r.set) < 420)) place(x); else break;
   for (const r of rows) r.set = centred(r.set);
-  return { rotunda, chapel, ...openEnds(halls), missed };
+  const opened = openEnds(halls), sides = [...opened.halls.flatMap((h) => h.walls), ...opened.library];
+  return { rotunda, chapel, ...opened, house: toHouse<T>(rotunda, sides), missed };
 }

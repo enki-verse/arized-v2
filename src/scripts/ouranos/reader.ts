@@ -7,13 +7,13 @@
 import { CHAPTERS, chapterUrl } from "../../lib/book";
 import { turnPage } from "./page-turn";
 
-export type Readable = { kind: "book" | "letter"; x: number; y: number; z: number; near: number };
+export type Readable = { kind: "book" | "letter" | "castle"; x: number; y: number; z: number; near: number };
 const KEY = "ouranos-book2"; // a new edition starts at its beginning
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void }) {
+export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void; /** An idea from the Philosophy page has been come upon. */ found: (idea: string) => void }) {
   const panel = $("book"), text = $("bookText"), list = $<HTMLSelectElement>("bookList"), prev = $<HTMLButtonElement>("bookPrev"), next = $<HTMLButtonElement>("bookNext"), call = $<HTMLButtonElement>("bookCall"), say = $("bookCallSaid");
-  const letter = $("letter"), sheet = $("letterText");
+  const letter = $("letter"), sheet = $("letterText"), idea = $("idea");
   let at = -1, near: Readable["kind"] | null = null, asked = 0, stop = () => {};
   CHAPTERS.forEach(([, title], i) => list.add(new Option(title, String(i))));
 
@@ -52,30 +52,31 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
     if (sheet.querySelector("[data-story]")) return;
     try { sheet.replaceChildren(...(await chapter(0)).querySelectorAll("[data-story]")); } catch { sheet.replaceChildren(sorry(0)); }
   };
-  const shown = () => panel.classList.contains("show") || letter.classList.contains("show");
+  const shown = () => panel.classList.contains("show") || letter.classList.contains("show") || idea.classList.contains("show");
   const open = () => {
     if (shown() || !near) return;
     call.classList.remove("show"); o.onOpen();
+    if (near === "castle") { idea.classList.add("show"); $("ideaText").focus({ preventScroll: true }); o.found("castle"); return; }
     if (near === "letter") { o.rustle(); void unfold(); letter.classList.add("show"); sheet.focus({ preventScroll: true }); return; }
     panel.classList.add("show");
     if (at < 0) { let [n, down] = [0, 0]; try { [n, down] = JSON.parse(localStorage.getItem(KEY) ?? "[0,0]"); } catch { /* start at the beginning */ } void turn(CHAPTERS[n] ? n : 0, down || 0); }
     text.focus({ preventScroll: true });
   };
-  const shut = () => { if (!shown()) return; if (panel.classList.contains("show")) keep(); stop(); panel.classList.remove("show"); letter.classList.remove("show"); (document.activeElement as HTMLElement | null)?.blur(); o.onClose(); };
+  const shut = () => { if (!shown()) return; if (panel.classList.contains("show")) keep(); stop(); panel.classList.remove("show"); letter.classList.remove("show"); idea.classList.remove("show"); (document.activeElement as HTMLElement | null)?.blur(); o.onClose(); };
   list.addEventListener("change", () => void turn(+list.value));
   prev.addEventListener("click", () => void turn(at - 1)); next.addEventListener("click", () => void turn(at + 1));
   text.addEventListener("click", (e) => { // a note at the foot of the chapter, and back
     const a = (e.target as Element).closest?.('a[href^="#"]'); if (!a) return;
     e.preventDefault(); text.querySelector(`[id="${a.getAttribute("href")!.slice(1)}"]`)?.scrollIntoView({ block: "center", behavior: o.calm() ? "auto" : "smooth" });
   });
-  $("bookClose").addEventListener("click", shut); $("letterClose").addEventListener("click", shut); call.addEventListener("click", open);
-  for (const p of [panel, letter]) p.addEventListener("click", (e) => { if (e.target === p) shut(); });
+  $("bookClose").addEventListener("click", shut); $("letterClose").addEventListener("click", shut); $("ideaClose").addEventListener("click", shut); call.addEventListener("click", open);
+  for (const p of [panel, letter, idea]) p.addEventListener("click", (e) => { if (e.target === p) shut(); });
   addEventListener("pagehide", () => { if (panel.classList.contains("show")) keep(); });
   return {
     open, shut,
     /** What the visitor stands before, if anything; `busy` while something else fills the screen. */
     offer(what: Readable["kind"] | null, busy: boolean) {
-      if (what && what !== near) say.textContent = what === "book" ? "Read The Magician’s Castle" : "Read the letter";
+      if (what && what !== near) say.textContent = { book: "Read The Magician’s Castle", letter: "Read the letter", castle: "Look at the little castle" }[what];
       near = what; call.classList.toggle("show", !!what && !busy);
     },
     get near() { return near !== null; },

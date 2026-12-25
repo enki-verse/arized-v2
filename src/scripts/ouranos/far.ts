@@ -7,8 +7,10 @@ import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./bake
 import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bridges";
 import { makeChains } from "./chains";
 import { makeFarGround } from "./far-ground";
-import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, HOUSE, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
 import { makeHouse } from "./house";
+import { EYE } from "./house-map";
+import type { HouseRoom } from "./house-room";
 import type { Kit } from "./kit";
 import { makeLibrary } from "./library";
 import { makeJetty, makePond } from "./pond";
@@ -21,7 +23,11 @@ const S = THREE.MathUtils.smoothstep;
 /** Rock towers: x, z, height, radius. They stand near the rim, and lead the eye from place to place. */
 const CRAGS = [[-74, -250, 20, 7], [56, -219, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 16, 5.5], [-30, -243, 15, 5], [-96, -116, 13, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
 
-export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
+/** Metres from the house at which its great room is fetched, and at which it is let go again. */
+const FETCH = 80, LEAVE = 125;
+
+/** `whole`: have the great room there from the start. `settled` is told whenever something large has been added. */
+export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: boolean; whole: boolean; settled: () => void }) {
   const { scene, fancy, mats, circs } = kit, all = new THREE.Group(), local = new THREE.Group();
   local.position.set(MID.x, 0, MID.z); scene.add(all, local);
   const here = (x: number, z: number) => farGround(x + MID.x, z + MID.z), turf = (x: number, z: number) => here(x, z) - sunk(x + MID.x, z + MID.z);
@@ -46,7 +52,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
   const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group);
   all.add(makeChains(kit)); await nextFrame();
   makeBenches(all, kit);
-  makeHouse(all, kit); await nextFrame();
+  const house = makeHouse(all, kit); await nextFrame();
   const library = await makeLibrary(all, kit);
   await nextFrame();
   const stones = pave(kit); all.add(...stones.map((s) => s.m)); await nextFrame();
@@ -76,10 +82,25 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     if (!baked) return;
     const on = (area: string, parent: THREE.Object3D = all, room?: string, eye?: string) => bakeLater(scene, parent, area, !fancy, room, eye);
     await Promise.all([
-      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house"), on("library"), on("study", library.room, "true", library.eye),
+      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house", all, "vRoom.y > 24.0", house.eye), on("library"), on("study", library.room, "true", library.eye),
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await light();
+
+  /* the great room of the house: fetched as somebody comes near, and let go once they are far away */
+  house.planted(); kit.grow({ laurel: house.trees });
+  let great: HouseRoom | null = null, coming: Promise<void> | null = null, held = 0, swung = false;
+  const fetchRoom = () => (coming ??= (async () => {
+    const { makeHouseRoom } = await import("./house-room"), r = await makeHouseRoom(kit); r.room.visible = false; all.add(r.room); r.room.updateMatrixWorld(true);
+    if (baked) await bakeLater(scene, r.room, "great", !fancy, "true", EYE).catch((e) => console.warn("Ouranos: the great room has no baked light", e));
+    great = r; settled();
+  })().catch((e) => { console.error("Ouranos: the great room is missing", e); setTimeout(() => { coming = null; }, 15000); }));
+  const leaveRoom = () => {
+    if (!great) return;
+    great.room.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m as THREE.InstancedMesh).isInstancedMesh && (m as THREE.InstancedMesh).dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k.lightMap) { k.lightMap.dispose(); k.dispose(); } });
+    great.room.removeFromParent(); house.plug.visible = true; great = coming = null; kit.reshade();
+  };
+  if (whole) await fetchRoom();
   library.frost(); pond.mirror();
 
   return {
@@ -92,14 +113,26 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     /** How far a swinging bridge carries whoever stands on it, and how it leans. */
     sway: hung.sway,
     homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
-    indoors: library.indoors,
+    indoors: (x: number, z: number) => library.indoors(x, z) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 14.6,
     walks: walks(),
-    readables: library.readables,
+    get readables() { return great ? [...library.readables, ...great.readables] : library.readables; },
+    /** Have the great room ready although nobody is near yet, because somebody is on their way. */
+    expect() { held = performance.now() + 60000; void fetchRoom(); },
+    /** Light a point of the star in the library for an idea that has been found. */
+    shine: library.shine,
+    /** Whether the great room is there, for the paintings in it. */
+    get great() { return !!great?.room.visible; },
     /** Where paintings in the library hang; hidden while nobody is near. */
     room: library.room,
-    update(t: number, cam: THREE.Vector3) {
+    update(t: number, dt: number, cam: THREE.Vector3) {
       grass(cam);
       for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
+      const d = Math.hypot(cam.x - HOUSE.x, cam.z - HOUSE.z);
+      if (d < FETCH) void fetchRoom(); else if (d > LEAVE && great && !fancy && !whole && performance.now() > held) leaveRoom(); // a computer has room for it, and only stops drawing it
+      const shown = d < LEAVE; if (great && great.room.visible !== shown) { great.room.visible = shown; house.plug.visible = !shown; kit.reshade(); }
+      great?.update(t);
+      const [lx, lz] = inHouse(cam.x, cam.z), turning = house.swing(!!great && (d < 16 || Math.hypot(lx, lz - 17.5) < 13), dt);
+      if (turning ? fancy : swung) kit.reshade(); swung = turning; // a phone draws the shadows anew once the doors stand still
       library.update(t, cam); wild.update(cam); stage.update(t); hung.update(t, cam, kit.calm());
     },
   };
@@ -247,9 +280,15 @@ async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: 
 function walks(): P2[] {
   const out: P2[] = [];
   for (const p of PATHS) for (let i = 0; i < p.pts.length; i += 12) out.push(p.pts[i]);
+  for (const l of LINKS) { const p = curve(l); for (let i = 0; i < p.length; i += 8) out.push(p[i]); } // on the first island, up to the bridges
   for (const b of BRIDGES) { const n = Math.ceil(b.len / 6); for (let i = 0; i <= n; i++) { const s = 0.8 + ((b.len - 1.6) * i) / n; out.push([b.a[0] + b.dx * s, b.a[1] + b.dz * s]); } }
   for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);
   for (let i = 0; i < 24; i++) out.push([HOUSE.x + Math.sin(i * 0.2618) * (HOUSE.r + 0.9), HOUSE.z + Math.cos(i * 0.2618) * (HOUSE.r + 0.9)], [HOUSE.x + Math.sin(i * 0.2618) * 19, HOUSE.z + Math.cos(i * 0.2618) * 19]);
+  const inside = (a: number, r: number) => out.push([HOUSE.x + Math.sin(a + HOUSE.turn) * r, HOUSE.z + Math.cos(a + HOUSE.turn) * r]);
+  for (const r of [20.5, 18.6, 17, 15.4, 13.8, 12.2, 10.6]) inside(0, r);
+  for (const [r, n] of [[2.6, 8], [4.6, 12], [8.4, 20], [9.9, 24]]) for (let i = 0; i < n; i++) inside((i / n) * Math.PI * 2, r);
+  const door = (Math.PI * 2) / GREAT.sides; for (const r of [10.9, 11.7, 12.5, 13.3]) inside(door, r);
+  for (let a = door + 0.09; a < GREAT.end - 0.06; a += 0.09) inside(a, 13.3); // up the stair, and round the balcony
   for (let i = 0; i < 12; i++) { out.push([LIBRARY.x + Math.sin(i * 0.5236) * 13.4, LIBRARY.z + Math.cos(i * 0.5236) * 13.4]); }
   for (const s of [-1.2, 0.4, 2, 3.6, 5]) out.push([POND.x + Math.sin(JETTY.turn) * (JETTY.back - s), POND.z + Math.cos(JETTY.turn) * (JETTY.back - s)]);
   for (const d of [12.6, 11, 9.2, 7.4, 5, 2.5]) out.push([LIBRARY.x, LIBRARY.z + d]);

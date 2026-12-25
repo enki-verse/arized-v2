@@ -26,6 +26,9 @@ const HUES: Record<number, [number[], number[]]> = {
 };
 const GAIN: Record<number, number> = { 7: 1.9, 6: 1.6, 5: 1.25, 4: 1.1, 3: 1.05, 2: 1, 1: 0.95 };
 type Pt = [number, number];
+type Pt3 = [number, number, number];
+/** The ideas on the Philosophy page, one to each point of the star. */
+const IDEAS = ["ground", "castle", "magician", "theatre", "avatars", "transformation", "imagination"];
 /** A pointed arch as points, from the bottom left over the tip to the bottom right. */
 function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
   const a = w / 2, h = tip - spring, R = (a * a + h * h) / (2 * a), end = Math.asin(h / R), left: Pt[] = [[-a, sill]];
@@ -339,6 +342,14 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     indoors: (x: number, z: number) => Math.max(Math.abs(x - X), Math.abs(z - Z), (Math.abs(x - X) + Math.abs(z - Z)) * Math.SQRT1_2) < IN + 0.4,
     /** What can be read here: where it lies, how high, and from how near. The letter comes first, as it takes a closer look. */
     readables: [{ kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
+    /** Light the star's point for an idea from the Philosophy page, in the order they have there. */
+    shine(idea: string) {
+      const i = IDEAS.indexOf(idea); if (i < 0) return;
+      const turn = (n: number) => (n === 6 ? 0 : (n + 1.5) * TURN), at = (a: number, r: number) => [Math.sin(a) * r, 0, Math.cos(a) * r], tip = at((i + 1) * TURN, 3.1), l = at(turn((i + 6) % 7), 1.18), r = at(turn(i), 1.18), g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([...l, ...tip, 0, 0, 0, 0, 0, 0, ...tip, ...r], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals();
+      const [deep, light] = HUES[i + 1], m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...(deep.map((d, n) => (d + light[n]) * 0.75) as Pt3)), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.y = F + 0.006; m.name = "shine"; room.add(m);
+    },
     /** Take the picture that the frosted windows show. Call it once the room has its light. */
     frost() {
       const was = room.visible; room.visible = true; shade.visible = false;

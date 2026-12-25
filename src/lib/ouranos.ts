@@ -12,7 +12,7 @@ const id = (x: { id: string } | null | undefined) => x?.id ?? null;
 export const firstPlan: PlanIds = {
   rotunda: first.rotunda.map(id), chapel: id(first.chapel),
   halls: first.halls.map((h) => ({ ahead: h.ahead.map(id), behind: h.behind.map(id), walls: h.walls.map((w) => ({ ...w, set: w.set.map((x) => x.id) })) })),
-  library: first.library.map((w) => ({ ...w, set: w.set.map((x) => x.id) })),
+  library: first.library.map((w) => ({ ...w, set: w.set.map((x) => x.id) })), house: first.house.map(id),
 };
 export const missed = first.missed;
 export const plan = hangNow ? tidyPlan(hangNow.plan) : firstPlan;

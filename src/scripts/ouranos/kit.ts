@@ -10,6 +10,8 @@ export type Kit = {
   sun: THREE.Vector3;
   segs: { ax: number; az: number; bx: number; bz: number; r: number }[];
   circs: { x: number; z: number; r: number }[];
+  /** Doors: in the way only while they are shut, and never to someone finding a way. */
+  gates: { ax: number; az: number; bx: number; bz: number; r: number; shut: boolean }[];
   mats: Record<"marble" | "stone" | "gold" | "whitewash" | "wall" | "rock", THREE.MeshStandardMaterial>;
   dice: (seed: number) => () => number;
   nm: <T extends THREE.Material>(name: string, m: T) => T;

@@ -27,7 +27,7 @@ import type { Shown } from "./ouranos/chosen";
 import { makeVoice } from "./voice";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
-import { inLibraryAt, tourStops, walkOrder } from "./ouranos/walk-order";
+import { acrossAt, inHouseAt, tourStops, walkOrder } from "./ouranos/walk-order";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
 import { atOnce, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/scanned";
@@ -38,6 +38,8 @@ import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } fro
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
 import type { Kit } from "./ouranos/kit";
+import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
+import { GREAT, HOUSE, HOUSE_SIDES, onSide } from "./ouranos/house-map";
 import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
 import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
@@ -56,7 +58,7 @@ const HALL_X = 15; // gallery hall doors, facing each other across the fountain 
 const HALL_Z = 27; // the court's centre line, south of the rotunda
 const HALL_L = 30, HALL_W = 9.5, HALL_H = 6;
 /** Each hall has three rooms, joined by walls of half a metre; the rest of its length is an open terrace. */
-const HALL_ROOM = 7.125, HALL_IN = 3 * HALL_ROOM + 2 * 0.5, TERRACE = [HALL_IN + 0.5, HALL_L - 0.6] as const;
+const HALL_ROOM = 7.125, HALL_IN = 3 * HALL_ROOM + 2 * 0.5;
 const CHAPEL = { x: 0, z: -57, h: 4.2 };
 const THOLOS = { x: 57, z: -15, h: [3.6, 3.2] }; // h for the west and east knolls // belvedere temples at (±x, z), on a levelled knoll
 
@@ -199,8 +201,9 @@ const inHall = (x: number, z: number, pad = 0) => Math.abs(z - HALL_Z) < HALL_W 
 /** Floor height inside a hall and its portico (steps ramp up at the entrance), or -1 outside. */
 function hallFloor(x: number, z: number) {
   const lz = Math.abs(x) - HALL_X;
-  if (Math.abs(z - HALL_Z) > HALL_W / 2 + 0.75 || lz < -6.2 || lz > HALL_L + 0.7) return -1;
-  return 0.32 * Math.min(1, Math.max(0, (lz + 6.2) / 1.3), Math.max(0, (HALL_L + 0.7 - lz) / 1.3)); // steps at the door, and from the terrace down to the meadow
+  const end = endFloor(x, z); if (end >= 0 || lz > HALL_IN + 0.5) return end;
+  if (Math.abs(z - HALL_Z) > HALL_W / 2 + 0.75 || lz < -6.2) return -1;
+  return 0.32 * Math.min(1, Math.max(0, (lz + 6.2) / 1.3)); // steps at the door
 }
 /** How far the chapel's floor stands above its ledge: the porch, then the room, with a ramp at each step. */
 function chapelFloor(x: number, z: number) {
@@ -297,7 +300,7 @@ function makeUnderside(detail: number) {
 
 /* ---------- water ---------- */
 const HALF_WAY = 1.6; // reflections are taken from about eye height, so what stands around looks right in them
-const courtWater = makeWaters(new THREE.Vector3(0, HALF_WAY, HALL_Z), 17, SUN_DIR), domeWater = makeWaters(new THREE.Vector3(0, HALF_WAY, 0), ROT_R, SUN_DIR);
+const courtWater = makeWaters(new THREE.Vector3(0, HALF_WAY, HALL_Z), 17, SUN_DIR), domeWater = makeWaters(new THREE.Vector3(0, HALF_WAY, 0), ROT_R, SUN_DIR), eastWater = makeWaters(new THREE.Vector3(HALL_X + 25, HALF_WAY, HALL_Z), 5, SUN_DIR);
 /** Everything planted takes its place from one run of chance numbers: skip as many as earlier water used, or the trees move and the baked light no longer fits. */
 const skip = (n: number) => { while (n--) rand(); };
 
@@ -555,6 +558,7 @@ type Seg = { ax: number; az: number; bx: number; bz: number; r: number };
 type Circ = { x: number; z: number; r: number };
 const segs: Seg[] = [];
 const circs: Circ[] = [];
+const gates: (Seg & { shut: boolean })[] = [];
 const dirOf = (a: number) => [Math.sin(a), Math.cos(a)] as const;
 
 /** Solid cores inside walls, seen by the sun only: they stop thin lines of light slipping in where pieces meet. */
@@ -1102,7 +1106,7 @@ const paint = (name: string, color: number) => surfaceDetail(nm(name, new THREE.
 const PAINTS = { red: paint("paintred", 0x9c5c4c), green: paint("paintgreen", 0x66796b), blue: paint("paintblue", 0x526b83), ochre: paint("paintochre", 0xb9966a), rose: paint("paintrose", 0xc48a6c) };
 const ROOMS = { e: [PAINTS.red, PAINTS.green, PAINTS.blue], w: [PAINTS.ochre, PAINTS.green, PAINTS.red] };
 type Hang = (w: Work, parent: THREE.Object3D, x: number, y: number, z: number, rotY: number) => void;
-function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: Hang) {
+function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: Hang, fancy: boolean) {
   const L = HALL_IN, W = HALL_W, H = HALL_H, T = 0.5, DOOR = 3.8, DOORH = 4.5;
   const g = new THREE.Group();
   g.userData.area = side > 0 ? "hall-e" : "hall-w";
@@ -1220,21 +1224,6 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: 
     c.position.set(colX(i), 0.32, FZ + 0.55);
     g.add(c);
   }
-  // ---- the terrace at the far end: columns round an open floor, with the sky above it, seats between them and steps to the meadow ----
-  const [T0, T1] = TERRACE, TC = T1 - 0.5, GATE = 1.9, across = FW / 2 - 0.55;
-  add(new THREE.BoxGeometry(FW, 0.32, T1 - T0 + 0.2), marble, 0, 0.16, (T0 + T1) / 2 - 0.1);
-  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(2 * GATE + 0.9 - i * 0.3, 0.107, 0.42), marble, 0, 0.0535 + i * 0.107, T1 + 1.05 - i * 0.35);
-  const terrace = [...[1, 2, 3].flatMap((i) => [-1, 1].map((sx) => [sx * across, T0 + ((TC - T0) * i) / 3])), [-GATE, TC], [GATE, TC]] as [number, number][];
-  for (const [x, z] of terrace) { const c = column(H - 0.95 - 0.32 - 0.62, 0.3); c.position.set(x, 0.32, z); g.add(c); }
-  for (const [y, h, wide] of [[H - 0.95, 0.4, 0.66], [H - 0.55, 0.1, 0.8], [H - 0.45, 0.12, 0.98]]) { // a beam and its cornice, carried round three sides
-    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(wide, h, TC - T0 + wide / 2), marble, sx * across, y + h / 2, (T0 + TC + wide / 2) / 2);
-    add(new THREE.BoxGeometry(2 * across - wide, h, wide), marble, 0, y + h / 2, TC);
-  }
-  const bench = (x: number, z: number, w: number, d: number) => { add(new THREE.BoxGeometry(w - 0.1, 0.4, d - 0.1), stone, x, 0.52, z); add(new THREE.BoxGeometry(w, 0.08, d), marble, x, 0.76, z); };
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 3; i++) { const step = (TC - T0) / 3, a = T0 + step * i + (i ? 0.42 : 0.12), b = T0 + step * (i + 1) - 0.42; bench(sx * across, (a + b) / 2, 0.46, b - a); }
-    bench(sx * (across + GATE) / 2, TC, across - GATE - 0.84, 0.46);
-  }
   // entablature: architrave, a frieze with a meander band, and a projecting cornice
   const key = canvasTex(256, (c2, S) => {
     c2.fillStyle = "#efe7d8"; c2.fillRect(0, 0, S, S);
@@ -1259,6 +1248,8 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: 
     [H + 0.17, 0.3, 1.3, marble], // cornice
   ];
   for (const [y0, hgt, dep, m] of parts) add(new THREE.BoxGeometry(FW + 0.2 + (dep - 0.8), hgt, dep), m, 0, y0 + hgt / 2, FZ + 0.55);
+  // the far end, in hall-ends.ts
+  makeHallEnd(g, side, { scene, fancy, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, nm, scan: (n, c) => scanTex(n, c), shadowed, segs, circs, sun: SUN_DIR, dice: mulberry32, homeGround: groundH, arched, column, frieze: friezeMat, pool: (r, depth) => eastWater.pool(r, depth) });
   // coffered porch ceiling, so no roof timbers show from below
   add(new THREE.BoxGeometry(FW - 0.2, 0.18, PORCH - 0.2), marble, 0, H - 0.95 + 0.1, FZ / 2 + 0.1);
   for (let z = FZ + 1.2; z < -0.4; z += 1.1) add(new THREE.BoxGeometry(FW - 0.3, 0.16, 0.14), stone, 0, H - 0.95 - 0.06, z);
@@ -1268,6 +1259,8 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: 
   add(new THREE.ExtrudeGeometry(tri, { depth: 0.6, bevelEnabled: false }), marble, 0, H + 0.47, FZ + 0.4);
   const back = add(new THREE.ExtrudeGeometry(tri, { depth: 0.5, bevelEnabled: false }), marble, 0, H + 0.5, L + 0.2);
   void back;
+  for (const sx of [-1, 1]) { const rk = add(new THREE.BoxGeometry(slope + 0.6, 0.26, 0.5), marble, sx * eave / 2, H + 0.5 + rise / 2 + 0.1, L + 0.7); rk.rotation.z = -sx * ang; }
+  const boss = add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 32), gold, 0, H + 0.5 + rise * 0.36, L + 0.74); boss.rotation.x = Math.PI / 2;
   for (const sx of [-1, 1]) {
     const rk = add(new THREE.BoxGeometry(slope + 0.6, 0.26, 0.6), marble, sx * eave / 2, H + 0.5 + rise / 2 + 0.1, FZ + 0.3);
     rk.rotation.z = -sx * ang;
@@ -1298,7 +1291,6 @@ function makeHall(scene: THREE.Scene, side: 1 | -1, plan: HallPlan<Work>, hang: 
   seg((W + T) / 2, -(PORCH - 0.5), (W + T) / 2, L + T);
   for (const sx of [-1, 1]) {
     seg(sx * (W + T) / 2, L + T / 2, sx * (OW / 2 + 0.3), L + T / 2, 0.3);
-    seg(sx * across, L + T, sx * across, TC); seg(sx * across, TC, sx * GATE, TC); // the terrace's seats and columns
   }
   seg(-(W + T) / 2, -T / 2, -DOOR / 2, -T / 2);
   seg(DOOR / 2, -T / 2, (W + T) / 2, -T / 2);
@@ -1694,7 +1686,7 @@ type Field = {
 };
 const HOME_FIELD: Field = {
   on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: Infinity,
-  bare: (x, z) => Math.hypot(x, z) < COL_R + 2 || isPath(x, z) || linkEdge(x, z) < 0.05 || underBridge(x, z) || inHall(x, z, -1) || circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9),
+  bare: (x, z) => Math.hypot(x, z) < COL_R + 2 || isPath(x, z) || linkEdge(x, z) < 0.05 || underBridge(x, z) || underEnd(x, z) || inHall(x, z, -1) || circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9),
   // cropped short around the lookouts, so nothing stands in front of the view
   tall: (x, z) => LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1),
 };
@@ -1749,7 +1741,7 @@ const atBridge = (x: number, z: number) => linkEdge(x, z) < 0.12 || bridgeEdge(x
 const HOME_MEADOW: Meadow = {
   on: HOME_GROUND, rnd: rand, spot: () => somewhere(), height: groundH,
   drift: (x, z) => !(Math.hypot(x, z) < COL_R + 4 || edge(x, z) < 3 || isPath(x, z) || inHall(x, z, 2) || atBridge(x, z)),
-  one: (x, z) => !(edge(x, z) < 0.6 || isPath(x, z) || inHall(x, z, 1) || atBridge(x, z) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)),
+  one: (x, z) => !(edge(x, z) < 0.6 || underEnd(x, z) || isPath(x, z) || inHall(x, z, 1) || atBridge(x, z) || circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)),
 };
 /** Wild flowers: a stem and a five-petalled head, gathered in drifts of one kind. */
 function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
@@ -2496,7 +2488,7 @@ export function start(data: Shown<Work>) {
   setTimeout(() => begin(), 12000); // on a slow connection, do not keep anyone waiting longer than this
   islandUp.then(async () => {
     if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
-    if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs in the library
+    if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
     enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
@@ -2521,14 +2513,18 @@ export function start(data: Shown<Work>) {
     faces.push(p.face);
   };
   makeChapel(scene, data.chapel, hang);
-  makeHall(scene, 1, data.halls[0], hang);
-  makeHall(scene, -1, data.halls[1], hang);
+  makeHall(scene, 1, data.halls[0], hang, fancy);
+  makeHall(scene, -1, data.halls[1], hang, fancy);
   // four walls of Vatel's library, under its windows; they show once the library stands
   const inLibrary = new THREE.Group(); inLibrary.visible = false; inLibrary.position.set(LIBRARY.x, LIBRARY.y + LIBRARY.floor, LIBRARY.z); scene.add(inLibrary);
   LIBRARY_WALLS.forEach((k, i) => {
     const a = (k * Math.PI) / 4, n = Math.sin(a), c = Math.cos(a), r = LIBRARY.in - 0.03;
     for (const { w, x, y } of data.library[i] ? hangWall(data.library[i].set, data.library[i].group, ROOM.library.w).spots : []) hang(w, inLibrary, n * r - c * x, y, c * r + n * x, a + Math.PI);
   });
+
+  // the great room of the house on the hill, one large painting to a side; they show while the room is there
+  const inHouse = new THREE.Group(); inHouse.visible = false; inHouse.position.set(HOUSE.x, HOUSE.y + GREAT.floor, HOUSE.z); inHouse.rotation.y = HOUSE.turn; scene.add(inHouse);
+  data.house.forEach((w, i) => { if (w) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
 
   makeBlobs(scene);
 
@@ -2597,7 +2593,7 @@ export function start(data: Shown<Work>) {
     if (!mirrors) return;
     mirrors = false;
     for (const o of shadowOnly) o.visible = false;
-    for (const w of [courtWater, domeWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
+    for (const w of [courtWater, domeWater, eastWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
   };
 
   const around: Kit["around"] = (centre, size) => {
@@ -2791,8 +2787,8 @@ export function start(data: Shown<Work>) {
   const nav = makeNav([
     ...line(5, (t) => [0, 59 - t * 17]), ...ring(0, HALL_Z, 5.6, 12), ...ring(0, HALL_Z, 8.2, 12), [0, 15], [0, 12], [0, 9.4], [0, 6.8],
     ...ring(0, 0, 5.4, 16), ...ring(0, 0, COL_R + 1.7, 24),
-    ...[-1, 1].flatMap((sx) => [9.5, 12.4, 14.75, 16.2, 19.25, 22.6, 23.4, 26.9, 30.2, 31.1, 34.5, 37.9, 38.8, 41, 43, 45.2, 46.8].map((x) => [sx * x, HALL_Z] as P2)), ...[-1, 1].flatMap((sx) => [[41, -2.6], [41, 2.6], [48.5, -4], [47.5, -8.5], [41, -10], [34, -10.5], [27, -11], [20, -11], [14, -12]].map(([x, z]) => [sx * x, HALL_Z + z] as P2)), // out over the terrace and back to the rotunda
-    ...line(14, (t) => { const z = -COL_R - 1 - t * (39.5 - 1); return [windX(z), z]; }), [0, -52.6], [0, -54.4], [0, -57],
+    ...[-1, 1].flatMap((sx) => [9.5, 12.4, 14.75, 16.2, 19.25, 22.6, 23.4, 26.9, 30.2, 31.1, 34.5, 37.9].map((x) => [sx * x, HALL_Z] as P2)), ...endPlaces(1), ...endPlaces(-1), ...[-1, 1].flatMap((sx) => [[47.6, -5.4], [47.5, -8.5], [41, -10], [34, -10.5], [27, -11], [20, -11], [14, -12]].map(([x, z]) => [sx * x, HALL_Z + z] as P2)), // from the foot of the far steps back to the rotunda
+    ...line(14, (t) => { const z = -COL_R - 1 - t * (39.5 - 1); return [windX(z), z]; }), [0, -52.6], [0, -54.4], [0, -57], ...[-1, 1].flatMap((sx) => [[4, -50.6], [6.7, -53], [7, -57], [6.8, -60.5], [2.6, -64.2]].map(([x, z]) => [sx * x, z] as P2)), // and round the chapel to the bridge behind it
     ...[-1, 1].flatMap((sx) => line(10, (t) => { const x = COL_R + 1 + t * (THOLOS.x - COL_R - 6); return [sx * x, walkZ(x)] as P2; })), ...[-1, 1].map((sx) => [sx * THOLOS.x, THOLOS.z] as P2),
     ...HEADLAND_WALKS.flatMap((w) => w.flatMap(([x, z], i) => { // the middle of the path and both its sides, to pass a boulder that leans in
       if (i % 8 || i + 1 >= w.length) return [];
@@ -2805,12 +2801,14 @@ export function start(data: Shown<Work>) {
   /* moving from painting to painting, in the order they hang: Next and Previous pass every one, the tour stops at a few */
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
-  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY };
+  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY, house: HOUSE };
   const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()), facing: f.getWorldDirection(new THREE.Vector3()) })), HALLS);
   const forSale = (o: (typeof order)[number]) => +((o.f.userData.work as Work).status === "available"), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
   const highlights = tourStops(order, HALLS, (a, b) => forSale(b) - forSale(a) || size(b) - size(a));
-  /** The library comes with the second land. */
-  const standing = (o: (typeof order)[number]) => !!far || !inLibraryAt(o.at);
+  /** The library and the house come with the second land. */
+  const standing = (o: (typeof order)[number]) => !!far || !acrossAt(o.at);
+  /** The great room is fetched when it is needed: also for somebody who gets there from painting to painting. */
+  const nearHouse = (at: number, stops: THREE.Mesh[]) => { if (stops.slice(at, at + 3).some((f) => inHouseAt(f.getWorldPosition(new THREE.Vector3())))) far?.expect(); };
   let tour: { stops: THREE.Mesh[]; at: number } | null = null;
   const DWELL = 9;
   function onward(by: number) {
@@ -2818,11 +2816,12 @@ export function start(data: Shown<Work>) {
     if (!tour) opening?.own();
     if (tour) {
       if (by > 0 && tour.at === tour.stops.length - 1) { near.close(); return; } // the tour ends where it stands
-      tour.at = Math.max(0, tour.at + by); if (tour.stops[tour.at] !== now) near.go(tour.stops[tour.at]);
+      tour.at = Math.max(0, tour.at + by); nearHouse(tour.at, tour.stops); if (tour.stops[tour.at] !== now) near.go(tour.stops[tour.at]);
       return;
     }
     const open = order.filter(standing), i = open.findIndex((o) => o.f === now);
-    near.go(open[(i + by + open.length) % open.length].f);
+    const next = (i + by + open.length) % open.length; nearHouse(by < 0 ? Math.max(0, next - 2) : next, open.map((o) => o.f));
+    near.go(open[next].f);
   }
   function startTour() {
     if (tour || !started) return;
@@ -2833,7 +2832,7 @@ export function start(data: Shown<Work>) {
     // from a painting, the tour begins there or at its next stop further along
     const here = order.findIndex((o) => o.f === near.face);
     tour = { stops, at: Math.max(0, highlights.findIndex((o) => order.indexOf(o) >= here)) };
-    near.go(stops[tour.at]);
+    nearHouse(tour.at, stops); near.go(stops[tour.at]);
   }
 
   if (!shotMode) countPage();
@@ -2882,18 +2881,20 @@ export function start(data: Shown<Work>) {
     goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
-  const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper() });
+  /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
+  const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
+  const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
   const busy = () => hud.shown || reader.shown;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady));
     const { makeFar } = await import("./ouranos/far");
     const land = await makeFar({
-      scene, fancy, sun: SUN_DIR, segs, circs, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
+      scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
       grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
-    }, { baked: !params.has("raw") });
-    far = land;
+    }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    far = land; if (found.has("castle")) land.shine("castle");
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
     farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
     nav.add(land.walks);
@@ -2971,7 +2972,7 @@ export function start(data: Shown<Work>) {
   /* movement + collisions */
   const collide = () => {
     for (let it = 0; it < 2; it++) {
-      for (const s of segs) {
+      for (const s of gates.some((k) => k.shut) ? [...segs, ...gates.filter((k) => k.shut)] : segs) {
         const vx = s.bx - s.ax, vz = s.bz - s.az;
         const t = Math.max(0, Math.min(1, ((pos.x - s.ax) * vx + (pos.z - s.az) * vz) / (vx * vx + vz * vz)));
         const cx = s.ax + vx * t, cz = s.az + vz * t;
@@ -3053,7 +3054,7 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
-    far?.update(t, camera.position);
+    far?.update(t, dt, camera.position); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
   };
@@ -3082,7 +3083,7 @@ export function start(data: Shown<Work>) {
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
-    const read = far?.readables.find((b) => Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
+    const read = far?.readables.find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
     reader.offer(read?.kind ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
@@ -3113,6 +3114,7 @@ export function start(data: Shown<Work>) {
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
       stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
+      great: () => !!far?.great, lit: () => { let n = 0; scene.traverse((o) => { if (o.name === "shine") n++; }); return n; },
       turn: (by: number) => { yaw += by; }, counted: () => count.peek(), opening: () => opening?.state(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
       map() {
@@ -3120,7 +3122,7 @@ export function start(data: Shown<Work>) {
         c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
         place(40); bakeEnv(); scene.fog = null; sky.visible = false; scene.background = new THREE.Color(0xc9d6ea);
         scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
-        far?.update(40, new THREE.Vector3(-42, 0, -130)); for (const f of flyers) f.visible = false;
+        far?.update(40, 0, new THREE.Vector3(-42, 0, -130)); for (const f of flyers) f.visible = false;
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;
       },
@@ -3168,7 +3170,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, camera.position); } // from anywhere, not only where one can stand
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position); } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },

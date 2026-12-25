@@ -5,7 +5,7 @@ calculates two kinds of light on every surface with Cycles: light from the open 
 sunlight bounced off everything around it. Direct sun is left out: the website draws that live.
 
   python bake.py court [size] [samples] [folder, default /tmp/bake]
-      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house library study far-ground
+      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house great library study far-ground
   python bake_pack.py          mixes the two lights and writes public/light and public/models/baked-*.glb
 """
 import bpy, bmesh, sys, os, json, math, time
@@ -18,15 +18,15 @@ SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 DIR = sys.argv[4] if len(sys.argv) > 4 else "/tmp/bake"
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROUND = {"ground": (0, 0, 272), "far-ground": (-42, -130, 352)}       # x and z of the middle, and the width, as in src/scripts/ouranos/baked.ts
-HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "library", "study")
+HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "great", "library", "study")
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.36, .20, .10), "paintred": (.32, .07, .04), "paintgreen": (.09, .16, .11), "paintblue": (.045, .10, .19), "paintochre": (.48, .25, .065), "paintrose": (.55, .25, .15), "frieze": (.74, .68, .56),
           "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
           "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30),
-          "dusk": (.36, .24, .37), "bronze": (.06, .13, .15), "violet": (.13, .067, .19), "rosestone": (.46, .13, .08), "roomstone": (.48, .35, .25), "oak": (.36, .13, .03), "walnut": (.11, .035, .015),
+          "dusk": (.36, .24, .37), "bronze": (.06, .13, .15), "niche": (.3, .22, .2), "timber": (.30, .20, .12), "teal": (.048, .127, .162), "plum": (.15, .10, .19), "coral": (.48, .21, .15), "violet": (.13, .067, .19), "rosestone": (.46, .13, .08), "roomstone": (.48, .35, .25), "oak": (.36, .13, .03), "walnut": (.11, .035, .015),
           "brass": (.55, .33, .07), "vault": (.09, .03, .09), "starfloor": (.11, .075, .09), "rosecloth": (.33, .05, .035), "quilt": (.42, .11, .03), "sofabase": (.05, .035, .1), "rug": (.2, .22, .05), "shade": (.05, .3, .18)}
-EMIT = {"skylight": (11.0, 11.0, 11.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
+EMIT = {"skylight": (11.0, 11.0, 11.0), "oculus": (62.0, 62.0, 66.0), "lamp": (46.0, 30.0, 15.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
 EMIT.update({"pane7": (5.6, 4.6, 1.3), "pane6": (4.6, 3.5, .8), "pane5": (3.5, 2.2, .4), "pane4": (2.7, 1.2, .23), "pane3": (2.3, .65, .2), "pane2": (2.0, .38, .17), "pane1": (1.6, .2, .2)})   # the library's windows, from yellow round to red
 BEVEL = {"marble", "stone", "wall", "plaster", "paintred", "paintgreen", "paintblue", "paintochre", "paintrose", "frieze", "slabs", "whitewash", "blue", "rosestone", "roomstone", "oak", "walnut"}
 t0 = time.time()

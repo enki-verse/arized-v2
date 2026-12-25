@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
 import { makeLand } from "./land";
+import { GREAT, HOUSE, HOUSE_STEPS, inHouse } from "./house-map";
+export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
 
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** A straight climb from 0 to 1 with its two ends eased, so that no part of it is much steeper than the rest. */
@@ -27,8 +29,6 @@ export const land = makeLand(shape, 176, [-6, -10]);
 export const farEdge = (x: number, z: number) => land.edge(x - MID.x, z - MID.z);
 
 /* ---------- places ---------- */
-/** The house on the hill, turned to face the stairs that climb to it. */
-export const HOUSE = { x: -50, z: -200, y: 24, r: 22, turn: Math.atan2(15.5, 16.5) };
 /** Level clearings with a bench, where more will stand one day. x, z, height, radius of the paving. */
 export const CLEARINGS = [{ x: -124, z: -130, y: 7, r: 4.6 }, { x: -172, z: -50, y: 3.5, r: 4.6 }, { x: 98, z: -146, y: 6, r: 4.2 }, { x: 20, z: -198, y: 7.5, r: 4.2 }];
 
@@ -147,12 +147,18 @@ export function country(kind: Country, x: number, z: number) {
 }
 
 /* ---------- floors ---------- */
-/** The house stands on five rings of steps. */
-export const HOUSE_STEPS = { n: 5, up: 0.17, from: HOUSE.r, run: 0.42 };
+function houseFloor(x: number, z: number) {
+  const [lx, lz] = inHouse(x, z), r = Math.hypot(lx, lz), G = GREAT;
+  if (r < G.wall + 0.3 || (Math.abs(lx) < G.door + 0.1 && lz > 0) || r > 15) return G.floor;
+  const a = (Math.atan2(lx, lz) + 2 * Math.PI) % (2 * Math.PI);
+  if (a > G.head && a < G.end + 0.1) return G.balcony;
+  return a > G.from - 0.05 && a <= G.head ? G.floor + (G.balcony - G.floor) * Math.max(0, (a - G.foot) / (G.head - G.foot)) : G.floor;
+}
 /** How far a built floor stands above the ground: the house's steps, the library's, the landing stage. */
 function raised(x: number, z: number) {
   if (onJetty(x, z)) return Math.max(0, JETTY.y - farGround(x, z)) * Math.min(1, Math.max(0, jettyAt(x, z)[0] / 0.5));
   const { n, up, from, run } = HOUSE_STEPS, r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
+  if (r < 17) return houseFloor(x, z);
   if (r < from) return n * up * Math.min(1, (from - r) / (n * run));
   const lx = x - LIBRARY.x, lz = z - LIBRARY.z;
   if (Math.abs(lx) < 12 && Math.abs(lz) < 15) {

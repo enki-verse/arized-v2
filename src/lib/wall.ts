@@ -3,11 +3,13 @@
  */
 export type Sized = { w: number; h: number; status?: string };
 /** Room for paintings in each kind of place. */
-export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, pier: { w: 2.7, h: 3.2 }, wall: { w: 6.42, h: 3.2 }, library: { w: 6, h: 2.2 } };
+export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, pier: { w: 2.7, h: 3.2 }, wall: { w: 6.42, h: 3.2 }, library: { w: 6, h: 2.2 }, house: { w: 3, h: 3.8 } };
 /** Places in the rotunda; rooms in each hall; places beside the arches as one walks in, and on the way out; the most on one wall. */
 export const PLACES = 15, ROOMS = 3, AHEAD = 6, BEHIND = 4, WALL_MOST = 24;
 /** The four walls of Vatel's library, as sides of its octagon counted from the door towards the east. */
 export const LIBRARY_WALLS = [5, 3, 1, 7];
+/** Places in the great room of the house on the hill, one large painting each, counted round from the door. */
+export const HOUSE_PLACES = 6;
 
 type Wall<T> = { room: number; side: 1 | -1; group: boolean; set: T[] };
 type Hall<T> = { ahead: (T | null)[]; behind: (T | null)[]; walls: Wall<T>[] };
@@ -70,4 +72,16 @@ export function centred<T extends { w: number; h: number }>(set: T[]) {
   const row: T[] = [];
   [...set].sort((a, b) => b.w * b.h - a.w * a.h).forEach((w, i) => (i % 2 ? row.push(w) : row.unshift(w)));
   return row;
+}
+
+/**
+ * Paintings for the great room of the house on the hill, taken from where they hung before it was open: two of the greatest canvases from
+ * beside the rotunda's door, facing whoever comes in, and the four largest from the side walls. The next two fill the rotunda's gaps.
+ */
+export function toHouse<T extends { id: string; w: number; h: number }>(rotunda: (T | null)[], sides: { group: boolean; set: T[] }[]): (T | null)[] {
+  const single = sides.filter((s) => !s.group), taken = single.flatMap((s) => s.set).sort((a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id)).slice(0, HOUSE_PLACES);
+  for (const s of single) s.set = s.set.filter((x) => !taken.includes(x));
+  const [a, b, c, d, e, f] = taken, house = [a, b, rotunda[0], rotunda[2], c, d].map((x) => x ?? null);
+  rotunda[0] = e ?? null; rotunda[2] = f ?? null;
+  return house;
 }
