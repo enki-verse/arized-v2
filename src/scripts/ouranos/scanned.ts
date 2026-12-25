@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { asset } from "../../lib/asset";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { detail } from "./pace";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -36,9 +37,9 @@ export async function loadMeshes(name: string, gently = false) {
 export const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 export function atOnce<T>(job: Generator<void, T>): T { let r = job.next(); while (!r.done) r = job.next(); return r.value; }
 export async function spread<T>(job: Generator<void, T>): Promise<T> {
-  for (;;) {
+  for (let was = performance.now(); ;) {
     await nextFrame();
-    const until = performance.now() + 4;
+    const now = performance.now(), until = now + Math.min(24, Math.max(4, (now - was) * 0.2)); was = now; // a slow device gets a longer share of its longer frames, or the work would never end
     do { const r = job.next(); if (r.done) return r.value; } while (performance.now() < until);
   }
 }
@@ -116,11 +117,11 @@ export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number
     cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const n = [0, 0, 0, 0], most = Math.min(t.finest ?? 4, hiTo < 10 ? 1 : 4); // a phone draws one tree at its finest, the nearest
-    let hi = hiTo;
-    if (fine) { const close = at.filter((a) => a.p.distanceTo(cam.position) < hiTo && fr.intersectsSphere(a.s)).map((a) => a.p.distanceTo(cam.position)).sort((a, b) => a - b); if (close.length > most) hi = close[most]; }
+    let hi = hiTo * detail.trees; const mid = midTo * detail.trees, light = lightTo * (0.4 + 0.6 * detail.trees);
+    if (fine) { const close = at.filter((a) => a.p.distanceTo(cam.position) < hi && fr.intersectsSphere(a.s)).map((a) => a.p.distanceTo(cam.position)).sort((a, b) => a - b); if (close.length > most) hi = close[most]; }
     for (const a of at) {
       if (!fr.intersectsSphere(a.s)) continue;
-      const d = a.p.distanceTo(cam.position), l = d < hi && fine ? 0 : d < midTo ? 1 : d < lightTo ? 2 : 3;
+      const d = a.p.distanceTo(cam.position), l = d < hi && fine ? 0 : d < mid ? 1 : d < light ? 2 : 3;
       for (const im of lods[l]) im.setMatrixAt(n[l], a.m);
       n[l]++;
     }

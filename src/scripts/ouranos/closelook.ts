@@ -34,7 +34,7 @@ export function makeCloseLook(o: {
   /** Walking or gliding on to another painting without stepping back first. */
   let trip: { at: (s: number, out: THREE.Vector3) => THREE.Vector3; len: number; s: number; secs: number; walk: boolean; spin: number; now: THREE.Quaternion; from: THREE.Quaternion; pos: THREE.Vector3; q: THREE.Quaternion; zoom: number } | null = null;
   const calm = o.calm;
-  const usual = renderer.getPixelRatio(), crisp = Math.min(devicePixelRatio, 2.5);
+  const crisp = Math.min(devicePixelRatio, 2); let usual = renderer.getPixelRatio();
   const c = new THREE.Vector3(), q = new THREE.Quaternion(), v = new THREE.Vector3(), spot = new THREE.Vector3();
 
   const size = () => (face!.geometry as THREE.PlaneGeometry).parameters;
@@ -154,7 +154,7 @@ export function makeCloseLook(o: {
     const mat = face.material as THREE.MeshStandardMaterial;
     if (on && k === 1) {
       settledAt += dt;
-      if (!arrived) { arrived = true; if (touch && crisp > usual) renderer.setPixelRatio(crisp); }
+      if (!arrived) { arrived = true; usual = renderer.getPixelRatio(); if (touch && crisp > usual) renderer.setPixelRatio(crisp); }
       if (fine && !plain) { renderer.initTexture(fine); plain = mat.map; mat.map = fine; }
     }
     if (!on && arrived) { arrived = false; if (touch && crisp > usual) renderer.setPixelRatio(usual); }
@@ -218,5 +218,5 @@ export function makeCloseLook(o: {
   });
   addEventListener("resize", () => { if (on) { keep = o.margins(); settle(); } });
 
-  return { open, go, close, update, get face() { return on ? face : null; }, get travelling() { return !!trip; }, get rested() { return on && !trip && tz <= 1.02 ? settledAt : 0; }, get on() { return on; }, get away() { return on || k > 0; }, get state() { return { on, k, zoom, tz, tx, ty, sharp: !!plain }; } };
+  return { open, go, close, update, get face() { return on ? face : null; }, /** The painting whose picture is in use here, until the visitor is back on their feet. */ get held() { return face; }, get travelling() { return !!trip; }, get rested() { return on && !trip && tz <= 1.02 ? settledAt : 0; }, get on() { return on; }, get away() { return on || k > 0; }, get state() { return { on, k, zoom, tz, tx, ty, sharp: !!plain }; } };
 }

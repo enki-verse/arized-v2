@@ -9,6 +9,7 @@ Needs `npm i --no-save playwright-core`, Google Chrome, and Python with Pillow a
 - `PW=<folder with playwright-core and miniflare@4> node --experimental-strip-types tools/originals.mjs` does the full-size pictures, with the real worker in front of a stand-in bucket.
 - `node loading.mjs [Mbit/s] [address]` times a phone visit to a built copy on a slow connection.
 - `node walk.mjs` walks every path with real collisions on both lands, goes into the chapel and the library, and tries to walk off the edges and over the bridges' parapets.
+- `node phone.mjs` makes a phone's visit by touch on a built site (`npx astro preview --port 4322`): in, to the library over the map, a page that the phone closes by itself, back to the same place, and into the book.
 - `node library.mjs` jumps to Vatel's library on the map, walks in, reads the book, closes it and comes back after a reload (`MOBILE=1` for a phone).
 - `node tris.mjs '[{"x":0,"z":56,"yaw":0}]'` triangles and draw calls (use `MOBILE=1`; the dev server must be running).
 
@@ -27,3 +28,7 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 ## Making the clouds
 
 `python3 -m venv ~/cvenv && ~/cvenv/bin/pip install numpy scipy numba pillow`, then `~/cvenv/bin/python blender/cumulus.py public/models` (about five minutes; add `0.5 a1` for a quick half-size look at one cloud in another folder). Each cloud is lit for one bearing of the sun, so redo them if `SUN_DIR` changes. Afterwards run `./turn.sh`.
+
+## Phones
+
+A phone closes a page that takes too much memory and loads it again from the start. `src/scripts/ouranos/lean.ts` keeps the gallery small (small pictures of far paintings, no second copies, a slimmer shadow map), `pace.ts` times the frames and fits the detail to the device (`/gallery?shot&pace=0` to `4` shows each level), `squares.ts` draws scattered things only near the visitor, and `page-life.ts` brings visitors back to where they were. `window.__ouranos.weigh()` in the `?shot` view lists what fills the memory.

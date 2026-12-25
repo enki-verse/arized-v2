@@ -77,7 +77,7 @@ export async function makeFar(kit: Kit, { baked }: { baked: boolean }) {
     if (!baked) return;
     const on = (area: string, parent: THREE.Object3D = all, room?: string, eye?: string) => bakeLater(scene, parent, area, !fancy, room, eye);
     await Promise.all([
-      loadLight(FAR_GROUND.name).then((t) => { FAR_GROUND.light.value = t; }), on("bridges"), on("house"), on("library"), on("study", library.room, "true", library.eye),
+      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("bridges"), on("house"), on("library"), on("study", library.room, "true", library.eye),
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await light();

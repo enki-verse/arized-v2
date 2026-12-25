@@ -22,6 +22,7 @@ export const packs = Object.fromEntries(sized.map(({ a, size }) => {
   return [a.id, {
     id: a.id, title: a.title, year: String(a.year), dims: a.dimensions, medium: a.medium, w: size.w / 100, h: size.h / 100,
     img: [imageUrl(a.images.medium, phone), imageUrl(a.images.medium, computer)], // phone, computer
+    glance: [imageUrl(a.images.medium, 192), imageUrl(a.images.medium, 320)], // for a wall seen from the next room
     full: [imageUrl(a.images.large, 2048), imageUrl(a.images.large, 3000)], // phone, computer
     status: st, price: st === "available" && a.price ? formatMoney(onSale(a) ? salePrice(a)! : a.price) : null,
   }];

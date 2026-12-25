@@ -35,7 +35,7 @@ for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "bridges
     v = srgb(np.clip(x / RANGE, 0, 1)) * 255 + np.random.default_rng(1).uniform(-.5, .5, x.shape[:2])[..., None]
     im = Image.fromarray(np.clip(v + .5, 0, 255).astype(np.uint8))
     im.save(f"{PUB}/light/{area}.webp", quality=88, method=6)
-    if not area.endswith("ground"): im.resize((im.width // 2,) * 2, Image.BOX).save(f"{PUB}/light/{area}-s.webp", quality=88, method=6)
+    im.resize((im.width // 2,) * 2, Image.BOX).save(f"{PUB}/light/{area}-s.webp", quality=88, method=6)
     print(area, "mean light", x[mask].mean(0).round(2), "brightest", np.percentile(x[mask], 99.5).round(2), os.path.getsize(f"{PUB}/light/{area}.webp") // 1024, "KB")
 if os.path.exists(f"{DIR}/columns_sun.npy"):
     # each column's light becomes a small strip: angle across, height upward; strips are stacked in one picture

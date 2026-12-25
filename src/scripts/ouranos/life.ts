@@ -38,6 +38,7 @@ export function makeLife(scene: THREE.Scene, o: { homes: [number, number][]; gro
 
   const petalGeo = new THREE.PlaneGeometry(0.035, 0.05, 1, 2); { const p = petalGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getY(i)) * 0.35); petalGeo.computeVertexNormals(); }
   const petals = new THREE.InstancedMesh(petalGeo, new THREE.MeshStandardMaterial({ color: 0xfbe3df, roughness: 0.7, side: THREE.DoubleSide }), Math.max(1, o.petals));
+  for (const im of [flies, petals]) im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); // both move, though not before a visitor is near
   petals.frustumCulled = false; scene.add(petals);
   const fall = Array.from({ length: o.petals }, () => ({ x: r() * 22, z: r() * 22, t: r() * 30, sp: 0.32 + r() * 0.25, a: r() * 6.28 }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), wrap = (v: number, c: number) => c + (((v - c) % 22) + 33) % 22 - 11;

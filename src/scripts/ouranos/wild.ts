@@ -8,6 +8,7 @@ import { FAR_GROUND, groundLit } from "./baked";
 import { bridgeEdge } from "./bridges";
 import { country, type Country, farEdge, farGround, GLADE, JETTY, offPath, onJetty, POND, shore } from "./far-map";
 import type { Kit } from "./kit";
+import { detail } from "./pace";
 import { loadMeshes, nextFrame } from "./scanned";
 
 type RGB = [number, number, number];
@@ -178,7 +179,7 @@ export async function makeWild(to: THREE.Object3D, kit: Kit, solid: (x: number, 
   return {
     /** Where flowers grow thickest, for the butterflies. */
     homes,
-    update(cam: THREE.Vector3) { for (const p of patches) p.o.visible = Math.hypot(p.x - cam.x, p.z - cam.z) < p.far + CELL * 0.7; },
+    update(cam: THREE.Vector3) { for (const p of patches) p.o.visible = Math.hypot(p.x - cam.x, p.z - cam.z) < p.far * detail.plants + CELL * 0.7; },
   };
 }
 /** In the wood behind the house: x, z, turn, size. */

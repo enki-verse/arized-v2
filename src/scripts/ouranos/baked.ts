@@ -6,6 +6,7 @@
  * Every surface to bake sits under a group with userData.area and wears a material with a name.
  */
 import * as THREE from "three";
+import { between, sameShape, sortPlaces } from "./squares";
 import { asset } from "../../lib/asset";
 import { loadMeshes, shadowOnly } from "./scanned";
 
@@ -146,12 +147,13 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
   for (const list of rows.values()) {
     const one = columns[list[0]].m;
     one.geometry.computeBoundingBox();
-    const g = one.geometry.clone();
-    g.setAttribute("strip", new THREE.InstancedBufferAttribute(new Float32Array(list), 1));
-    const im = new THREE.InstancedMesh(g, columnMaterial(one.material as THREE.MeshStandardMaterial, strips, columns.length, one.geometry.boundingBox!.max.y), list.length);
-    list.forEach((i, k) => im.setMatrixAt(k, columns[i].m.matrixWorld));
-    im.receiveShadow = true;
-    scene.add(im);
+    const mat = columnMaterial(one.material as THREE.MeshStandardMaterial, strips, columns.length, one.geometry.boundingBox!.max.y), plain = one.geometry.userData.plain as THREE.BufferGeometry;
+    for (const some of sortPlaces(list.map((i) => columns[i].m.matrixWorld), 30)) for (const [shape, from, to] of [[one.geometry, 0, 36], [plain, 36, Infinity]] as const) {
+      const g = sameShape(shape); g.setAttribute("strip", new THREE.InstancedBufferAttribute(new Float32Array(some.map((k) => list[k])), 1));
+      const im = new THREE.InstancedMesh(g, mat, some.length);
+      some.forEach((k, n) => im.setMatrixAt(n, columns[list[k]].m.matrixWorld));
+      im.receiveShadow = true; im.name = "columns"; scene.add(im); between(im, from, to, "trees");
+    }
     // the shadow comes from a slimmer stand-in, so the fine flutes are not speckled by their own shadow
     const slim = new THREE.InstancedMesh(one.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), list.length), m4 = new THREE.Matrix4();
     list.forEach((i, k) => slim.setMatrixAt(k, m4.copy(columns[i].m.matrixWorld).scale(new THREE.Vector3(0.5, 1, 0.5))));

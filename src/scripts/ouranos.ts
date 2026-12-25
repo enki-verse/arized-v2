@@ -30,7 +30,11 @@ import { makeCloseLook } from "./ouranos/closelook";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
 import { atOnce, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/scanned";
+import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
+import { detail, makePace } from "./ouranos/pace";
+import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
+import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
 import type { Kit } from "./ouranos/kit";
 import { bridgeEdge, BRIDGES, linkEdge } from "./ouranos/bridges";
@@ -38,7 +42,7 @@ import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight
 
 type Work = {
   id: string; title: string; year: string; dims: string; medium: string;
-  w: number; h: number; img: string[]; full: string[]; status: string; price: string | null;
+  w: number; h: number; img: string[]; glance: string[]; full: string[]; status: string; price: string | null;
 };
 
 const EXPOSURE = 0.8;
@@ -530,6 +534,9 @@ function columnGeometry(h: number, r: number) {
   parts.push(new THREE.BoxGeometry(r * 2.42, 0.05, r * 2.22).translate(0, top + 0.225, 0));
   const prepared = parts.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); if (!n.attributes.normal) n.computeVertexNormals(); return n; });
   const geo = mergeGeometries(prepared)!;
+  // and as it looks from afar: the same outline without the carving
+  const plain = [new THREE.BoxGeometry(r * 2.7, 0.12, r * 2.7).translate(0, 0.06, 0), new THREE.LatheGeometry([V(r * 1.32, 0.12), V(r * 1.32, 0.2), V(r * 1.1, 0.27), V(r, y0), V(r * 1.02, y0 + h * 0.35), V(r * 0.95, y0 + h * 0.7), V(rt, top), V(rt * 1.2, top + 0.1)], 16), new THREE.BoxGeometry(vx * 2 + vr * 1.7, vr * 1.8, D * 2).translate(0, vy, 0), new THREE.BoxGeometry(r * 2.5, 0.1, r * 2.3).translate(0, top + 0.25, 0)];
+  geo.userData.plain = mergeGeometries(plain.map((g) => { const n = g.toNonIndexed(); n.deleteAttribute("uv"); return n; }))!;
   columnCache.set(key, geo);
   return geo;
 }
@@ -1346,8 +1353,8 @@ function setBoulders(scene: THREE.Scene, ms: THREE.Matrix4[], cs: THREE.Color[],
       const mine = ms.map((_, i) => i).filter((i) => i % 3 === k);
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
       mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
-      im.castShadow = im.receiveShadow = true;
-      scene.add(im); small.push({ o: im, on });
+      im.castShadow = im.receiveShadow = true; im.name = "stones";
+      const o = inSquares(im, 32, (s) => (s > 0.8 ? Infinity : 40 + s * 90)); scene.add(o); small.push({ o, on }); // a scan is about two units across
     }
   });
 }
@@ -1709,8 +1716,8 @@ function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: numb
     for (const t of tiles) {
       const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - TILE * 0.7);
       const f = d < near ? 1 : Math.max(0.1, 1 - (d - near) / (near * 0.9) * 0.9);
-      t.im.count = Math.ceil(t.n * f);
-      t.im.visible = d < gone;
+      t.im.count = Math.ceil(t.n * f * detail.grass);
+      t.im.visible = d < gone * (0.5 + 0.5 * detail.grass);
     }
   };
 }
@@ -1767,7 +1774,7 @@ function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
   const im = new THREE.InstancedMesh(geo, mat, ms.length);
   ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); });
   im.receiveShadow = true;
-  scene.add(im); small.push({ o: im, on: meadow.on });
+  im.name = "flowers"; const o = inSquares(im, 20, () => 90); scene.add(o); small.push({ o, on: meadow.on });
   return patches;
 }
 
@@ -1855,11 +1862,11 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
       truss.flipY = false; truss.anisotropy = 4;
       const petals = foliageMaterial(truss, 0.002); petals.alphaTest = 0.35; petals.vertexColors = true; petals.roughness = 0.75;
       const bark = scanMat("scan-blossom-bark"), t = await plantScanned(scene, { model: "scan-blossom", ms, leaf: petals, bark, radius: 13, finest: 2 }, fancy ? 14 : 6, fancy ? 60 : 30);
-      trees.push(t); void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
+      trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
     };
     growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
-    return async () => { for (const t of trees) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
+    return async (first: number = trees.length) => { for (const t of trees.slice(0, first)) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
   });
   const planted = { olive, fig, laurel, pine };
   Object.assign(PLANTED, planted);
@@ -2104,7 +2111,7 @@ function makeBirds(scene: THREE.Scene) {
     { r: 28, y: 20, sp: 0.12, n: 5, ph: 4 },
   ];
   const total = flocks.reduce((a, f) => a + f.n, 0);
-  const im = new THREE.InstancedMesh(geo, mat, total);
+  const im = new THREE.InstancedMesh(geo, mat, total); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   im.frustumCulled = false;
   scene.add(im);
   const offs = flocks.flatMap((f) => Array.from({ length: f.n }, () => new THREE.Vector3((rand() - 0.5) * 8, (rand() - 0.5) * 3, (rand() - 0.5) * 6)));
@@ -2328,7 +2335,7 @@ function makeWorm(scene: THREE.Scene, M: number) {
 }
 
 /* ---------- paintings ---------- */
-function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader, maxAniso: number, onLoad: () => void, shadowT: THREE.Texture) {
+function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader, maxAniso: number, onLoad: () => void, shadowT: THREE.Texture, hung: Hung[]) {
   const g = new THREE.Group();
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.045), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
   edge.position.z = 0.03; // canvas edge: z 0.0075 to 0.0525
@@ -2352,9 +2359,10 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), mat);
   face.position.z = 0.062;
   face.userData.work = w;
-  when.then(() => loader.load(w.img[PHONE ? 0 : 1], (t) => {
+  const h: Hung = { face, url: w.img[PHONE ? 0 : 1], glance: null }; hung.push(h);
+  when.then(() => loader.load(w.glance[PHONE ? 0 : 1], (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = maxAniso;
+    t.anisotropy = maxAniso; h.glance = t;
     mat.map = t; mat.color.set(0xffffff);
     mat.needsUpdate = true;
     onLoad();
@@ -2385,7 +2393,12 @@ export function start(data: Shown<Work>) {
   }
   const settings = loadSettings();
   const fancy = settings.quality === "auto" ? !touch : settings.quality === "best";
-  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
+  // the last visit ended without a goodbye: the phone closed the page, most likely for want of memory, so this time it gets a smaller one
+  const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
+  if (lean) watchUploads();
+  const sharpest = Math.min(devicePixelRatio, touch ? 1.6 : 2);
+  const pace = makePace({ from: shotMode ? +(params.get("pace") ?? 0) : tight || settings.quality === "light" ? 2 : lean ? 1 : 0, fixed: shotMode || settings.quality !== "auto", show: (px) => reshow(px), easy: () => easyGoing() });
+  renderer.setPixelRatio(sharpest * pace.px);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
@@ -2402,7 +2415,7 @@ export function start(data: Shown<Work>) {
   scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36));
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
   sun.castShadow = true;
-  { const s = Math.min(renderer.capabilities.maxTextureSize, fancy ? 6144 : 3072); sun.shadow.mapSize.set(s, s); }
+  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
     // frame the shadow map tightly around the island as the sun sees it, with a strip of its own for the second land
@@ -2413,6 +2426,7 @@ export function start(data: Shown<Work>) {
   }
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.1;
+  lightShadow(sun, sun.shadow.mapSize.x, sun.shadow.mapSize.y * 1.6);
   scene.add(sun, sun.target);
 
   const island = new THREE.Group();
@@ -2444,7 +2458,7 @@ export function start(data: Shown<Work>) {
   loader.setCrossOrigin("anonymous");
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const shadowT = shadowTex();
-  const faces: THREE.Mesh[] = [];
+  const faces: THREE.Mesh[] = [], hung: Hung[] = [];
   let loaded = 0;
   const progress = document.getElementById("progress")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
@@ -2462,7 +2476,7 @@ export function start(data: Shown<Work>) {
     if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
     enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
   });
-  const treesFine = Promise.all([treesReady, ready]).then(([refine]) => refine());
+  const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
 
   const half = Math.PI / ROT_SIDES;
   data.rotunda.forEach((w, i) => {
@@ -2470,14 +2484,14 @@ export function start(data: Shown<Work>) {
     const k = i + 1;
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
-    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT);
+    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT, hung);
     p.group.position.set(sx * (ROT_R - 0.02), Math.max(1.65, w.h / 2 + 0.55), sz * (ROT_R - 0.02));
     p.group.rotation.y = a + Math.PI;
     scene.add(p.group);
     faces.push(p.face);
   });
   const hang: Hang = (w, parent, x, y, z, rotY) => {
-    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT);
+    const p = makePainting(w, islandUp, loader, maxAniso, onLoad, shadowT, hung);
     p.group.position.set(x, y, z);
     p.group.rotation.y = rotY;
     parent.add(p.group);
@@ -2492,7 +2506,7 @@ export function start(data: Shown<Work>) {
   // light calculated in Blender: `raw` shows the scene without it (and is what gets sent to be baked)
   const baked = params.has("raw") ? Promise.resolve() : Promise.all([
     applyBake(scene, !fancy, chapelIndoors()),
-    loadLight("ground").then((t) => { HOME_GROUND.light.value = t; }),
+    loadLight(lean ? "ground-s" : "ground").then((t) => { HOME_GROUND.light.value = t; }),
   ]).then(() => { renderer.shadowMap.needsUpdate = true; }).catch((e) => console.warn("Ouranos: baked light missing", e));
 
   {
@@ -2516,6 +2530,12 @@ export function start(data: Shown<Work>) {
 
   /* desktop: render through bloom and a gentle grade */
   let composer: EffectComposer | null = null;
+  /** The device draws all this with time to spare: bring the finest leaves of the trees that visitors pass closest. */
+  const easyGoing = () => { if (lean && !tight) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
+  /** Once things have been drawn, a phone needs no second copy of them. */
+  const settleDown = (ms: number) => { if (lean) setTimeout(() => { letGo(scene); forgetAll(scene, (t) => renderer.initTexture(t)); }, ms); };
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
+  const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
     rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
@@ -2543,6 +2563,7 @@ export function start(data: Shown<Work>) {
   for (const p of [islandUp, Promise.all([treesFine, baked])]) p.then(() => { mirrors = true; }).catch(() => {});
   const draw = () => {
     for (const o of shadowOnly) o.visible = renderer.shadowMap.needsUpdate;
+    showSquares(camera.position, renderer.shadowMap.needsUpdate);
     if (composer) composer.render(); else renderer.render(scene, camera);
     if (!mirrors) return;
     mirrors = false;
@@ -2561,7 +2582,7 @@ export function start(data: Shown<Work>) {
   };
 
   /* player */
-  const saved = (() => { try { return JSON.parse(sessionStorage.getItem("ouranos-pos2") || "null"); } catch { return null; } })();
+  const saved = savedSpot();
   const pos = new THREE.Vector3(saved?.x ?? 0, EYE, saved?.z ?? 56);
   pos.y = groundH(pos.x, pos.z) + EYE;
   let yaw = saved?.yaw ?? 0, pitch = saved?.pitch ?? 0.02;
@@ -2691,7 +2712,7 @@ export function start(data: Shown<Work>) {
     if (w) openWork(w);
     else walkTo(x, y);
   };
-  const savePos = () => started && sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: pos.x, z: pos.z, yaw, pitch }));
+  const savePos = () => { if (started) saveSpot({ x: pos.x, z: pos.z, yaw, pitch }); };
   // the painting is looked at right here; its own page is one link away
   const voice = makeVoice(document.getElementById("lVoice") as HTMLButtonElement, { playing: (on) => { speaking = on; } });
   let speaking = false; // the island goes quiet, and the tour waits, while Ari talks
@@ -2725,6 +2746,7 @@ export function start(data: Shown<Work>) {
       lock();
     },
   });
+  const walls = makeWalls(hung, loader, { most: !lean ? 36 : tight ? 8 : 14, reach: !lean ? 34 : tight ? 11 : 16, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
   const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (record) opening?.own(); if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
@@ -2833,7 +2855,7 @@ export function start(data: Shown<Work>) {
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
   const hud = makeHud({
     settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
-    goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; },
+    goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper() });
@@ -2853,7 +2875,7 @@ export function start(data: Shown<Work>) {
     nav.add(land.walks);
     renderer.shadowMap.needsUpdate = true;
     onFar();
-  })().catch((e) => console.error("Ouranos: the second land is missing", e));
+  })().finally(() => { settleDown(4000); settleDown(15000); }).catch((e) => console.error("Ouranos: the second land is missing", e));
   /** The second land has arrived: put it on the map. */
   function onFar() {
     hud.add([
@@ -2900,7 +2922,7 @@ export function start(data: Shown<Work>) {
   const intro = document.getElementById("intro")!;
   let started = false;
   enter.addEventListener("click", () => {
-    started = true;
+    started = true; if (touch) watch();
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);
@@ -3077,7 +3099,7 @@ export function start(data: Shown<Work>) {
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;
       },
-      tick(dt: number, show = true) { live(dt); place(40, dt); if (show) draw(); },
+      tick(dt: number, show = true) { live(dt); place(40, dt); walls.update(camera.position, performance.now() / 1000); if (show) draw(); },
       info: () => ({ ...renderer.info.render }),
       // what the last frame spent its triangles on, heaviest first
       heavy(n = 14) {
@@ -3090,6 +3112,18 @@ export function start(data: Shown<Work>) {
         });
         const sum = new Map<string, number>(); for (const [k, v] of out) { const key = k.replace(/ x\d+ @.*/, (t) => (v > 3e4 ? t : "")); sum.set(key, (sum.get(key) ?? 0) + v); }
         return [...sum].sort((a, b) => b[1] - a[1]).slice(0, n);
+      },
+      /** What fills the memory: every picture and shape in the scene, in megabytes, heaviest first. */
+      weigh(n = 30) {
+        const seen = new Set<object>(), out: [string, number][] = [];
+        scene.traverse((ob) => {
+          const m = ob as THREE.InstancedMesh; if (!m.isMesh) return; let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area || q.name;
+          let b = 0; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index, m.isInstancedMesh ? m.instanceMatrix : null, m.isInstancedMesh ? m.instanceColor : null]) { const d = a && ((a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute; if (d && !seen.has(d)) { seen.add(d); b += d.array.byteLength; } }
+          out.push([`shape ${area} ${m.name} ${(m.material as THREE.Material).name ?? ""}`, b / 1048576]);
+          for (const mat of [m.material].flat()) for (const t of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (t?.isTexture && !seen.has(t.source)) { seen.add(t.source); const i = t.image ?? {}; out.push([`picture ${String(i.src ?? "drawn here").split("/").pop()} ${i.width}x${i.height}`, ((i.width ?? 0) * (i.height ?? 0) * 4 * 1.33) / 1048576]); }
+        });
+        const sum = new Map<string, number>(); for (const [k, v] of out) sum.set(k, (sum.get(k) ?? 0) + v);
+        return [...sum].sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `${v.toFixed(1)} ${k}`);
       },
       bake: () => exportForBake(scene, PLANTED),
       render(o: { x?: number; z?: number; y?: number; yaw?: number; pitch?: number; t?: number; lookWorm?: boolean; lookHead?: boolean; fov?: number; near?: number[]; noClouds?: boolean; keepShadow?: boolean; at?: [number, number, number]; to?: [number, number, number] }) {
@@ -3120,11 +3154,16 @@ export function start(data: Shown<Work>) {
   const clock = new THREE.Clock();
   let t = 40;
   let lastPick = 0;
-  let lastEnv = -100;
+  let lastEnv = -100, saveAt = 0, still = 0;
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(0.05, clock.getDelta());
+    const gone = clock.getDelta(), dt = Math.min(0.05, gone), now = performance.now();
     t += dt;
     live(dt);
+    pace.frame(gone * 1000, now, started && !!far && !near.away && !busy() && !document.hidden);
+    if (now > saveAt) { saveAt = now + 2000; savePos(); } // a phone that closes the page gives no warning
+    walls.update(camera.position, now / 1000);
+    // while a phone's screen is covered by the book or the map, the island behind it keeps still, and the phone is free for the pages
+    if (!busy()) still = 0; else if (lean && (still += dt) > 0.6 && !renderer.shadowMap.needsUpdate) return;
     if (!started) yaw += dt * 0.03; // slow turn behind the intro
     place(t, dt);
     foliageTime.value = t;
