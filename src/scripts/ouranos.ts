@@ -26,7 +26,7 @@ import type { Shown } from "./ouranos/chosen";
 import { makeVoice } from "./voice";
 import { makeNav, type P2 } from "./ouranos/nav";
 import { makeCloseLook } from "./ouranos/closelook";
-import { walkOrder } from "./ouranos/walk-order";
+import { tourStops, walkOrder } from "./ouranos/walk-order";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
 import { loadMeshes, plantScanned, shadowOnly } from "./ouranos/scanned";
@@ -2637,10 +2637,13 @@ export function start(data: Shown<Work>) {
     ...[-1, 1].flatMap((sx) => [...ring(sx * THOLOS.x, THOLOS.z, 3.75, 16), ...ring(sx * THOLOS.x, THOLOS.z, 1.7, 8, Math.PI / 8), ...ring(sx * THOLOS.x, THOLOS.z, 4.9, 16)]),
   ], segs, circs, walkH, edge);
 
-  /* moving from painting to painting, in the order they hang: Next, Previous and the tour all go this way */
+  /* moving from painting to painting, in the order they hang: Next and Previous pass every one, the tour stops at a few */
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
-  const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()) })), { x: HALL_X, z: HALL_Z, l: HALL_L, w: HALL_W });
+  const HALLS = { x: HALL_X, z: HALL_Z, l: HALL_L, w: HALL_W };
+  const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()), facing: f.getWorldDirection(new THREE.Vector3()) })), HALLS);
+  const forSale = (o: (typeof order)[number]) => +((o.f.userData.work as Work).status === "available"), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
+  const highlights = tourStops(order, HALLS, (a, b) => forSale(b) - forSale(a) || size(b) - size(a));
   let tour: { stops: THREE.Mesh[]; at: number } | null = null;
   const DWELL = 9;
   function onward(by: number) {
@@ -2658,9 +2661,11 @@ export function start(data: Shown<Work>) {
     if (tour || !started) return;
     hud.shut();
     opening?.own();
-    const stops = order.map((o) => o.f);
+    const stops = highlights.map((o) => o.f);
     count.add("tours");
-    tour = { stops, at: Math.max(0, near.face ? stops.indexOf(near.face) : 0) };
+    // from a painting, the tour begins there or at its next stop further along
+    const here = order.findIndex((o) => o.f === near.face);
+    tour = { stops, at: Math.max(0, highlights.findIndex((o) => order.indexOf(o) >= here)) };
     near.go(stops[tour.at]);
   }
 
@@ -2902,7 +2907,7 @@ export function start(data: Shown<Work>) {
       route: (a: P2, b: P2) => nav.route(a, b),
       islands: () => nav.islands(), near: (x: number, z: number, r = 4) => circs.filter((c) => Math.hypot(c.x - x, c.z - z) < r + c.r), free: (x: number, z: number) => [nav.free(x, z), +walkH(x, z).toFixed(2)],
       patch: () => patches.slice(0, 8),
-      stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))) }),
+      stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above

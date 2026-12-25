@@ -20,3 +20,28 @@ export function walkOrder<T extends { at: Spot }>(hung: T[], halls: Halls): T[] 
     .sort((a, b) => { const i = a.k.findIndex((v, n) => v !== b.k[n]); return i < 0 ? 0 : a.k[i] - b.k[i]; })
     .map(({ o }) => o);
 }
+
+const ROOM = 7.625; // from one arch of a hall to the next
+/**
+ * The guided tour: a few of those paintings, in the same order, spread evenly so the walk never skips far or turns back.
+ * One from each side of every hall room, one on each far wall, every third in the rotunda, and the chapel.
+ * `facing` is the way a painting looks; those only seen by turning round on the way are left to visitors on their own.
+ */
+export function tourStops<T extends { at: Spot; facing: Spot }>(order: T[], halls: Halls, better: (a: T, b: T) => number): T[] {
+  const stretches = new Map<string, T[]>();
+  let round = 0;
+  for (const o of order) {
+    const { x, z } = o.at, deep = Math.abs(x) - halls.x, across = (z - halls.z) * Math.sign(x);
+    let key: string;
+    if (deep < -1 || Math.abs(across) > halls.w / 2 + 0.1) key = z < CHAPEL_Z ? "chapel" : `rotunda ${Math.floor(round++ / 3)}`;
+    else if (deep > halls.l - 0.5 && Math.abs(across) < 1) key = `end ${x > 0}`;
+    else {
+      const walking = across < 0 ? 1 : -1; // in on the left, back on the right
+      if (o.facing.x * Math.sign(x) * walking > 0.5) continue;
+      key = `${x > 0} ${across < 0} ${Math.floor((deep + 0.3) / ROOM)}`;
+    }
+    stretches.set(key, [...(stretches.get(key) ?? []), o]);
+  }
+  const best = new Set([...stretches.values()].map((set) => [...set].sort(better)[0]));
+  return order.filter((o) => best.has(o));
+}

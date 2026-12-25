@@ -17,7 +17,7 @@ const spots = { arrival: [0, 56], court: [0, 37], rotunda: [0, 6], eastEnd: [42,
 console.log("no way:", await p.evaluate((s) => { const k = Object.keys(s), bad = []; for (const a of k) for (const c of k) if (a < c) { const r = window.__ouranos.route(s[a], s[c]); if (!r) bad.push(a + " > " + c); } return bad; }, spots));
 console.log("cut off:", JSON.stringify((await p.evaluate(() => window.__ouranos.islands())).slice(1).map((s) => s.map((q) => q.map((v) => +v.toFixed(1))))));
 const stops = await p.evaluate(() => window.__ouranos.stops());
-console.log("works", stops.all.length);
+console.log("works", stops.all.length, "tour", stops.tour.length);
 // neighbours in the order should be neighbours on the wall: anything further apart than this is a walk to another place
 console.log("apart:", stops.at.slice(1).map((q, i) => [Math.hypot(q[0] - stops.at[i][0], q[2] - stops.at[i][2]), stops.all[i], stops.all[i + 1]]).filter(([d]) => d > 5).map(([d, a, c]) => `${d.toFixed(1)} m ${a} > ${c}`).join("\n       "));
 // every step of the tour, then next all the way round: where it lands, how long it takes, how fast it turns
@@ -34,7 +34,7 @@ const run = (kind, n) => p.evaluate(([kind, n]) => {
 }, [kind, n]);
 const show = (r) => r.map((x) => x.join("  ")).join("\n");
 if (process.argv[2] === "ways") { await b.close(); process.exit(); }
-if (process.argv[2] !== "all") console.log(show(await run("tour", stops.all.length)));
+if (process.argv[2] !== "all") console.log(show(await run("tour", stops.tour.length)));
 else console.log(show(await run("all", stops.all.length)));
 await p.evaluate(() => window.__ouranos.tick(0.05, true)); await p.screenshot({ path: `/tmp/o/nav-${mob ? "m" : "d"}.jpg`, type: "jpeg", quality: 80 });
 console.log("errors", errs); await b.close();
