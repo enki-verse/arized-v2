@@ -8,8 +8,9 @@ import { farGround } from "./far-map";
 import { FAR_GROUND, groundLit } from "./baked";
 import { fallSkin, type Mirror, sheet, waterSkin } from "./flow";
 import { PAVILION, SHELTERS, STATUE, TELESCOPE } from "./garden-map";
+import type { P2 } from "./bridges";
 import type { Kit } from "./kit";
-import { roofMat } from "./library";
+import { pointed, roofMat } from "./library";
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 const turned = (pts: [number, number][], n: number) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), n);
@@ -25,39 +26,51 @@ function tiles(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Ve
 export function makeShelters(to: THREE.Object3D, kit: Kit, mirror: Mirror, shapes: Map<string, THREE.BufferGeometry>) {
   const { mats, nm, fancy } = kit, V = THREE.Vector3, all = new THREE.Group(); all.userData.area = "garden"; to.add(all);
   const timber = nm("timber", new THREE.MeshStandardMaterial({ map: kit.scan("old_planks_02_col", true), color: new THREE.Color(1.9, 1.75, 1.6), roughness: 0.9 })), roof = roofMat(kit);
-  const teal = kit.surface(nm("teal", new THREE.MeshStandardMaterial({ color: 0x7199a6, roughness: 0.95 })), "plaster");
+  const plum = kit.surface(nm("plum", new THREE.MeshStandardMaterial({ color: 0x6b5a7c, roughness: 0.95 })), "plaster"), teal = kit.surface(nm("teal", new THREE.MeshStandardMaterial({ color: 0x7199a6, roughness: 0.95 })), "plaster");
   const wall = (g: THREE.Object3D, lx: number, lz: number, bx: number, bz: number, r: number) => { const a = new V(lx, 0, lz).applyMatrix4(g.matrixWorld), b = new V(bx, 0, bz).applyMatrix4(g.matrixWorld); kit.segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r }); };
   const post = (g: THREE.Object3D, x: number, y: number, z: number, h: number, r: number) => { const c = new THREE.Mesh(turned([[r * 1.5, 0], [r * 1.5, 0.07], [r * 1.2, 0.1], [r * 1.28, 0.15], [r, 0.2], [r * 0.98, h * 0.4], [r * 0.84, h - 0.2], [r * 1.0, h - 0.17], [r * 1.02, h - 0.13], [r * 1.5, h - 0.07], [r * 1.5, h]], fancy ? 24 : 14), mats.stone); c.position.set(x, y, z); g.add(c); const p = new V(x, 0, z).applyMatrix4(g.matrixWorld); kit.circs.push({ x: p.x, z: p.z, r: r * 1.4 }); };
 
-  /** A painted field with a narrow stone edge, behind a picture. */
-  const field = (g: THREE.Object3D, w: number, h: number, m: THREE.Material, z: number, way = 1) => { const y = 1.55, put = (a: number, b: number, d: number, k: THREE.Material, x: number, v: number) => { const q = new THREE.Mesh(box(a, b, d), k); q.position.set(x, v, z + way * d * 0.5); g.add(q); }; put(w, h, 0.012, m, 0, y); for (const e of [-1, 1]) { put(0.06, h + 0.12, 0.04, mats.stone, e * (w / 2 + 0.03), y); put(w, 0.06, 0.04, mats.stone, 0, y + e * (h / 2 + 0.03)); } };
+  const rose = nm("rosestone", new THREE.MeshStandardMaterial({ color: 0xb4604c, roughness: 0.85 })), put = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, turn = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.y = turn; g.add(q); return q; };
+  const curveOf = (pts: P2[], z: number) => { const c = new THREE.CurvePath<THREE.Vector3>(); for (let k = 0; k + 1 < pts.length; k++) c.add(new THREE.LineCurve3(new V(...pts[k], z), new V(...pts[k + 1], z))); return c; };
+  /** A moulding along an arch. */
+  const cord = (g: THREE.Object3D, pts: P2[], z: number, r: number, m: THREE.Material) => put(g, new THREE.TubeGeometry(curveOf(pts, z), fancy ? 64 : 36, r, fancy ? 8 : 6), m);
+  /** Where a picture hangs: a pointed panel no larger than suits it, painted, with a moulding round it. `pw`, `ph`: the picture's size. */
+  const panel = (g: THREE.Object3D, pw: number, ph: number, m: THREE.Material, z: number, way = 1) => {
+    const w = pw + 0.44, spring = 1.56 + ph / 2 - 0.06, sill = 1.56 - ph / 2 - 0.34, a = pointed(w, sill, spring, spring + w * 0.6), f = new THREE.Shape(a.map(([x, y]) => new THREE.Vector2(x, y)));
+    const q = put(g, new THREE.ExtrudeGeometry(f, { depth: 0.012, bevelEnabled: false }), m, 0, 0, way > 0 ? z : z - 0.012); q.castShadow = false;
+    cord(g, a, z + way * 0.012, 0.036, rose); put(g, box(w + 0.2, 0.07, 0.1), mats.stone, 0, sill - 0.02, z + way * 0.04);
+  };
 
-  /* ---- the wayside shelters ---- */
-  for (const s of SHELTERS) {
-    const g = new THREE.Group(), W = s.w / 2, D = s.d / 2, H = 2.42, add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
-    g.position.set(s.x, s.y + s.up, s.z); g.rotation.y = s.turn; all.add(g); g.updateMatrixWorld(true);
-    add(box(s.w + 0.3, 0.7, s.d + 0.3), mats.stone, 0, -0.35, 0); add(box(s.w - 0.5, 0.02, s.d - 0.5), mats.marble, 0, 0.004, 0.1);
-    add(box(s.w, H, 0.28), mats.whitewash, 0, H / 2, -D + 0.14); field(g, 1.5, 1.72, teal, -D + 0.28); // the painted field behind the picture
+  /* ---- the wayside shelters: each a little domed shrine, open on three sides ---- */
+  SHELTERS.forEach((s, n) => {
+    const g = new THREE.Group(), W = s.w / 2, D = s.d / 2, H = 2.86, T = 0.24, tint = [teal, plum, teal, plum, teal][n]; g.position.set(s.x, s.y + s.up, s.z); g.rotation.y = s.turn; all.add(g); g.updateMatrixWorld(true);
+    put(g, box(s.w + 0.36, 0.7, s.d + 0.36), mats.stone, 0, -0.35); put(g, box(s.w - 2 * T, 0.02, s.d - T), mats.marble, 0, 0.004, 0.06); put(g, new THREE.CylinderGeometry(0.62, 0.62, 0.02, 8, 1).rotateY(Math.PI / 8), rose, 0, 0.008, 0.08); put(g, new THREE.CylinderGeometry(0.55, 0.55, 0.02, 8, 1).rotateY(Math.PI / 8), mats.marble, 0, 0.012, 0.08);
+    /** A wall with an arch left out of it, down to `sill`. */
+    const arched = (wide: number, a: P2[], sill: number) => { const q = new THREE.Shape(); q.moveTo(-wide / 2, 0); q.lineTo(-wide / 2, H); q.lineTo(wide / 2, H); q.lineTo(wide / 2, 0); if (sill > 0) { const hole = new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))); q.holes.push(hole); } else [...a].reverse().forEach(([x, y]) => q.lineTo(x, y)); q.closePath(); return new THREE.ExtrudeGeometry(q, { depth: T, bevelEnabled: false }).translate(0, 0, -T / 2); };
+    { const blind = pointed(1.5, 0.5, 1.62, 2.4); cord(g, blind, -D, 0.036, rose); put(g, box(1.78, 0.07, 0.12), mats.stone, 0, 0.48, -D); } // the arch again on its back, for whoever comes from behind
+    for (const e of [-1, 1]) { put(g, box(0.05, 0.26, s.d + 0.08), mats.stone, e * (W + 0.015), 0.13, 0); put(g, box(0.05, 0.06, s.d + 0.06), mats.stone, e * (W + 0.01), H - 0.32, 0); for (const f of [-1, 1]) for (const k of [0, 1]) put(g, k ? box(0.05, H - 0.32, 0.2) : box(0.2, H - 0.32, 0.05), mats.whitewash, e * (W - (k ? -0.01 : 0.085)), (H - 0.32) / 2, f * (D - (k ? 0.085 : -0.01))); }
+    put(g, box(s.w + 0.08, 0.26, 0.05), mats.stone, 0, 0.13, -D - 0.015); for (const e of [-1, 1]) put(g, box(s.w + 0.06, 0.06, 0.05), mats.stone, 0, H - 0.32, e * (D + 0.01));
+    put(g, box(s.w, H, T), mats.whitewash, 0, H / 2, -D + T / 2); panel(g, ...s.pane, tint, -D + T);
+    const front = pointed(1.72, 0, 1.62, 2.52), flank = pointed(1.0, 0.5, 1.62, 2.24), zf = D - T / 2;
+    put(g, arched(s.w, front, 0), mats.whitewash, 0, 0, zf); for (const e of [-1, 1]) cord(g, pointed(1.84, 0, 1.62, 2.6), zf + e * T * 0.5, e > 0 ? 0.05 : 0.036, rose);
     for (const e of [-1, 1]) {
-      add(box(0.2, H, 0.8), mats.whitewash, e * (W - 0.1), H / 2, -D + 0.6); add(box(0.3, 0.09, 0.9), mats.stone, e * (W - 0.1), H + 0.045, -D + 0.62);
-      post(g, e * (W - 0.14), 0, D - 0.16, H + 0.02, 0.095);
-      add(box(0.15, 0.17, s.d + 0.5), timber, e * (W - 0.14), H + 0.13, 0.04);
-      wall(g, e * (W - 0.1), -D + 0.1, e * (W - 0.1), -D + 0.95, 0.14);
+      const o = new THREE.Group(); o.rotation.y = (e * Math.PI) / 2; g.add(o); put(o, arched(s.d - 2 * T, flank, 0.5), mats.whitewash, 0, 0, W - T / 2); cord(o, pointed(1.09, 0.52, 1.62, 2.3), W, 0.036, rose); put(o, box(1.24, 0.08, T + 0.16), mats.stone, 0, 0.5, W - T / 2 + 0.01);
+      put(g, turned([[0.1, 0], [0.1, 0.1], [0.072, 0.13], [0.078, 0.18], [0.056, 0.22], [0.052, 1.44], [0.07, 1.47], [0.058, 1.5], [0.105, 1.6], [0.105, 1.66], [0, 1.66]], fancy ? 18 : 12), mats.stone, e * 0.92, 0, D + 0.05); // a slender shaft on either side of the way in
+      wall(g, e * (W - T / 2), -D, e * (W - T / 2), D, 0.15); wall(g, e * (W - T / 2), D - T / 2, e * 0.98, D - T / 2, 0.16);
     }
-    wall(g, -W, -D + 0.14, W, -D + 0.14, 0.18);
-    add(box(s.w + 0.1, 0.17, 0.15), timber, 0, H + 0.13, D - 0.16);
-    // the gable: a king post and rafters in front, plaster behind
-    const top = 0.78, y0 = H + 0.24, over = 0.24, zf = D + 0.3, zb = -D - 0.16, eave = W + over, drop = -over * (top / W);
-    { const p = new THREE.Shape(); p.moveTo(-W, 0); p.lineTo(W, 0); p.lineTo(0, top - 0.05); p.closePath(); add(new THREE.ExtrudeGeometry(p, { depth: 0.24, bevelEnabled: false }), mats.whitewash, 0, H + 0.02, -D + 0.02); }
-    for (const z of [D - 0.16, zf - 0.06]) { for (const e of [-1, 1]) g.add(new THREE.Mesh(beam(new V(e * eave, y0 + drop - 0.07, z), new V(0, y0 + top - 0.07, z), 0.08, 0.13), timber)); if (z < D) add(box(0.09, top, 0.09), timber, 0, y0 + top / 2 - 0.1, z); }
-    for (let i = 1; i < 5; i++) for (const e of [-1, 1]) { const z = zb + ((zf - zb) * i) / 5.4; g.add(new THREE.Mesh(beam(new V(e * eave, y0 + drop - 0.05, z), new V(0, y0 + top - 0.05, z), 0.07, 0.09), timber)); }
-    for (const e of [-1, 1]) { // tiles above boards
-      const lo = new V(e * eave, y0 + drop, 0), hi = new V(0, y0 + top, 0), at = (q: THREE.Vector3, z: number, up: number) => new V(q.x, q.y + up, z), z1 = e > 0 ? zf : zb, z2 = e > 0 ? zb : zf;
-      add(tiles(at(lo, z1, 0.09), at(lo, z2, 0.09), at(hi, z2, 0.09), at(hi, z1, 0.09)), roof); add(tiles(at(lo, z2, 0), at(lo, z1, 0), at(hi, z1, 0), at(hi, z2, 0)), timber);
-      g.add(new THREE.Mesh(beam(at(lo, zf, 0.045), at(hi, zf, 0.045), 0.05, 0.11), timber), new THREE.Mesh(beam(at(lo, zb, 0.045), at(hi, zb, 0.045), 0.05, 0.11), timber)); add(box(0.05, 0.1, zf - zb), timber, lo.x, lo.y + 0.045, (zf + zb) / 2);
-    }
-    const ridge = add(new THREE.CylinderGeometry(0.1, 0.1, zf - zb + 0.04, 10).rotateX(Math.PI / 2), nm("rosestone", new THREE.MeshStandardMaterial({ color: 0xb4715c, roughness: 0.6 })), 0, y0 + top + 0.06, (zf + zb) / 2); ridge.scale.y = 0.8;
-  }
+    wall(g, -W, -D + 0.1, W, -D + 0.1, 0.18);
+    // a cornice with a round opening, and the dome upon it
+    const slab = (over: number, h: number, y: number, m: THREE.Material) => { const q = new THREE.Shape(), a = W + over, b = D + over; q.moveTo(-a, -b); q.lineTo(a, -b); q.lineTo(a, b); q.lineTo(-a, b); q.closePath(); const c = new THREE.Path(); c.absarc(0, 0, 0.84, 0, Math.PI * 2, true); q.holes.push(c); put(g, new THREE.ExtrudeGeometry(q, { depth: h, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2), m, 0, y); };
+    slab(0.06, 0.09, H - 0.01, mats.stone); slab(0.13, 0.1, H + 0.08, mats.marble); slab(0.02, 0.1, H + 0.18, mats.whitewash);
+    const y0 = H + 0.27, R = 1.0, tall = 1.08, seg = fancy ? 48 : 28, prof = (r: number, k: number): P2[] => Array.from({ length: 15 }, (_, i) => { const t = i / 14; return [r * Math.cos((t * Math.PI) / 2) ** 0.86 * (1 + 0.05 * Math.sin(t * Math.PI)), 0.24 + k * Math.sin((t * Math.PI) / 2) ** 1.12]; });
+    put(g, turned([[R + 0.03, 0], [R + 0.03, 0.18], [R + 0.08, 0.2], [R + 0.08, 0.25], [R, 0.26]], seg), mats.whitewash, 0, y0);
+    const dome = turned(prof(R, tall), seg), u = dome.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 4, u.getY(i) * 0.8); put(g, dome, roof, 0, y0);
+    for (let k = 0; k < 8; k++) { const a = ((k + 0.5) * Math.PI) / 4, c = new THREE.CatmullRomCurve3(prof(R + 0.012, tall + 0.012).slice(0, 14).map(([r, y]) => new V(Math.sin(a) * r, y, Math.cos(a) * r))); put(g, new THREE.TubeGeometry(c, 14, 0.028, 5), mats.stone, 0, y0); }
+    put(g, turned([[0.13, 0], [0.13, 0.05], [0.05, 0.08], [0.045, 0.14], [0.1, 0.2], [0.115, 0.26], [0.1, 0.32], [0.035, 0.38], [0.03, 0.44], [0.05, 0.48], [0.03, 0.52], [0, 0.72]], 18), mats.gold, 0, y0 + tall + 0.2);
+    const inside = turned([[0.84, -0.1], ...prof(0.84, 0.9)], seg), idx = inside.index!; for (let i = 0; i < idx.count; i += 3) { const q = idx.getX(i); idx.setX(i, idx.getX(i + 1)); idx.setX(i + 1, q); } inside.computeVertexNormals(); put(g, inside, tint, 0, y0);
+    const stars: THREE.BufferGeometry[] = []; for (let r = 0; r < 4; r++) for (let k = 0, m = [14, 12, 9, 5][r]; k < m; k++) { const [q, y] = prof(0.835, 0.9)[2 + r * 3], a = ((k + r / 2) / m) * Math.PI * 2; stars.push(new THREE.OctahedronGeometry(0.02 + 0.008 * ((k * 5 + r) % 3), 0).translate(Math.sin(a) * q, y, Math.cos(a) * q)); } put(g, mergeGeometries(stars)!, mats.gold, 0, y0); put(g, new THREE.TorusGeometry(0.84, 0.03, 6, 40).rotateX(Math.PI / 2), mats.gold, 0, H);
+    for (const e of [-1, 1]) for (const f of [-1, 1]) put(g, turned([[0.1, 0], [0.1, 0.1], [0.06, 0.13], [0.085, 0.2], [0.085, 0.25], [0.03, 0.42], [0, 0.44]], 12), mats.stone, e * (W - 0.09), H + 0.28, f * (D - 0.09)); // at the corners
+  });
 
   /* ---- the pavilion ---- */
   {
@@ -68,7 +81,7 @@ export function makeShelters(to: THREE.Object3D, kit: Kit, mirror: Mirror, shape
       const a = (k * Math.PI) / 4, o = new THREE.Group(); o.rotation.y = a; g.add(o); o.updateMatrixWorld(true);
       post(o, Math.tan(Math.PI / 8) * A, 0, A, H, 0.13); // a column at each corner
       add(o, box(side + 0.16, 0.3, 0.34), mats.stone, 0, H + 0.15, A); add(o, box(side + 0.3, 0.1, 0.52), mats.marble, 0, H + 0.35, A + 0.03);
-      if (P.walls.includes(k)) { add(o, box(side - 0.2, H - 0.12, 0.2), mats.whitewash, 0, (H - 0.12) / 2, A - 0.02); field(o, 1.36, 1.62, teal, A - 0.12, -1); wall(o, -side / 2, A, side / 2, A, 0.16); }
+      if (P.walls.includes(k)) { add(o, box(side - 0.2, H - 0.12, 0.2), mats.whitewash, 0, (H - 0.12) / 2, A - 0.02); panel(o, 0.61, 0.76, teal, A - 0.12, -1); wall(o, -side / 2, A, side / 2, A, 0.16); }
       const lo = P.r + 0.32, y0 = H + 0.38, y1 = y0 + 1.5, t = Math.tan(Math.PI / 8), lid = 0.34; // a low roof with a round opening for the light
       add(o, tiles(new V(-lo * t, y0, lo), new V(lo * t, y0, lo), new V(lid * t, y1, lid), new V(-lid * t, y1, lid)), roof); add(o, tiles(new V(lo * t, y0 - 0.07, lo), new V(-lo * t, y0 - 0.07, lo), new V(-lid * t, y1 - 0.07, lid), new V(lid * t, y1 - 0.07, lid)), timber);
       add(o, box(2 * lo * t, 0.12, 0.05), timber, 0, y0 - 0.03, lo); o.add(new THREE.Mesh(beam(new V(lo * t, y0 + 0.03, lo), new V(lid * t, y1 + 0.03, lid), 0.13, 0.1), mats.stone), new THREE.Mesh(beam(new V(A * t, H + 0.42, A), new V(lid * t, y1 - 0.12, lid), 0.09, 0.13), timber));

@@ -30,7 +30,7 @@ type Pt = [number, number];
 type Pt3 = [number, number, number];
 /** The ideas on the Philosophy page, one to each point of the star. */
 /** A pointed arch as points, from the bottom left over the tip to the bottom right. */
-function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
+export function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
   const a = w / 2, h = tip - spring, R = (a * a + h * h) / (2 * a), end = Math.asin(h / R), left: Pt[] = [[-a, sill]];
   for (let i = 0; i <= n; i++) { const t = (i / n) * end; left.push([-a + R - Math.cos(t) * R, spring + Math.sin(t) * R]); }
   return [...left, ...left.slice(0, -1).reverse().map(([x, y]) => [-x, y] as Pt)];
@@ -217,12 +217,18 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     for (let i = 0; i < 3; i++) put(o, box(4.4 + i * 0.5, F - i * 0.15 + 1.2, 0.42), mats.marble, 0, (F - i * 0.15 - 1.2) / 2 - 0.02 - (i ? 0 : 0.0), porchOut + 0.2 + i * 0.4);
     put(o, new THREE.TorusGeometry(0.52, 0.07, 10, 40), mats.stone, 0, 6.35, porchOut + 0.02); put(o, new THREE.CircleGeometry(0.5, 40), mats.gold, 0, 6.35, porchOut + 0.015);
     put(o, new THREE.SphereGeometry(0.2, 24, 16), mats.gold, 0, 8.45, porchOut - 0.27);
-    // the doors stand open, folded back against the wall
+    // the doors stand open, folded back against the wall: boards in a frame, long hinges, studs and a ring
     for (const e of [-1, 1]) {
-      const l = new THREE.Shape(); pointed(D.w - 0.06, 0, D.spring - F, D.tip - F - 0.04).filter(([x]) => x * -e >= -1e-6).forEach(([x, y]) => l.lineTo(x + (e * D.w) / 2, y)); l.closePath();
-      const d = new THREE.Group(); d.position.set((e * (D.w + 0.45)) / 2, F + 0.02, IN - 0.1); d.rotation.y = -e * (Math.PI - 0.25); s.add(d);
-      put(d, new THREE.ExtrudeGeometry(l, { depth: 0.09, bevelEnabled: false }), walnut);
-      for (const y of [0.5, 1.6, 2.7]) put(d, box(1.08, 0.12, 0.13), brass, -e * 0.6, y, 0.045);
+      const half = D.w / 2 - 0.03, d = new THREE.Group(); d.position.set(e * (D.w / 2 + 0.29), F + 0.02, IN - 0.05); d.rotation.y = e * 0.13; s.add(d); // from the hinge outwards; the tall edge, where the two meet, lies farthest from the way in
+      const top = (x: number) => { const a = pointed(2 * half, 0, D.spring - F, D.tip - F - 0.04, 24).slice(0, 26), u = -half + x; for (let i = 0; i + 1 < a.length; i++) if (u >= a[i][0] && u <= a[i + 1][0] && a[i + 1][0] > a[i][0]) return a[i][1] + ((a[i + 1][1] - a[i][1]) * (u - a[i][0])) / (a[i + 1][0] - a[i][0]); return a[a.length - 1][1]; };
+      const leaf = (x0: number, x1: number, y0: number, cut: number, z0: number, z1: number, m: THREE.Material) => { const l = new THREE.Shape(); l.moveTo(e * x0, y0); for (let i = 0; i <= 8; i++) { const x = x0 + ((x1 - x0) * i) / 8; l.lineTo(e * x, top(x) - cut); } l.lineTo(e * x1, y0); l.closePath(); put(d, new THREE.ExtrudeGeometry(l, { depth: z1 - z0, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }), m, 0, 0, z0); };
+      for (let k = 0; k < 6; k++) leaf(0.01 + (k * half) / 6 + 0.008, ((k + 1) * half) / 6, 0.02, 0.05, -0.09, -0.04, walnut); // six upright boards
+      for (const [y, h] of [[0.02, 0.24], [1.28, 0.16], [2.5, 0.16]]) put(d, box(half - 0.02, h, 0.05), walnut, (e * half) / 2, y + h / 2, -0.115); // rails
+      leaf(0.0, 0.13, 0.02, 0.0, -0.145, -0.03, walnut); leaf(half - 0.12, half, 0.02, 0.0, -0.145, -0.03, walnut);
+      { const n = 16, l = new THREE.Shape(); for (let i = 0; i <= n; i++) { const x = (half * i) / n; l[i ? "lineTo" : "moveTo"](e * x, top(x)); } for (let i = n; i >= 0; i--) { const x = (half * i) / n; l.lineTo(e * x, top(x) - 0.13 - 0.05 * (1 - i / n)); } l.closePath(); put(d, new THREE.ExtrudeGeometry(l, { depth: 0.105, bevelEnabled: false }), walnut, 0, 0, -0.14); } // the arch of its frame
+      for (const y of [0.7, 2.05]) { const c = new THREE.CatmullRomCurve3([[0.0, 0], [0.5, 0], [0.86, 0.02], [0.98, 0.1], [0.9, 0.17], [0.82, 0.12]].map(([x, v]) => new THREE.Vector3(e * x, y + v, -0.1))); for (const f of [1, -1]) { const m = put(d, new THREE.TubeGeometry(c, 26, 0.02, 6), brass); m.scale.y = f; m.position.y = f < 0 ? 2 * y : 0; } put(d, box(0.7, 0.075, 0.02), brass, e * 0.36, y, -0.1); for (const x of [0.2, 0.42, 0.62]) put(d, new THREE.SphereGeometry(0.02, 8, 6), brass, e * x, y, -0.113); }
+      put(d, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16).rotateX(Math.PI / 2), brass, e * (half - 0.06), 1.36, -0.155); put(d, new THREE.TorusGeometry(0.075, 0.012, 8, 24), brass, e * (half - 0.06), 1.28, -0.172);
+      for (const y of [0.7, 2.05]) put(d, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 10), brass, 0, y, -0.05); // the pins they turn on
     }
     const w = (a: number, b: number) => kit.segs.push({ ax: X + a, az: Z + OUT - 0.45, bx: X + b, bz: Z + OUT - 0.45, r: 0.5 }); w(-W_OUT / 2, -1.85); w(1.85, W_OUT / 2);
   }

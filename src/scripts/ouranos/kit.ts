@@ -1,6 +1,7 @@
 /* What the first island lends to whatever is built later: its materials, its plants and the way it lays stone. */
 import type * as THREE from "three";
 import type { Ground } from "./baked";
+import type { Edge } from "./mason";
 
 type Height = (x: number, z: number) => number;
 export type Kit = {
@@ -22,9 +23,9 @@ export type Kit = {
   pierced: (ri: number, ro: number, h: number, n: number, w: number, wh: number, y0: number) => { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry };
   arched: (w: number, h: number, depth: number, ow: number, oh: number, band?: number) => THREE.BufferGeometry;
   wallWith: (w: number, h: number, thick: number, holes: [number, number, number, number][]) => THREE.BufferGeometry;
-  mason: (height: Height, rnd: () => number, skip: (x: number, z: number) => boolean) => {
+  mason: (height: Height, rnd: () => number, skip: (x: number, z: number) => boolean, edges?: Edge[]) => {
     SW: number; SD: number; ms: THREE.Matrix4[]; cs: THREE.Color[]; cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] };
-    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
+    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number, fill?: boolean) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
   };
   paving: (ms: THREE.Matrix4[], cs: THREE.Color[], cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] }, on?: Ground) => THREE.Mesh[];
   /** Sow grass over a field a little in each frame; the answer thins it as the visitor moves. */

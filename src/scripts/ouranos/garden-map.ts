@@ -10,7 +10,7 @@ const HILL = { x: -50, z: -200 }; // the house (house-map.ts)
 
 /* ---------- the stream ---------- */
 /** From the pond's south shore, under the paved walk and over the rim. */
-export const STREAM: { p: P2; y: number }[] = [{ p: [38.6, -188.2], y: 3.945 }, { p: [37.2, -185.6], y: 3.94 }, { p: [35.6, -183], y: 3.92 }, { p: [34.4, -180.4], y: 3.88 }, { p: [33.9, -177.8], y: 3.83 }, { p: [34.1, -175.2], y: 3.78 }, { p: [34.5, -172.4], y: 3.7 }];
+export const STREAM: { p: P2; y: number }[] = [{ p: [38.6, -188.2], y: 3.945 }, { p: [37.2, -185.6], y: 3.94 }, { p: [35.6, -183], y: 3.92 }, { p: [34.4, -180.4], y: 3.88 }, { p: [33.9, -177.8], y: 3.83 }, { p: [33.95, -175.4], y: 3.78 }, { p: [33.5, -173.4], y: 3.73 }, { p: [32.4, -171.9], y: 3.66 }];
 export const STREAM_HALF = 0.95;
 /** Metres from the middle of the stream, and how high its water stands there. */
 export function byStream(x: number, z: number): [off: number, y: number] {
@@ -19,9 +19,12 @@ export function byStream(x: number, z: number): [off: number, y: number] {
   for (let i = 0; i + 1 < STREAM.length; i++) { const a = STREAM[i], b = STREAM[i + 1], ux = b.p[0] - a.p[0], uz = b.p[1] - a.p[1], t = Math.min(1, Math.max(0, ((x - a.p[0]) * ux + (z - a.p[1]) * uz) / (ux * ux + uz * uz))), q = Math.hypot(x - a.p[0] - ux * t, z - a.p[1] - uz * t); if (q < d) { d = q; y = a.y + (b.y - a.y) * t; } }
   return [d, y];
 }
-/** Three long stones carry the walk across it: the middle, the way along the walk, half its length and half its width, and its top. */
-export const SLABS = { x: 34.95, z: -181.55, turn: Math.PI / 2 + 0.02, long: 1.9, half: 1.25, y: 4.24 };
-export const onSlabs = (x: number, z: number, pad = 0) => { const u = x - SLABS.x, v = z - SLABS.z, n = Math.sin(SLABS.turn), c = Math.cos(SLABS.turn); return Math.abs(u * n + v * c) < SLABS.long + pad && Math.abs(u * c - v * n) < SLABS.half + pad; };
+/** A small arched bridge carries the walk across it: its middle, the way along the walk, half its length and half its width, its top at either end, and how much it rises between. */
+export const SPAN = { x: 34.95, z: -181.77, turn: Math.PI / 2 + 0.105, long: 2.2, half: 1.34, y: 4.2, rise: 0.36 };
+/** Where a point lies on it: metres along the walk from its middle, and to the side. */
+export const onSpan = (x: number, z: number): P2 => { const u = x - SPAN.x, v = z - SPAN.z, n = Math.sin(SPAN.turn), c = Math.cos(SPAN.turn); return [u * n + v * c, u * c - v * n]; };
+/** How high its walk is, so far from the middle. */
+export const spanTop = (v: number) => SPAN.y + SPAN.rise * (1 - (v / SPAN.long) ** 2);
 
 /* ---------- five ponds down the hill ---------- */
 /** Straight down the slope from the house, and square to that. */
@@ -81,15 +84,17 @@ export function offHedge(x: number, z: number) {
 }
 
 /* ---------- shelters and the pavilion ---------- */
+/** How large the painting is that each was built for, in metres. */
+const PANES: P2[] = [[0.66, 0.76], [0.9, 1.22], [0.41, 0.51], [0.51, 0.4], [0.4, 0.5]];
 /** Small open shelters along the paths, one painting each. `turn`: the way the painting looks; `y`: the ground there. */
-export const SHELTERS = ([[-160.4, -43.9, -0.72, 4.05], [-148.4, -91.4, -1.95, 4.35], [-52.2, -149.2, -0.12, 11.2], [-97.9, -207, -1.62, 12.4], [17.2, -182.2, -2.08, 5.75]] as const).map(([x, z, turn, y]) => ({ x, z, y, turn, w: 2.7, d: 2.1, up: 0.16 }));
+export const SHELTERS = ([[-160.4, -43.9, -0.72, 4.05], [-148.4, -91.4, -1.95, 4.35], [-52.2, -149.2, -0.12, 11.2], [-97.9, -207, -1.62, 12.4], [17.2, -182.2, -2.08, 5.75]] as const).map(([x, z, turn, y], i) => ({ x, z, y, turn, w: 2.7, d: 2.1, up: 0.16, pane: PANES[i] }));
 export const inShelter = (i: number, x: number, z: number): P2 => { const s = SHELTERS[i], u = x - s.x, v = z - s.z, c = Math.cos(s.turn), n = Math.sin(s.turn); return [u * c - v * n, u * n + v * c]; };
 /** Eight sides on the windy headland: four with a painting, four open. Its first open side looks towards `turn`. */
 export const PAVILION = { x: -183, z: -59, y: 3.85, r: 3.5, up: 0.32, turn: 0.785, walls: [3, 4, 5, 2] };
 
 /** Where each painting out here hangs: the middle of its wall at the height of the floor, and the way it faces. First the shelters, then the pavilion. */
 export const OUTSIDE = [
-  ...SHELTERS.map((s) => { const v = -s.d / 2 + 0.3; return { x: s.x + Math.sin(s.turn) * v, z: s.z + Math.cos(s.turn) * v, y: s.y + s.up, turn: s.turn, wide: 1.9 }; }),
+  ...SHELTERS.map((s) => { const v = -s.d / 2 + 0.265; return { x: s.x + Math.sin(s.turn) * v, z: s.z + Math.cos(s.turn) * v, y: s.y + s.up, turn: s.turn, wide: 1.9 }; }),
   ...PAVILION.walls.map((k) => { const a = PAVILION.turn + (k * Math.PI) / 4, d = PAVILION.r - 0.65; return { x: PAVILION.x + Math.sin(a) * d, z: PAVILION.z + Math.cos(a) * d, y: PAVILION.y + PAVILION.up, turn: a + Math.PI, wide: 2 }; }),
 ];
 
@@ -119,6 +124,7 @@ export function ledge(x: number, z: number) {
 }
 /** Where no blade of grass grows: under hedges and floors, in water, on the ledges between the ponds. */
 export function covered(x: number, z: number) {
+  if (Math.abs(x - SPAN.x) < 4 && Math.abs(z - SPAN.z) < 4) { const [v, u] = onSpan(x, z); if (Math.abs(v) < SPAN.long + 0.1 && Math.abs(u) < SPAN.half + 0.42) return true; }
   if (Math.abs(x - MAZE.x) < 12 && Math.abs(z - MAZE.z) < 12 && (offHedge(x, z) < 0.12 || Math.hypot(x - MAZE.x, z - MAZE.z) < 1.65)) return true;
   if (byStream(x, z)[0] < 0.8 || Math.hypot(x - TELESCOPE.x, z - TELESCOPE.z) < TELESCOPE.r || Math.hypot(x - STATUE.x, z - STATUE.z) < 0.5 || Math.hypot(x - PAVILION.x, z - PAVILION.z) < PAVILION.r + 0.4) return true;
   if (SHELTERS.some((s, i) => { if (Math.abs(x - s.x) > 3 || Math.abs(z - s.z) > 3) return false; const [u, v] = inShelter(i, x, z); return Math.abs(u) < s.w / 2 + 0.2 && Math.abs(v) < s.d / 2 + 0.2; })) return true;

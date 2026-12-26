@@ -78,27 +78,86 @@ def wanderer(p):
     return smin(smin(d, hood, .05), face, .008)
 ochre = lambda v, n: np.array([1, .93, .84]) * (.9 + .1 * np.sin(v[:, 1:2] * 19 + np.sin(v[:, :1] * 24)))
 
-# ---- a grey heron, 0.95 m, neck drawn into an S
-HEAD = (0, .845, .135)
+# ---- a grey heron, 0.95 m, upright and watching. Its body is a soft solid; feathers, plumes, legs and toes are laid on it one by one
+def spline(pts, n):
+    """A smooth line through points (any number of values each)."""
+    q = np.array(pts, np.float32); q = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); u = np.linspace(0, len(pts) - 1, n); i = np.minimum(u.astype(int), len(pts) - 2); t = (u - i)[:, None]; a, b, c, d = q[i], q[i + 1], q[i + 2], q[i + 3]
+    return (.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)).astype(np.float32)
+def chain(p, line, flat=1.):
+    """Round a line whose fourth value is its thickness."""
+    q = p / V(flat, 1, 1); l = line / V(flat, 1, 1, 1); d = np.full(p.shape[:-1], 9., np.float32)
+    for a, b in zip(l[:-1], l[1:]): d = np.minimum(d, limb(q, a[:3], b[:3], a[3], b[3]))
+    return d * flat if flat < 1 else d
+HEAD = (0, .905, .128)
+TRUNK = spline([(0, .572, .15, .03), (0, .55, .11, .068), (0, .525, .04, .092), (0, .495, -.05, .088), (0, .462, -.14, .062), (0, .43, -.22, .034), (0, .405, -.29, .014)], 26)
+NECK = spline([(0, .56, .1, .062), (0, .6, .158, .046), (0, .652, .19, .034), (0, .705, .183, .0275), (0, .752, .15, .0245), (0, .8, .122, .023), (0, .85, .114, .022), (*HEAD, .0215)], 34)
 def heron(p):
-    q = p.copy(); q[..., 0] = np.abs(p[..., 0]); b = turned(p, (0, .53, 0), "x", -.42)
-    d = egg(b, (0, .53, -.02), (.078, .088, .2)); d = smin(d, egg(turned(q, (0, .53, 0), "x", -.42), (.055, .545, -.06), (.036, .07, .2)), .02)                # body and folded wings
-    d = smin(d, limb(p, (0, .46, -.17), (0, .405, -.3), .034, .016), .05)
-    pts = [(0, .6, .13), (0, .685, .205), (0, .765, .175), (0, .8, .105), HEAD]; r = [.05, .035, .027, .024, .022]
-    for i in range(4): d = smin(d, limb(p, pts[i], pts[i + 1], r[i], r[i + 1]), .025)
-    d = smin(d, limb(p, (0, .585, .15), (0, .49, .2), .026, .008), .03)                                        # the plumes on its breast
-    return smin(d, limb(q, (.035, .47, .015), (.038, .37, .02), .032, .014), .03)
+    q = p.copy(); q[..., 0] = np.abs(p[..., 0]); d = smin(chain(p, TRUNK, .78), chain(p, NECK, .9), .03)
+    return smin(d, limb(q, (.036, .475, .01), (.041, .345, .012), .046, .0125), .03)                    # and its feathered thighs
+SLATE, PALE, INK, SNOW = V(.17, .2, .245), V(.36, .39, .43), V(.018, .02, .028), V(.68, .67, .63)
 def grey(v, n):
-    c = np.tile([.46, .5, .56], (len(v), 1)); front = np.clip((v[:, 2] - .085) / .05, 0, 1) * np.clip((v[:, 1] - .5) / .06, 0, 1); c += (np.array([.9, .89, .86]) - c) * front[:, None]
-    dark = np.clip((-.13 - v[:, 2]) / .05, 0, 1) * np.clip((.47 - v[:, 1]) / .05, 0, 1) + np.clip((np.abs(v[:, 0]) - .06) / .02, 0, 1) * np.clip((v[:, 1] - .53) / .05, 0, 1) * np.clip((v[:, 2] - .03) / .03, 0, 1) * .8; c += (np.array([.09, .1, .13]) - c) * np.clip(dark, 0, 1)[:, None]
-    belly = np.clip((.47 - v[:, 1]) / .06, 0, 1) * np.clip((v[:, 2] + .1) / .08, 0, 1); return c + (np.array([.72, .72, .7]) - c) * belly[:, None]
+    x, y, z = v.T; c = np.tile(SLATE * 1.1, (len(v), 1)); S = lambda a, b, t: np.clip((t - a) / (b - a), 0, 1)[:, None]
+    under = S(.0, .05, .505 - y + .22 * z) * S(-.24, -.1, z); c += (SNOW * .8 - c) * under
+    neck = S(.545, .6, y) * S(.06, .1, z); c += (SNOW * (1 - .22 * S(.0, .02, NECK[np.abs(NECK[:, 1][None] - y[:, None]).argmin(1), 2] - z)) - c) * neck
+    dash = (np.abs(np.abs(x) - .0075) < .0052) & (np.sin(y * 210 + np.sign(x) * .9) > -.25) & (y > .575) & (y < .83) & (n[:, 2] > .35); c[dash] = INK * 1.6
+    side = S(.0, .02, np.abs(x) - .035) * S(.0, .02, .5 - y) * S(-.02, .03, z) * S(0, .03, .13 - z); c += (INK - c) * side * .85          # the black of its flanks
+    return c * (1 + .1 * np.sin(z * 190 + 9 * np.sin(y * 60)) * np.sin(y * 170 + x * 90))[:, None]
+def tube(line, k=7, tint=(.3, .27, .17)):
+    """A thin round thing along a line (x, y, z, thickness)."""
+    l = np.array(line, np.float32); t = np.gradient(l[:, :3], axis=0); t /= L(t)[:, None]; a = np.cross(t, V(1, .02, .03)); a /= L(a)[:, None]; b = np.cross(t, a); w = np.arange(k) / k * 2 * np.pi; n = (a[:, None] * np.cos(w)[None, :, None] + b[:, None] * np.sin(w)[None, :, None]).reshape(-1, 3)
+    v = np.repeat(l[:, :3], k, 0) + n * np.repeat(l[:, 3], k)[:, None]; f = []
+    for i in range(len(l) - 1):
+        for j in range(k): p, q = i * k + j, i * k + (j + 1) % k; f += [(p, q, p + k), (q, q + k, p + k)]
+    f = np.array(f); g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); wrong = (g * n[f[:, 0]]).sum(1) < 0; f[wrong] = f[wrong][:, ::-1]
+    return v.astype(np.float32), n.astype(np.float32), np.tile(np.array(tint, np.float32), (len(v), 1)), f.astype(np.uint32)
+def feather(line, out, wide, root, tip, edge=None, blunt=.35, curl=.25):
+    """One feather: along a line, facing `out`, with its own colour from root to tip and a paler or darker rim."""
+    l = np.array(line, np.float32); m = len(l); u = np.linspace(0, 1, m); t = np.gradient(l, axis=0); t /= L(t)[:, None]; o = np.array(out, np.float32) * np.ones((m, 1)); s = np.cross(t, o); s /= np.maximum(L(s), 1e-6)[:, None]; o = np.cross(s, t)
+    w = wide * np.clip(u / .22, .25, 1) ** .6 * np.clip((1 - u) / blunt, .02, 1) ** .55; v, n, c = [], [], []; root, tip = np.array(root), np.array(tip); edge = tip * .75 if edge is None else np.array(edge)
+    for k in (-1, 0, 1): v.append(l + s * (k * w)[:, None] - o * (abs(k) * curl * w)[:, None]); q = o + s * k * .55; n.append(q / L(q)[:, None]); mid = root + (tip - root) * u[:, None]; c.append(np.tile(edge * (.9 + .1 * k), (m, 1)) if k else mid)
+    f = []
+    for i in range(m - 1):
+        for k in (0, 1): a, b = k * m + i, (k + 1) * m + i; f += [(a, a + 1, b), (b, a + 1, b + 1)]
+    v, n, c, f = np.vstack(v), np.vstack(n), np.vstack(c), np.array(f); g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); wrong = (g * n[f[:, 0]]).sum(1) < 0; f[wrong] = f[wrong][:, ::-1]
+    return v.astype(np.float32), n.astype(np.float32), np.clip(c, 0, 1).astype(np.float32), f.astype(np.uint32)
+def join(*parts):
+    v, n, c, t, k = [], [], [], [], 0
+    for a, b, d, f in parts: v.append(a); n.append(b); c.append(d); t.append(f + k); k += len(a)
+    return np.vstack(v), np.vstack(n), np.vstack(c), np.vstack(t).astype(np.uint32)
+def plumes():
+    rng = np.random.default_rng(5); out = []; r = lambda a, b: a + (b - a) * rng.random()
+    axis = spline([(.562, .125), (.54, .05), (.505, -.05), (.462, -.16), (.412, -.29)], 60); back = np.array([axis[-1] - axis[0]])[0]; back /= np.hypot(*back)      # y, z: from the shoulder to the tail
+    def on(s, h):
+        """A spot on its flank: so far from shoulder to tail, so high above the middle of the body."""
+        i = min(59., max(0, s * 59)); a = axis[int(i)] + (axis[min(59, int(i) + 1)] - axis[int(i)]) * (i % 1); y, z = a[0] + h, a[1] + h * .35; x = np.linspace(.13, 0, 90, dtype=np.float32); d = heron(np.stack([x, np.full(90, y), np.full(90, z)], -1).astype(np.float32)); hit = np.nonzero(d < 0)[0]
+        return (x[hit[0]] if len(hit) else 0.), y, z
+    def lay(e, s0, h0, long, fall, wide, lift, root, tip, edge=None, blunt=.35, n=6):
+        pts, x0 = [], None
+        for k in range(n):
+            t = k / (n - 1); x, y, z = on(s0 + long / .47 * t, h0 - fall * t); x0 = x if x0 is None else max(x, x0 - .012); pts.append((e * (x0 + lift * (.4 + .6 * t)), y, z))
+        out.append(feather(pts, V(e, .35, .05), wide, root, tip, edge, blunt))
+    for e in (-1, 1):
+        for i in range(6): lay(e, .4 + .035 * i, -.012 - .003 * i, .2 + .008 * i, .012, .0135, .006, INK * 2, INK, INK * .8)                                        # flight feathers, nearly black
+        for i in range(8): s = i / 7; lay(e, .2 + .3 * s, -.028 + .02 * s + r(-.003, .003), .15 + .03 * s, .016, .0165, .009, SLATE * .8, SLATE * .62, INK * 2.4)                   # and the grey ones that cover them
+        for row, (h, a, b, m) in enumerate([(-.03, .06, .34, 6), (-.004, .03, .4, 8), (.021, .01, .46, 9), (.043, .0, .5, 9)]):
+            for i in range(m): t = i / (m - 1); k = r(.9, 1.2); lay(e, a + (b - a) * t + r(-.01, .01), h + r(-.003, .003) - .012 * t, r(.062, .078), .012, .0165, .012 + row * .0022, SLATE * 1.05 * k, SLATE * 1.3 * k, PALE * k * .85, .5)
+        for i in range(4): lay(e, .0 + .02 * i, -.012 + .014 * i, .055, .012, .015, .02, INK * 1.2, INK, INK * 1.5, .5)                                                  # the black patch where the wing bends
+        for i in range(9): t = i / 8; lay(e, .16 + .3 * t, .05 - .012 * t + r(-.004, .004), r(.15, .2), .035 + r(0, .02), .0042, .024 + r(0, .004), PALE * 1.05, PALE * 1.35, PALE, .8, 7)     # long loose plumes over its back
+    for i in range(7): a = (i - 3) * .011; out.append(feather([(a * .3, .447, -.2), (a * .7, .428, -.26), (a, .402, -.33 + abs(a) * .6)], V(0, 1, -.35), .015, SLATE, SLATE * .7, INK * 3))  # tail
+    for i in range(16): # and the beard of plumes on its breast
+        a = (i / 15 - .5) * 2; y = .635 - r(0, .05); z = .19 + .16 * (.635 - y) * -1 - .018 * a * a; x = a * .03; g = r(.09, .15); out.append(feather([(x, y, z + .006), (x * 1.25, y - g * .35, z + .008 + .004 * (1 - abs(a))), (x * 1.3, y - g * .7, z + .002), (x * 1.2, y - g, z - .012)], V(a * .5, .1, 1), .0045, SNOW * .95, SNOW * 1.05, SNOW * .8, .8))
+    for e in (-1, 1): # legs: a bare shin, the joint that bends backwards, and long toes
+        x = e * .041; out.append(tube(spline([(x, .37, .012, .0085), (x, .3, .008, .0072), (x, .222, -.006, .0088), (x, .206, -.008, .0095), (x, .188, -.005, .0076), (x, .1, .006, .0062), (x, .022, .016, .0068), (x, .008, .02, .006)], 18)))
+        for a, l in ((-.42, .078), (.02, .088), (.48, .074), (3.0, .046)): d = V(np.sin(a) * 1., 0, np.cos(a)); o = V(x, .009, .018); out.append(tube([(*(o + d * l * t + V(0, .005 * np.sin(np.pi * t) - .003 * t, 0)), .0052 * (1 - .62 * t)) for t in np.linspace(0, 1, 5)], 6))
+    return out
 def heronhead(p):
-    d = limb(p, (0, -.012, -.004), (0, .018, .02), .022, .024); d = smin(d, egg(p, (0, .024, .03), (.022, .023, .042)), .015)
-    d = smin(d, limb(p, (0, .022, .06), (0, .008, .2), .0125, .0025), .006); return smin(d, limb(p, (0, .036, .0), (0, .012, -.1), .009, .003), .008)
+    d = limb(p, (0, -.016, -.006), (0, .012, .012), .0212, .022); d = smin(d, egg(p, (0, .021, .024), (.0205, .0205, .042)), .014)
+    return np.minimum(smin(d, limb(p, (0, .021, .052), (0, .013, .19), .0115, .0022), .006), smin(limb(p, (0, .0125, .05), (0, .0085, .18), .0092, .0018), d, .004))
 def capped(v, n):
-    c = np.tile([.93, .92, .9], (len(v), 1)); beak = np.clip((v[:, 2] - .066) / .006, 0, 1); c += (np.array([.86, .56, .14]) - c) * beak[:, None]
-    stripe = (np.abs(v[:, 1] - .036 + .06 * np.clip(-v[:, 2], 0, 1)) < .0085) & (v[:, 2] < .045) & (np.abs(v[:, 0]) > .008) | (v[:, 2] < -.02); c[stripe] = [.06, .06, .08]
-    eye = L(np.c_[np.abs(v[:, 0]) - .02, v[:, 1] - .027, v[:, 2] - .047]) < .0065; c[eye] = [.75, .6, .1]; return c
+    x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; c = np.tile(SNOW * 1.05, (len(v), 1)); beak = z > .064 - .25 * np.abs(y - .017); c[beak] = [.62, .36, .07]; c[beak & (y > .0165 + (.13 - z) * .02)] = [.42, .27, .08]; c[beak & (np.abs(y - (.0165 - .02 * (z - .06))) < .0013)] = [.12, .08, .04]
+    top = y - .034 + 1.2 * np.maximum(0, z - .03) ** 1.2; stripe = (~beak) & (np.abs(y - .031 - .05 * (z - .03)) < .0062) & (z < .034) & (x > .007) | (~beak) & (z < -.004) & (y > .012) & (y < .036); c[stripe] = INK
+    e = L(np.c_[x - .0185, y - .0235, z - .04]); c[e < .0062] = [.02, .02, .02]; c[e < .0052] = [.78, .55, .05]; c[e < .0026] = [.005, .005, .005]; return c
+def crest(): return [feather([(e * .008, .029, -.004), (e * .011, .02, -.035), (e * .013, .003, -.07), (e * .012, -.02, -.105 - .012 * e)], V(e * .6, 1, -.2), .0042, INK, INK, INK, .8) for e in (-1, 1)]
 
 # ---- a small songbird, 13 cm; white where its own colour goes
 def bird(p):
@@ -114,7 +173,7 @@ def masked(v, n):
 
 made = {
   "statue": mesh(statue, (-.32, -.1, -.32), (.32, 1.24, .6), .0068, stone, .1, .2), "wanderer": mesh(wanderer, (-.5, -.02, -.5), (.5, 1.9, .5), .0125, ochre, .16, .3),
-  "heron": mesh(heron, (-.13, .3, -.36), (.13, .9, .27), .0068, grey, .05, .35), "heronhead": mesh(heronhead, (-.05, -.05, -.12), (.05, .07, .22), .0034, capped, .02, .45),
+  "heron": join(mesh(heron, (-.12, .31, -.33), (.12, .95, .27), .0058, grey, .05, .4), *plumes()), "heronhead": join(mesh(heronhead, (-.04, -.05, -.05), (.04, .06, .21), .0024, capped, .015, .5), *crest()),
   "bird": mesh(bird, (-.045, .005, -.1), (.045, .1, .055), .0042, plumage, .012, .45), "birdhead": mesh(birdhead, (-.025, -.015, -.025), (.025, .03, .035), .0026, masked, .006, .5),
 }
 blob, views, acc, meshes, nodes = b"", [], [], [], []

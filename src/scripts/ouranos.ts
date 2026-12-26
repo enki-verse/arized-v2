@@ -43,7 +43,9 @@ import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
+import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
+import { makeMason, roundEdge } from "./ouranos/mason";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
 import { GREAT, HOUSE, HOUSE_SIDES, onSide } from "./ouranos/house-map";
 import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
@@ -69,15 +71,6 @@ const CHAPEL = { x: 0, z: -57, h: 4.2 };
 const THOLOS = { x: 57, z: -15, h: [3.6, 3.2] }; // h for the west and east knolls // belvedere temples at (±x, z), on a levelled knoll
 
 const rand = mulberry32(7);
-function mulberry32(a: number) {
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /* ---------- small canvas textures ---------- */
 function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
   const c = document.createElement("canvas");
@@ -1492,58 +1485,10 @@ function makeBlobs(scene: THREE.Scene) {
   scene.add(im);
 }
 type Height = (x: number, z: number) => number;
-/** Lays flagstones on uneven ground: single ones, and rounds about a point. */
-function makeMason(height: Height, rnd: () => number, skip: (x: number, z: number) => boolean) {
-  const SW = 0.9, SD = 0.6;
-  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
-  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), qy = new THREE.Quaternion();
-  const lay = (x: number, z: number, turn: number, w: number, d: number, sink = 0) => {
-    const e = 0.3;
-    nrm.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
-    q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, turn + (rnd() - 0.5) * 0.02));
-    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.012 - sink, z), q, new THREE.Vector3(w - 0.03 - rnd() * 0.02, 1, d - 0.03 - rnd() * 0.02)));
-    const l = 0.68 + rnd() * 0.2;
-    cs.push(new THREE.Color().setRGB(l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)));
-  };
-  // rounds of stone, about the rotunda, belvederes, chapel and lookouts: every stone is cut to a wedge, so the joints stay even
-  const cut = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[] };
-  const wedge = (cx: number, cz: number, a: number, r: number, span: number, d: number) => {
-    const slip = (rnd() - 0.5) * 0.02, ga = 0.03 + rnd() * 0.02, gd = 0.03 + rnd() * 0.02, l = 0.68 + rnd() * 0.2;
-    const tone = [l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)];
-    const ri = Math.max(0, r - d / 2 + gd / 2), ro = r + d / 2 - gd / 2, n = Math.max(2, Math.ceil(span / 0.12));
-    const at = (rr: number, i: number, y: number) => {
-      const t = a + slip / 4 + (i / n - 0.5) * Math.max(0, span - ga / Math.max(rr, 0.15)), x = cx + Math.sin(t) * rr, z = cz + Math.cos(t) * rr;
-      return new THREE.Vector3(x, height(x, z) + y, z);
-    };
-    const TOP = 0.042, LOW = -0.03, e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-    const quad = (p: THREE.Vector3, q: THREE.Vector3, s: THREE.Vector3, t: THREE.Vector3) => {
-      const no = e1.subVectors(s, p).cross(e2.subVectors(t, q)).normalize();
-      for (const v of [p, q, s, p, s, t]) { cut.pos.push(v.x, v.y, v.z); cut.nor.push(no.x, no.y, no.z); cut.uv.push(v.x, v.z); cut.col.push(...tone); }
-    };
-    for (let i = 0; i < n; i++) {
-      quad(at(ri, i, TOP), at(ro, i, TOP), at(ro, i + 1, TOP), at(ri, i + 1, TOP));
-      quad(at(ro, i, TOP), at(ro, i, LOW), at(ro, i + 1, LOW), at(ro, i + 1, TOP));
-      if (ri > 0) quad(at(ri, i + 1, TOP), at(ri, i + 1, LOW), at(ri, i, LOW), at(ri, i, TOP));
-    }
-    quad(at(ri, 0, TOP), at(ri, 0, LOW), at(ro, 0, LOW), at(ro, 0, TOP));
-    quad(at(ro, n, TOP), at(ro, n, LOW), at(ri, n, LOW), at(ri, n, TOP));
-  };
-  const round = (cx: number, cz: number, r0: number, r1: number) => {
-    const rows = Math.max(1, Math.round((r1 - r0) / SD)), d = (r1 - r0) / rows;
-    for (let k = 0; k < rows; k++) {
-      const r = r0 + (k + 0.5) * d, n = Math.max(3, Math.round((2 * Math.PI * r) / SW));
-      for (let i = 0; i < n; i++) {
-        const a = ((i + (k % 2) / 2) / n) * Math.PI * 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-        if (!skip(x, z)) wedge(cx, cz, a, r, (2 * Math.PI) / n, d);
-      }
-    }
-  };
-  return { SW, SD, ms, cs, cut, lay, round };
-}
 /** Flagstones laid over every walk, court and plaza, in running bond. */
 function makePaving(scene: THREE.Scene) {
-  const { SW, SD, ms, cs, cut, lay, round } = makeMason(groundH, rand, (x, z) => inCourt(x, z) || inHall(x, z, 0.4));
-  const R_PLAZA = COL_R + 2.3, R_THOLOS = 5.25, R_CHAPEL = 7;
+  const R_PLAZA = COL_R + 2.3, R_THOLOS = 5.25, R_CHAPEL = 7, rounds = [{ x: 0, z: 0, r: R_PLAZA }, { ...CHAPEL, r: R_CHAPEL }, ...[-1, 1].map((e) => ({ x: e * THOLOS.x, z: THOLOS.z, r: R_THOLOS })), ...LOOKOUTS];
+  const { SW, SD, ms, cs, cut, lay, round } = makeMason(groundH, rand, (x, z) => inCourt(x, z) || inHall(x, z, 0.4), rounds.map((c) => roundEdge(c)));
   round(0, 0, COL_R + 1.05, R_PLAZA);
   for (const sx of [-1, 1]) round(sx * THOLOS.x, THOLOS.z, 4.05, R_THOLOS);
   round(CHAPEL.x, CHAPEL.z, 0.4, R_CHAPEL);
@@ -1562,8 +1507,8 @@ function makePaving(scene: THREE.Scene) {
       let o = -half;
       for (const c of cells) {
         const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; o += c;
-        if (inCourt(sx, sz) || inHall(sx, sz, 0.4) || Math.hypot(sx, sz) < R_PLAZA - 0.1 || Math.hypot(sx - CHAPEL.x, sz - CHAPEL.z) < R_CHAPEL - 0.1 || Math.hypot(Math.abs(sx) - THOLOS.x, sz - THOLOS.z) < R_THOLOS - 0.1 || LOOKOUTS.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1)) continue;
-        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006); // courses fan out around a bend
+        if (inCourt(sx, sz) || inHall(sx, sz, 0.4)) continue;
+        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006, rounds.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1)); // courses fan out around a bend
       }
     }
   };

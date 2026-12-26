@@ -11,15 +11,19 @@ export type Mirror = { seen: { value: THREE.CubeTexture | null }; has: { value: 
 export const makeMirror = (): Mirror => ({ seen: { value: null }, has: { value: 0 } });
 
 /**
- * A sheet of water, still or running. Its shape needs `depth` (metres to the bed) and, for running water, `run` (metres along its course).
+ * A sheet of water, still or running. Its shape needs `depth` (metres to the bed) and, for running water, `run` (metres along its course) and `part` (how much of it there is, and how far it is still the pond it comes from).
  * `drop`: where water falls into it (x, z) and how strongly it is stirred; `pace`: how fast it runs.
  */
 export function waterSkin(kit: Kit, mirror: Mirror, o: { drop?: [number, number, number]; pace?: number; bed?: number }) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, defines: o.pace ? { RUNS: "" } : {},
     uniforms: { uT: waterTime, uEnv: mirror.seen, uHas: mirror.has, uDrop: { value: new THREE.Vector3(...(o.drop ?? [0, 0, 0])) }, uPace: { value: o.pace ?? 0 }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) }, tGround: FAR_GROUND.light, uBed: { value: o.bed ?? 1 } },
-    vertexShader: "attribute float depth, run; varying vec3 vP; varying vec2 vD; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vD = vec2(depth, run); gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vP; varying vec2 vD; uniform float uT, uHas, uPace, uBed; uniform samplerCube uEnv; uniform vec3 uDrop, uSun; uniform sampler2D tBed, tGround;
+    vertexShader: `attribute float depth, run;\n#ifdef RUNS\nattribute vec2 part; varying vec2 vPart;\n#endif\nvarying vec3 vP; varying vec2 vD; void main() {\n#ifdef RUNS\nvPart = part;\n#endif\n vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vD = vec2(depth, run); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vP; varying vec2 vD;
+      #ifdef RUNS
+        varying vec2 vPart; // how much of it there is, and how much it is still the pond
+      #endif
+      uniform float uT, uHas, uPace, uBed; uniform samplerCube uEnv; uniform vec3 uDrop, uSun; uniform sampler2D tBed, tGround;
       #include <common>
       ${NOISE}
       void main() {
@@ -29,19 +33,39 @@ export function waterSkin(kit: Kit, mirror: Mirror, o: { drop?: [number, number,
         s *= 0.006 * calm;
         if (uDrop.z > 0.0) { vec2 v = p - uDrop.xy; float d = length(v) + 1e-3; s += v / d * (cos(d * 21.0 - uT * 11.0) * 0.6 + cos(d * 13.0 - uT * 7.3 + n2(p * 3.0) * 3.0) * 0.5) * uDrop.z * 0.13 * exp(-d * 1.15) * calm; foam = uDrop.z * smoothstep(0.55, 0.12, d + 0.35 * (n2(p * 9.0 + uT * vec2(1.7, -1.3)) - 0.5)); }
         #ifdef RUNS
-          float a = n2(vec2(p.x * 3.1 + p.y * 0.4, vD.y * 1.3 - uT * uPace)), b = n2(vec2(p.x * 6.5 + 3.0, vD.y * 2.9 - uT * uPace * 1.6)); s += (vec2(a, b) - 0.5) * 0.16 * calm;
-          foam += 0.55 * smoothstep(0.72, 0.95, b * 0.6 + a * 0.5) * smoothstep(0.22, 0.04, vD.x);
+          float quick = 1.0 - vPart.y, go1 = uT * uPace, wx = p.x + 0.12 * sin(vD.y * 1.7 + p.x * 2.0), hurry = smoothstep(0.3, 0.05, vD.x);
+          #define W(q) (n2(vec2(wx * 4.2, vD.y * 1.5 - go1 * 0.8) + (q)) * 0.55 + n2(vec2(wx * 9.0 + 3.0, vD.y * 3.6 - go1 * 1.7) + (q) * 2.3) * 0.3 + n2(vec2(wx * 21.0 + 9.0, vD.y * 8.5 - go1 * 3.6) + (q) * 5.0) * 0.15)
+          float w0 = W(vec2(0.0)); vec2 rip = vec2(W(vec2(0.35, 0.0)) - w0, W(vec2(0.0, 0.35)) - w0) * (0.32 + 0.4 * hurry) * quick * mix(0.35, 1.0, calm); s += rip;
+          foam += 0.4 * smoothstep(0.6, 0.8, w0 + 0.1 * hurry) * smoothstep(0.0, 0.05, vD.x) * smoothstep(0.17, 0.07, vD.x) * quick;
         #endif
         vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), R = reflect(-V, N); R.y = abs(R.y) + 0.01; R = normalize(R);
         float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
         vec3 T = refract(-V, N, 0.752); float deep = max(vD.x, 0.0), go = deep / max(0.25, -T.y); vec2 q = p + T.xz * go;
         vec3 lit = texture2D(tGround, (p - vec2(${FAR_GROUND.x.toFixed(1)}, ${FAR_GROUND.z.toFixed(1)})) / ${FAR_GROUND.span.toFixed(1)} + 0.5).rgb * 2.2 + 0.25;
         vec3 bed = texture2D(tBed, q * 0.6).rgb * vec3(1.35, 1.3, 1.05) * (0.7 + 0.6 * n2(q * 4.3)) * lit * uBed, light = exp(-(go + deep) * vec3(1.9, 1.1, 1.3));
+        #ifdef RUNS
+          { // pebbles, sorted by the current
+            vec3 peb = vec3(0.0); float laid = 0.0;
+            for (int l = 0; l < 2; l++) { // large ones lying on small
+              vec2 u = (q + 0.05 * vec2(n2(q * 7.0), n2(q.yx * 7.0 + 4.0))) * (l == 0 ? 19.0 : 7.5) + float(l) * 13.7, c = floor(u); float d1 = 9.0, id = 0.0, big = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = c + vec2(i, j), o = k + 0.1 + 0.8 * vec2(h2(k), h2(k + 31.7)) - u; float t = h2(k + 7.3), a = t * 6.28, w = 0.34 + 0.3 * h2(k + 3.9); o = vec2(o.x * cos(a) - o.y * sin(a), (o.x * sin(a) + o.y * cos(a)) * 1.35); float d = length(o) / w; if (d < d1) { d1 = d; id = t; } }
+              float on = smoothstep(1.0, 0.86, d1) * (l == 0 ? 1.0 : step(0.35, h2(vec2(id, 9.0)))); peb = mix(peb, mix(vec3(0.30, 0.22, 0.14), vec3(0.62, 0.52, 0.38), id * id) * (0.55 + 0.45 * sqrt(max(0.0, 1.0 - d1 * d1))), on); laid = max(laid, on);
+            }
+            bed = mix(bed * 0.8, peb * lit * 0.8, laid * smoothstep(0.3, 0.6, n2(q * 1.3 + 5.0) * 0.5 + 0.45 * smoothstep(0.1, 0.4, vD.x)) * (1.0 - vPart.y));
+          }
+          bed = mix(bed, bed * vec3(0.62, 0.72, 0.5), vPart.y); light = mix(exp(-(go + deep) * vec3(1.0, 0.8, 1.25)), exp(-(go + deep) * vec3(2.6, 1.7, 2.2)), vPart.y);
+        #endif
         vec3 env = mix(vec3(0.42, 0.5, 0.6), min(textureLod(uEnv, R, 1.0).rgb, vec3(5.0)), uHas);
         vec3 col = mix(vec3(0.02, 0.05, 0.045) * (1.0 - light) * lit + bed * light, env, F);
-        col += vec3(3.4, 2.4, 1.52) * 3.0 * pow(max(0.0, dot(R, uSun)), 700.0);
+        #ifdef RUNS
+          col += vec3(3.4, 2.4, 1.52) * 0.3 * pow(max(0.0, dot(R, uSun)), 220.0) * (0.3 + 1.2 * n2(p * 37.0 + uT * 2.0)) * min(vec3(1.0), lit);
+        #else
+          col += vec3(3.4, 2.4, 1.52) * 3.0 * pow(max(0.0, dot(R, uSun)), 700.0);
+        #endif
         col = mix(col, vec3(0.86, 0.9, 0.92) * lit, clamp(foam, 0.0, 1.0) * 0.8);
         gl_FragColor = vec4(col, max(smoothstep(0.0, 0.05, vD.x), F * smoothstep(-0.01, 0.015, vD.x)));
+        #ifdef RUNS
+          gl_FragColor.a *= vPart.x;
+        #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -50,9 +74,9 @@ export function waterSkin(kit: Kit, mirror: Mirror, o: { drop?: [number, number,
 
 /**
  * Falling water as a thin sheet that breaks into strands. The shape's `flow`: across (-1 to 1), metres fallen, and how whole it still is
- * (1 at the lip, 0 where it has become mist).
+ * (1 at the lip, 0 where it has become mist). `soft`: over how many metres it comes up out of the water that feeds it.
  */
-export function fallSkin(o: { pace: number; fine: number; bright?: number }) {
+export function fallSkin(o: { pace: number; fine: number; bright?: number; soft?: number }) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: waterTime, fogColor: { value: new THREE.Color() }, uBright: { value: o.bright ?? 1 } },
     vertexShader: "attribute vec3 flow; varying vec3 vF; void main() { vF = flow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -63,7 +87,7 @@ export function fallSkin(o: { pace: number; fine: number; bright?: number }) {
         float v = vF.y - uT * ${o.pace.toFixed(2)} + 0.4 * n2(vec2(vF.x * 3.0, uT * 0.7)), x = vF.x * ${o.fine.toFixed(1)};
         float a = n2(vec2(x * 2.2, v * 0.55)), b = n2(vec2(x * 5.0 + 7.0, v * 1.3)), c = n2(vec2(x * 11.0 + 3.0, v * 3.1));
         float strands = a * 0.5 + b * 0.35 + c * 0.25, edge = 1.0 - smoothstep(0.55, 1.0, abs(vF.x) + 0.25 * (a - 0.5));
-        float open = mix(0.62, 0.12, vF.z), cover = smoothstep(open, open + 0.34, strands) * edge * smoothstep(0.0, 0.35, vF.z);
+        float open = mix(0.62, 0.12, vF.z), cover = smoothstep(open, open + 0.34, strands) * edge * smoothstep(0.0, 0.35, vF.z)${o.soft ? ` * smoothstep(0.0, ${o.soft.toFixed(2)}, vF.y)` : ""};
         vec3 col = mix(vec3(0.50, 0.60, 0.68), vec3(1.22, 1.17, 1.08), smoothstep(0.35, 0.85, strands)) * uBright;
         gl_FragColor = vec4(col, cover * mix(0.5, 0.86, smoothstep(0.4, 0.8, strands)));
         #include <tonemapping_fragment>

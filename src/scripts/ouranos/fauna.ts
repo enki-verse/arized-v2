@@ -14,8 +14,8 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 /* ---------- fish ---------- */
 /** A carp a metre long before it is scaled, nose to +z, with fins like scarves. `fin`: how far a point is out along a fin; `along`: from nose to tail. */
 function fishShape(fine: boolean) {
-  const P: number[] = [], F: number[] = [], I: number[] = [], N = fine ? 14 : 9, R = fine ? 10 : 7, half = (t: number) => 0.115 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.06)) ** 0.75 * (1 - 0.55 * t), put = (x: number, y: number, z: number, fin: number) => { P.push(x, y, z); F.push(fin); return P.length / 3 - 1; };
-  for (let j = 0; j <= N; j++) { const t = j / N, w = half(t); for (let i = 0; i <= R; i++) { const a = (i / R) * Math.PI * 2; put(Math.sin(a) * w, Math.cos(a) * w * 1.12, 0.5 - t * 0.72, 0); if (i < R && j < N) { const k = j * (R + 1) + i; I.push(k, k + 1, k + R + 1, k + 1, k + R + 2, k + R + 1); } } }
+  const P: number[] = [], F: number[] = [], I: number[] = [], N = fine ? 20 : 12, R = fine ? 14 : 9, half = (t: number) => 0.012 + 0.108 * Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, t / 0.3)) ** 2.2)) * (1 - 0.86 * THREE.MathUtils.smoothstep(t, 0.3, 1)) /* blunt nose, full shoulders, a narrow wrist before the tail */, put = (x: number, y: number, z: number, fin: number) => { P.push(x, y, z); F.push(fin); return P.length / 3 - 1; };
+  for (let j = 0; j <= N; j++) { const t = j / N, w = half(t); for (let i = 0; i <= R; i++) { const a = (i / R) * Math.PI * 2; put(Math.sin(a) * w, Math.cos(a) * w * (1.05 + 0.5 * t) - 0.012 * Math.sin(t * 3), 0.5 - t * 0.72, 0); if (i < R && j < N) { const k = j * (R + 1) + i; I.push(k, k + 1, k + R + 1, k + 1, k + R + 2, k + R + 1); } } }
   const veil = (root: [number, number, number], tip: [number, number, number][], n: number) => { // a fan from a root to a wavy edge
     const c = put(...root, 0), ids = tip.map(([x, y, z], i) => [put((root[0] + x) / 2, (root[1] + y) / 2 + 0.01 * Math.sin(i * 2), (root[2] + z) / 2, 0.5), put(x, y, z, 1)]); for (let i = 0; i < n - 1; i++) { const [a, b] = ids[i], [d, e] = ids[i + 1]; I.push(c, a, d, a, b, d, b, e, d); }
   };
@@ -27,15 +27,16 @@ function fishShape(fine: boolean) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("fin", new THREE.Float32BufferAttribute(F, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 function makeFish(to: THREE.Object3D, kit: Kit) {
-  const n = kit.fancy ? 15 : 9, rnd = kit.dice(301), g = fishShape(kit.fancy), own = new Float32Array(n * 4), beat = new Float32Array(n * 2);
+  const n = kit.fancy ? 15 : 9, rnd = kit.dice(301), g = fishShape(kit.fancy), own = new Float32Array(n * 4), beat = new Float32Array(n * 3);
   // body colour, how much of it is spotted, and with what
   const kinds: [number, number][] = [[0, 0.1], [1, 0.45], [2, 0.15], [0, 0.35], [1, 0.05], [0, 0.0], [2, 0.4], [1, 0.6]];
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: waterTime, tGround: FAR_GROUND.light, uTop: { value: POND.y } },
-    vertexShader: `attribute float fin; attribute vec4 own; attribute vec2 beat; varying vec3 vP, vN, vB; varying float vFin; varying vec4 vO; varying float vRise; uniform float uTop;
+    vertexShader: `attribute float fin; attribute vec4 own; attribute vec3 beat; varying vec3 vP, vN, vB; varying float vFin; varying vec4 vO; varying float vRise; uniform float uTop;
       void main() {
         vec3 p = position; float t = 0.5 - p.z, w = beat.x - t * 5.5, k = beat.y;
-        p.x += sin(w) * (0.012 + 0.11 * t * t) * k * (1.0 + 0.5 * fin); p.xy += fin * 0.022 * vec2(sin(w * 0.7 + p.y * 9.0), cos(w * 0.6 + p.z * 11.0));
+        p.x += sin(w) * (0.006 + 0.085 * t * t) * k + beat.z * (t - 0.3) * abs(t - 0.3) * 0.55; // the wave of its swimming, and the curve of a turn
+         p.xy += fin * 0.022 * vec2(sin(w * 0.7 + p.y * 9.0), cos(w * 0.6 + p.z * 11.0));
         vB = position; vFin = fin; vO = own; vec4 q = modelMatrix * instanceMatrix * vec4(p, 1.0); vP = q.xyz; vRise = uTop - q.y; vN = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * q;
       }`,
     fragmentShader: `varying vec3 vP, vN, vB; varying float vFin, vRise; varying vec4 vO; uniform float uT; uniform sampler2D tGround;
@@ -45,7 +46,11 @@ function makeFish(to: THREE.Object3D, kit: Kit) {
       void main() {
         if (vRise < 0.012) discard;
         vec3 gold = vec3(0.95, 0.36, 0.03), white = vec3(0.93, 0.88, 0.8), black = vec3(0.035, 0.035, 0.05), c = vO.x < 0.5 ? gold : vO.x < 1.5 ? white : black, spot = vO.x < 0.5 ? white : vO.x < 1.5 ? gold : gold * 0.8;
-        c = mix(c, spot, smoothstep(0.0, 0.09, vO.y + 0.32 - n2(vB.xz * vec2(7.0, 5.0) + vO.z) - 0.18)); c *= 0.82 + 0.3 * n2(vB.zy * 46.0) * (1.0 - vFin);
+        vec2 on = vB.xz * vec2(1.0, 1.0) + 0.035 * vec2(n2(vB.zx * 21.0 + vO.z), n2(vB.xz * 19.0 - vO.z)); float blot = 0.62 * n2(on * vec2(9.0, 5.5) + vO.z) + 0.26 * n2(on * vec2(19.0, 13.0) + vO.z * 1.7) + 0.12 * n2(on * 41.0);
+        c = mix(c, spot, smoothstep(-0.015, 0.02, vO.y * 0.9 + 0.12 - blot) * (1.0 - 0.8 * smoothstep(0.02, -0.06, vB.y)) * (1.0 - vFin));
+        vec2 sc = vec2(atan(vB.x, vB.y) * 7.0, vB.z * 42.0); sc.x += 0.5 * mod(floor(sc.y), 2.0); float scale = length(vec2(fract(sc.x) - 0.5, fract(sc.y) * 0.8)); c *= 1.0 - 0.16 * smoothstep(0.42, 0.62, scale) * (1.0 - vFin) * smoothstep(0.36, 0.3, vB.z); // scales behind the head
+        c *= 1.0 - 0.25 * vFin * smoothstep(0.35, 0.65, n2(vec2(atan(vB.x, vB.z + 0.2) * 26.0, vB.y * 30.0)));
+        c = mix(c, vec3(0.01), smoothstep(0.013, 0.009, length(vec3(abs(vB.x) - 0.068, vB.y - 0.03, vB.z - 0.4))) * (1.0 - vFin));
         vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float up = abs(N.y) * 0.45 + 0.55, F = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
         vec3 lit = texture2D(tGround, (vP.xz - vec2(${FAR_GROUND.x.toFixed(1)}, ${FAR_GROUND.z.toFixed(1)})) / ${FAR_GROUND.span.toFixed(1)} + 0.5).rgb * 2.4 + vec3(0.5, 0.42, 0.33);
         // light wavers over them as it comes down through the ripples
@@ -57,10 +62,10 @@ function makeFish(to: THREE.Object3D, kit: Kit) {
       }`,
   });
   const im = new THREE.InstancedMesh(g, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.renderOrder = 2; im.frustumCulled = false;
-  const all = Array.from({ length: n }, (_, i) => { const a = rnd() * 6.28, r = rnd() * 0.7, k = kinds[i % kinds.length]; own.set([k[0], k[1], rnd() * 50, rnd()], i * 4); return { x: POND.x + Math.sin(a) * r * POND.rx, z: POND.z + Math.cos(a) * r * POND.rz, y: POND.y - 0.35, a: rnd() * 6.28, v: 0.3, w: rnd() * 6.28, s: (kit.fancy ? 0.42 : 0.46) + rnd() * 0.26, tx: 0, tz: 0, till: 0, fan: ((i + 0.5) / n) * 2 - 1, lag: 0.4 + rnd() * 1.4 }; });
-  g.setAttribute("own", new THREE.InstancedBufferAttribute(own, 4)); const beats = new THREE.InstancedBufferAttribute(beat, 2); beats.setUsage(THREE.DynamicDrawUsage); g.setAttribute("beat", beats); to.add(im);
+  const all = Array.from({ length: n }, (_, i) => { const a = rnd() * 6.28, r = rnd() * 0.7, k = kinds[i % kinds.length]; own.set([k[0], k[1], rnd() * 50, rnd()], i * 4); return { x: POND.x + Math.sin(a) * r * POND.rx, z: POND.z + Math.cos(a) * r * POND.rz, y: POND.y - 0.35, a: rnd() * 6.28, v: 0.3, w: rnd() * 6.28, s: (kit.fancy ? 0.42 : 0.46) + rnd() * 0.26, tx: 0, tz: 0, till: 0, r: 0, up: 0, home: false, lag: 0.7 + rnd() * 0.8 }; });
+  g.setAttribute("own", new THREE.InstancedBufferAttribute(own, 4)); const beats = new THREE.InstancedBufferAttribute(beat, 3); beats.setUsage(THREE.DynamicDrawUsage); g.setAttribute("beat", beats); to.add(im);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  let met = 0;
+  const heart = { x: 0, z: 0, on: 0 }; let met = 0;
   /** The water nearest to a visitor by the pond, a little way out, or null when nobody is there. */
   const meeting = (cam: THREE.Vector3): V2 | null => {
     let x = cam.x, z = cam.z; const d = shore(x, z); if (d > 4.6 || cam.y > POND.y + 5) return null;
@@ -69,19 +74,25 @@ function makeFish(to: THREE.Object3D, kit: Kit) {
   };
   return (t: number, dt: number, cam: THREE.Vector3) => {
     im.visible = Math.hypot(cam.x - POND.x, cam.z - POND.z) < 75; if (!im.visible || dt <= 0) { if (im.visible && !met) met = 1; else if (!im.visible) return; }
-    const to = meeting(cam), f = Math.min(dt, 0.05), away = Math.atan2(cam.x - POND.x, cam.z - POND.z);
+    const f = Math.min(dt, 0.05), now = meeting(cam), ease = Math.min(1, f * 1.6);
+    if (now) { if (!heart.on) { heart.x = now[0]; heart.z = now[1]; } heart.x += (now[0] - heart.x) * ease; heart.z += (now[1] - heart.z) * ease; } heart.on = now ? 1 : 0; // the place where they gather follows the visitor smoothly
+    const away = Math.atan2(cam.x - heart.x, cam.z - heart.z), c0 = Math.cos(away), s0 = Math.sin(away);
     all.forEach((b, i) => {
-      if (to) { const s = b.fan * 1.9, o = 0.15 + (i % 3) * 0.42; b.tx = to[0] + Math.cos(away) * s - Math.sin(away) * o; b.tz = to[1] - Math.sin(away) * s - Math.cos(away) * o; b.till = 0; }
-      else if (t > b.till || Math.hypot(b.tx - b.x, b.tz - b.z) < 0.6) { b.till = t + 6 + Math.random() * 14; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 0.85; b.tx = POND.x + Math.sin(a) * r * POND.rx; b.tz = POND.z + Math.cos(a) * r * POND.rz; if (shore(b.tx, b.tz) < -1.4) break; } }
+      if (now) { // each has its own place in loose rows before the visitor, clear of the others
+        const row = i % 3, across = (Math.floor(i / 3) - (Math.ceil(n / 3) - 1) / 2) * 0.62 + (row - 1) * 0.2, back = 0.1 + row * 0.72 + 0.12 * Math.sin(i * 2.4); b.tx = heart.x + c0 * across - s0 * back; b.tz = heart.z - s0 * across - c0 * back; b.till = 0;
+      } else if (t > b.till || Math.hypot(b.tx - b.x, b.tz - b.z) < 0.6) { b.till = t + 6 + Math.random() * 14; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 0.85; b.tx = POND.x + Math.sin(a) * r * POND.rx; b.tz = POND.z + Math.cos(a) * r * POND.rz; if (shore(b.tx, b.tz) < -1.4) break; } }
       let dx = b.tx - b.x, dz = b.tz - b.z; const d = Math.hypot(dx, dz);
-      for (const c of all) { if (c === b) continue; const ox = b.x - c.x, oz = b.z - c.z, l = Math.hypot(ox, oz); if (l < 0.42 && l > 1e-3) { dx += (ox / l) * (0.42 - l) * 5; dz += (oz / l) * (0.42 - l) * 5; } }
-      if (shore(b.x, b.z) > -0.75) { dx += (POND.x - b.x) * 0.5; dz += (POND.z - b.z) * 0.5; } // never aground
-      const want = to ? (d < 0.35 ? 0.05 : Math.min(1.9, 0.35 + d * 0.8)) : 0.28 + 0.16 * Math.sin(t * 0.4 + i), face = to && d < 0.5 ? away + b.fan * -0.5 : Math.atan2(dx, dz), by = turnTo(b.a, face); // those that have arrived look up at the visitor
-      b.a += by * Math.min(1, f * (to ? 3.4 : 1.2)); b.v += (want * (0.35 + 0.65 * Math.max(0, Math.cos(by))) - b.v) * Math.min(1, f * 2.2 / b.lag);
-      b.x += Math.sin(b.a) * b.v * f; b.z += Math.cos(b.a) * b.v * f; b.w += f * (3 + b.v * 9);
-      const top = POND.y - (to ? 0.085 + (i % 4) * 0.03 : 0.26 + 0.12 * Math.sin(t * 0.21 + i * 1.9)); b.y += (Math.max(top, Math.min(top, farGround(b.x, b.z) + 0.1)) - b.y) * Math.min(1, f * 1.1);
-      beat[i * 2] = b.w; beat[i * 2 + 1] = 0.5 + Math.min(1.1, b.v * 0.9);
-      im.setMatrixAt(i, m.compose(p.set(b.x, b.y, b.z), q.setFromEuler(e.set(to && d < 0.6 ? -0.16 : 0, b.a, -by * 0.2, "YXZ")), sc.setScalar(b.s)));
+      b.home = !!now && d < (b.home ? 0.75 : 0.3); // once there it stays, until the visitor has really moved on
+      let px = 0, pz = 0; for (const c of all) { if (c === b) continue; const ox = b.x - c.x, oz = b.z - c.z, l = Math.hypot(ox, oz), room = 0.55; if (l < room && l > 1e-3) { px += (ox / l) * (room - l); pz += (oz / l) * (room - l); } }
+      if (shore(b.x, b.z) > -0.75) { const l = Math.hypot(POND.x - b.x, POND.z - b.z); px += ((POND.x - b.x) / l) * 0.5; pz += ((POND.z - b.z) / l) * 0.5; } // never aground
+      const l = Math.max(d, 1e-3), face = b.home ? away + 0.5 * Math.sin(i * 1.7) + 0.12 * Math.sin(t * 0.35 + i * 2) : Math.atan2(dx / l + px * 1.4, dz / l + pz * 1.4), by = turnTo(b.a, face);
+      // it turns no faster than a fish can, and slows down in time instead of circling its place
+      const quick = b.home ? 0.7 : now ? 2.2 : 1.1, turn = Math.max(-quick, Math.min(quick, by * (b.home ? 0.8 : 1.8))); b.r += (turn - b.r) * Math.min(1, f * 3.5); b.a += b.r * f;
+      const cruise = now ? 1.5 : 0.3 + 0.12 * Math.sin(t * 0.4 + i), want = b.home ? 0 : Math.min(cruise, 0.12 + d * 0.75) * (0.25 + 0.75 * Math.max(0, Math.cos(by))); b.v += (want - b.v) * Math.min(1, (f * 1.6) / b.lag);
+      b.x += (Math.sin(b.a) * b.v + px * 0.35) * f; b.z += (Math.cos(b.a) * b.v + pz * 0.35) * f; if (b.home) { b.x += dx * 0.3 * f; b.z += dz * 0.3 * f; } b.w += f * (2.2 + b.v * 8.5);
+      const top = POND.y - (b.home ? 0.075 + (i % 4) * 0.025 : now ? 0.16 + (i % 4) * 0.04 : 0.26 + 0.12 * Math.sin(t * 0.21 + i * 1.9)); b.y += (Math.max(top, Math.min(top, farGround(b.x, b.z) + 0.1)) - b.y) * Math.min(1, f * 0.9); b.up += ((b.home ? -0.14 : 0) - b.up) * Math.min(1, f * 1.2);
+      beat[i * 3] = b.w; beat[i * 3 + 1] = 0.32 + Math.min(0.75, b.v * 0.6); beat[i * 3 + 2] = Math.max(-1, Math.min(1, b.r * 0.6));
+      im.setMatrixAt(i, m.compose(p.set(b.x, b.y, b.z), q.setFromEuler(e.set(b.up, b.a, -b.r * 0.12, "YXZ")), sc.setScalar(b.s)));
     });
     im.instanceMatrix.needsUpdate = beats.needsUpdate = true;
   };
@@ -91,16 +102,15 @@ function makeFish(to: THREE.Object3D, kit: Kit) {
 /** Up to its ankles in the shallows, where the paved walk passes: which way from the pond's middle. */
 export const HERON = (() => { const a = 1.3; let r = POND.rx; while (shore(POND.x + Math.sin(a) * r, POND.z + Math.cos(a) * r) > -0.4) r -= 0.05; return { x: POND.x + Math.sin(a) * r, z: POND.z + Math.cos(a) * r, turn: -1.9, s: 1.12 }; })();
 function makeHeron(to: THREE.Object3D, kit: Kit, shapes: Map<string, THREE.BufferGeometry>) {
-  const mat = groundLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), FAR_GROUND), g = new THREE.Group(), foot = farGround(HERON.x, HERON.z), leg = groundLit(new THREE.MeshStandardMaterial({ color: 0x6b5a3c, roughness: 0.7 }), FAR_GROUND);
+  const mat = groundLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), FAR_GROUND), g = new THREE.Group(), foot = farGround(HERON.x, HERON.z);
   g.position.set(HERON.x, foot, HERON.z); g.rotation.y = HERON.turn; g.scale.setScalar(HERON.s); to.add(g);
-  const body = new THREE.Mesh(shapes.get("heron")!, mat), head = new THREE.Mesh(shapes.get("heronhead")!, mat); head.position.set(0, 0.845, 0.135); body.add(head); g.add(body);
-  for (const e of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.006, 0.4, 6).translate(0, 0.2, 0), leg); m.position.set(e * 0.038, 0, 0.02); g.add(m); const knee = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), leg); knee.position.set(e * 0.038, 0.2, 0.02); g.add(knee); }
+  const body = new THREE.Mesh(shapes.get("heron")!, mat), head = new THREE.Mesh(shapes.get("heronhead")!, mat); head.position.set(0, 0.905, 0.128); body.add(head); g.add(body);
   kit.shadowed(g); let look = 0, idle = 0.4, next = 0; kit.circs.push({ x: HERON.x, z: HERON.z, r: 0.3 });
   return (t: number, dt: number, cam: THREE.Vector3) => {
     const d = Math.hypot(cam.x - HERON.x, cam.z - HERON.z); g.visible = d < 110; if (!g.visible) return;
     if (t > next) { next = t + 3 + Math.random() * 6; idle = (Math.random() - 0.5) * 1.9; }
     const want = d < 13 ? Math.max(-1.9, Math.min(1.9, turnTo(HERON.turn, Math.atan2(cam.x - HERON.x, cam.z - HERON.z)))) : idle; // it moves its head all at once, then is still
-    look += (want - look) * Math.min(1, dt * (d < 13 ? 5 : 3.5)); head.rotation.y = look; head.rotation.x = d < 13 ? -0.08 : 0.12; body.rotation.x = 0.012 * Math.sin(t * 0.8);
+    look += (want - look) * Math.min(1, dt * (d < 13 ? 5 : 3.5)); head.rotation.y = look; head.rotation.x = d < 13 ? -0.08 : 0.12;
   };
 }
 

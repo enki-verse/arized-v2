@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
-import { byStream, MAZE, NEW_WALKS, onSlabs, PAVILION, SHELTERS, SLABS, inShelter, TELESCOPE, terraced } from "./garden-map";
+import { byStream, MAZE, NEW_WALKS, onSpan, PAVILION, SHELTERS, SPAN, spanTop, inShelter, TELESCOPE, terraced } from "./garden-map";
 import { makeLand } from "./land";
 import { GREAT, HOUSE, HOUSE_STEPS, inHouse, offWing } from "./house-map";
 export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
@@ -174,7 +174,7 @@ function houseFloor(x: number, z: number) {
 /** How far a built floor stands above the ground: the house's steps, the library's, the landing stage. */
 function raised(x: number, z: number) {
   if (onJetty(x, z)) return Math.max(0, JETTY.y - farGround(x, z)) * Math.min(1, Math.max(0, jettyAt(x, z)[0] / 0.5));
-  if (onSlabs(x, z)) { const along = Math.abs((x - SLABS.x) * Math.sin(SLABS.turn) + (z - SLABS.z) * Math.cos(SLABS.turn)); return Math.max(0, SLABS.y - farGround(x, z)) * (1 - S(SLABS.long - 0.5, SLABS.long, along)); } // an easy step up at either end
+  if (Math.abs(x - SPAN.x) < 4 && Math.abs(z - SPAN.z) < 4) { const [v, u] = onSpan(x, z); if (Math.abs(v) < SPAN.long && Math.abs(u) < SPAN.half) return Math.max(0, spanTop(v) - farGround(x, z)); }
   if (Math.abs(x - PAVILION.x) < 6 && Math.abs(z - PAVILION.z) < 6) { const u = x - PAVILION.x, v = z - PAVILION.z, c = Math.cos(PAVILION.turn), s = Math.sin(PAVILION.turn), o = octagon(u * c - v * s, u * s + v * c); return PAVILION.up * Math.min(1, Math.max(0, (PAVILION.r + 0.75 - o) / 0.5)); }
   for (let i = 0; i < SHELTERS.length; i++) { const q = SHELTERS[i]; if (Math.abs(x - q.x) > 3 || Math.abs(z - q.z) > 3) continue; const [u, v] = inShelter(i, x, z); return q.up * Math.min(1, Math.max(0, (Math.min(q.w / 2 + 0.2 - Math.abs(u), q.d / 2 + 0.2 - Math.abs(v))) / 0.25)); }
   const { n, up, from, run } = HOUSE_STEPS, r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
