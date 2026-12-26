@@ -1,7 +1,7 @@
 /** Exhibitions in Ouranos: arrange paintings on its walls, walk through the draft, and choose when it opens. */
-import { all, housed, showing, type Kept, type PlanIds } from "../../../netlify/shared/hang";
+import { all, complete, showing, type Kept, type PlanIds } from "../../../netlify/shared/hang";
 import { stateOf } from "../../../netlify/shared/site";
-import { AHEAD, BEHIND, fits, hangWall, HOUSE_PLACES, LIBRARY_WALLS, mid, PLACES, ROOM, ROOMS, WALL_MOST, type Spot } from "../../lib/wall";
+import { AHEAD, BEHIND, fits, hangWall, HOUSE_PLACES, LIBRARY_WALLS, mid, OPEN_PLACES, PLACES, ROOM, ROOMS, SMALL_FROM, SMALL_ROOM, WALL_MOST, type Spot } from "../../lib/wall";
 import { parseSize } from "../../lib/picture";
 import { $, built, button, choose, desk, el, field, move, pic, say, send, twice, work } from "./ui";
 
@@ -13,7 +13,7 @@ const hangable = new Set(built.hangable);
 const piece = (id: string): Piece | null => { const w = work(id), s = w && hangable.has(id) ? parseSize(w.dimensions) : null; return w && s ? { id, w: s.w / 100, h: s.h / 100, status: stateOf(w) } : null; };
 const when = (at: number) => new Date(at).toLocaleString([], { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 const put = (h: Kept) => { const l = desk.papers.hangs, i = l.findIndex((x) => x.id === h.id); if (i < 0) l.push(h); else l[i] = h; };
-const emptyPlan = (): PlanIds => ({ rotunda: Array(PLACES).fill(null), chapel: null, halls: [0, 1].map(() => ({ ahead: Array(AHEAD).fill(null), behind: Array(BEHIND).fill(null), walls: Array.from({ length: ROOMS }, (_, i) => i).flatMap((room) => ([1, -1] as const).map((side) => ({ room, side, group: false, set: [] }))) })), library: LIBRARY_WALLS.map(() => ({ group: false, set: [] })), house: Array(HOUSE_PLACES).fill(null) });
+const emptyPlan = (): PlanIds => ({ rotunda: Array(PLACES).fill(null), chapel: null, halls: [0, 1].map(() => ({ ahead: Array(AHEAD).fill(null), behind: Array(BEHIND).fill(null), walls: Array.from({ length: ROOMS }, (_, i) => i).flatMap((room) => ([1, -1] as const).map((side) => ({ room, side, group: false, set: [] }))) })), library: LIBRARY_WALLS.map(() => ({ group: false, set: [] })), house: Array(HOUSE_PLACES).fill(null), open: Array(OPEN_PLACES).fill(null) });
 
 let open: Kept | null = null, place = "rotunda", picked: { wall: string; i: number } | null = null, saving = 0;
 
@@ -59,6 +59,7 @@ function walls(p: PlanIds, at: string): Wall[] {
   if (at === "rotunda") return p.rotunda.map((_, i) => ({ name: i === 0 ? "1, beside the door" : i === PLACES - 1 ? `${PLACES}, beside the door` : i === 7 ? "8, facing the door" : String(i + 1), get: () => [p.rotunda[i]], set: (v) => { p.rotunda[i] = v[0] ?? null; }, room: ROOM.rotunda, most: 1, colour: "#e9e2d6" }));
   if (at === "chapel") return [{ name: "The one painting", get: () => [p.chapel], set: (v) => { p.chapel = v[0] ?? null; }, room: ROOM.chapel, most: 1, colour: "#eceae4" }];
   if (at === "house") return (p.house ??= Array(HOUSE_PLACES).fill(null)).map((_, i) => ({ name: ["1, first on the right", "2, on the right", "3, facing the door", "4, facing the door", "5, on the left", "6, beside the door"][i], get: () => [p.house![i]], set: (v) => { p.house![i] = v[0] ?? null; }, room: ROOM.house, most: 1, colour: "#54727b" }));
+  if (at === "open") return (p.open ??= Array(OPEN_PLACES).fill(null)).map((_, i) => ({ name: ["Shelter by the leaf maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond", "Pavilion, 1", "Pavilion, 2", "Pavilion, 3", "Pavilion, 4"][i] ?? `In the cloister, ${i - SMALL_FROM + 1} of ${OPEN_PLACES - SMALL_FROM} (small works)`, get: () => [p.open![i]], set: (v) => { p.open![i] = v[0] ?? null; }, room: i < SMALL_FROM ? ROOM.open : SMALL_ROOM, most: 1, colour: i < 5 ? "#7199a6" : "#9a7f9c" }));
   const long = (w: { group: boolean; set: string[] }, name: string, room: Wall["room"], colour: string, flip = false): Wall => ({ name, get: () => w.set, set: (v) => { w.set = v.filter((x): x is string => !!x); }, room, most: WALL_MOST, colour, flip, group: { get: () => w.group, set: (v) => { w.group = v; } } });
   if (at === "library") return p.library.map((w, i) => long(w, ["Ahead on the left, by the model of Ouranos", "Ahead on the right, over the sofa", "Behind you, right of the door as you come in", "Behind you, left of the door as you come in"][i], ROOM.library, "#8d6e5c"));
   const [k, r] = [Number(at[1]), Number(at[2])], h = p.halls[k], colour = COLOURS[HALLS[k][1][r]], single = (name: string, list: (string | null)[], i: number): Wall => ({ name, get: () => [list[i]], set: (v) => { list[i] = v[0] ?? null; }, room: ROOM.pier, most: 1, colour });
@@ -69,7 +70,7 @@ function walls(p: PlanIds, at: string): Wall[] {
     ...(r ? [single("Behind you, left of the arch", h.behind, (r - 1) * 2), single("Behind you, right of the arch", h.behind, (r - 1) * 2 + 1)] : []),
   ];
 }
-const PARTS = (): [string, string][] => [["rotunda", "Rotunda"], ...HALLS.flatMap(([hall, rooms], k) => rooms.map((c, r) => [`h${k}${r}`, `${hall}, ${c} room`] as [string, string])), ["chapel", "Chapel"], ["library", "Vatel’s library"], ["house", "House on the hill"]];
+const PARTS = (): [string, string][] => [["rotunda", "Rotunda"], ...HALLS.flatMap(([hall, rooms], k) => rooms.map((c, r) => [`h${k}${r}`, `${hall}, ${c} room`] as [string, string])), ["chapel", "Chapel"], ["library", "Vatel’s library"], ["house", "House on the hill"], ["open", "Shelters and pavilion"]];
 const spotsOf = (w: Wall) => { const set = w.get().map((id) => id && piece(id)).filter((x): x is Piece => !!x); return w.most > 1 ? hangWall(set, w.group!.get(), w.room.w) : { spots: set.map((p) => ({ w: p, x: 0, y: mid(p.h) })), wide: set[0]?.w ?? 0, tall: set[0]?.h ?? 0 }; };
 const fine = (w: Wall, s: { wide: number; tall: number }) => (w.most > 1 ? fits(s, w.room) : s.wide <= w.room.w && s.tall <= w.room.h);
 /** Where a painting hangs in this arrangement, if it does. */
@@ -105,12 +106,13 @@ function map(p: PlanIds, go: (at: string) => void) {
   };
   const say2 = (t: string, x: number, y: number) => { const e = svg("text", { x, y, class: "name" }); e.textContent = t; s.append(e); };
   spot("chapel", "Chapel", svg("rect", { x: 160, y: 4, width: 40, height: 30, rx: 3, fill: "#fff" }), 180, 19, true); spot("library", "Vatel’s library", svg("path", { d: "M282 4h20l14 14v20l-14 14h-20l-14-14v-20z", fill: "#8d6e5c" }), 292, 28, false); spot("house", "House on the hill", svg("circle", { cx: 68, cy: 28, r: 25, fill: "#54727b" }), 68, 28, false); spot("rotunda", "Rotunda", svg("circle", { cx: 180, cy: 78, r: 32, fill: "#fff" }), 180, 78, true);
+  spot("open", "Shelters and pavilion", svg("path", { d: "M4 92l22-16 22 16v20h-44z", fill: "#7199a6" }), 26, 97, false);
   HALLS.forEach(([hall, rooms], k) => rooms.forEach((c, r) => { const x = k ? 146 - (r + 1) * 36 : 214 + r * 36; spot(`h${k}${r}`, `${hall}, ${c} room`, svg("rect", { x, y: 120, width: 34, height: 48, rx: 3, fill: COLOURS[c] }), x + 17, 144, false); }));
-  say2("Chapel", 228, 23); say2("Rotunda", 244, 82); say2("West hall", 74, 184); say2("East hall", 286, 184); say2("Fountain", 180, 148); say2("Vatel’s library", 292, 66); say2("House on the hill", 68, 67);
+  say2("Chapel", 228, 23); say2("Rotunda", 244, 82); say2("West hall", 74, 184); say2("East hall", 286, 184); say2("Fountain", 180, 148); say2("Vatel’s library", 292, 66); say2("House on the hill", 68, 67); say2("Out in the open", 84, 98);
   return s;
 }
 function editor() {
-  const h = open!, p = (h.plan = housed(h.plan, piece)), out = $("gOut"), title = field("Title", el("input", { value: h.title, maxLength: 120, placeholder: "The Sky Castle" })), words = field("A few lines for the entrance", el("textarea", { rows: 3, value: h.words, maxLength: 600 }));
+  const h = open!, p = (h.plan = complete(h.plan, piece)), out = $("gOut"), title = field("Title", el("input", { value: h.title, maxLength: 120, placeholder: "The Sky Castle" })), words = field("A few lines for the entrance", el("textarea", { rows: 3, value: h.words, maxLength: 600 }));
   title.input.addEventListener("input", () => { h.title = title.input.value; keep(); }); words.input.addEventListener("input", () => { h.words = words.input.value; keep(); });
   const room = el("div"), plan = el("div");
   const change = () => { keep(); draw(); };
@@ -122,7 +124,7 @@ function editor() {
   function draw() {
     plan.replaceChildren(map(p, (at) => { place = at; picked = null; draw(); }));
     const list = walls(p, place), name = PARTS().find(([at]) => at === place)![1];
-    room.replaceChildren(el("h2", { textContent: name }), el("div", { className: ["rotunda", "chapel", "house"].includes(place) ? "singles" : "wallset" }, ...list.map((w) => {
+    room.replaceChildren(el("h2", { textContent: name }), el("div", { className: ["rotunda", "chapel", "house", "open"].includes(place) ? "singles" : "wallset" }, ...list.map((w) => {
       const s = spotsOf(w), v = w.get(), full = !fine(w, s), sel = picked?.wall === w.name ? picked.i : -1, id = sel >= 0 ? v[sel] : null, a = id ? work(id) : null;
       const step = (by: number) => { const to = sel + (w.flip ? -by : by); w.set(move(v, sel, to)); picked = { wall: w.name, i: to }; change(); }, end = w.flip ? v.length - 1 : 0, last = w.flip ? 0 : v.length - 1;
       const left = button("Move left", () => step(-1)), right = button("Move right", () => step(1)); left.disabled = sel === end; right.disabled = sel === last;

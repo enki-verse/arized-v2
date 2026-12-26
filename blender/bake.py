@@ -5,7 +5,7 @@ calculates two kinds of light on every surface with Cycles: light from the open 
 sunlight bounced off everything around it. Direct sun is left out: the website draws that live.
 
   python bake.py court [size] [samples] [folder, default /tmp/bake]
-      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house wings great library study far-ground
+      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house wings great library study garden cloister studio theatre far-ground
   python bake_pack.py          mixes the two lights and writes public/light and public/models/baked-*.glb
 """
 import bpy, bmesh, sys, os, json, math, time
@@ -18,17 +18,18 @@ SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 DIR = sys.argv[4] if len(sys.argv) > 4 else "/tmp/bake"
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROUND = {"ground": (0, 0, 272), "far-ground": (-42, -130, 352)}       # x and z of the middle, and the width, as in src/scripts/ouranos/baked.ts
-HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "wings", "great", "library", "study")
+HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "wings", "great", "library", "study", "garden", "cloister", "studio", "theatre")
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
-ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
+ALBEDO = {"hedge": (.07, .11, .03), "marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.36, .20, .10), "paintred": (.32, .07, .04), "paintgreen": (.09, .16, .11), "paintblue": (.045, .10, .19), "paintochre": (.48, .25, .065), "paintrose": (.55, .25, .15), "frieze": (.74, .68, .56),
           "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
-          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30),
+          "bark": (.2, .17, .13), "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30),
           "dusk": (.36, .24, .37), "bronze": (.06, .13, .15), "niche": (.3, .22, .2), "timber": (.30, .20, .12), "slate": (.028, .037, .032), "teal": (.048, .127, .162), "plum": (.15, .10, .19), "coral": (.48, .21, .15), "violet": (.13, .067, .19), "rosestone": (.46, .13, .08), "roomstone": (.48, .35, .25), "oak": (.36, .13, .03), "walnut": (.11, .035, .015),
           "brass": (.55, .33, .07), "vault": (.09, .03, .09), "starfloor": (.11, .075, .09), "rosecloth": (.33, .05, .035), "quilt": (.42, .11, .03), "sofabase": (.05, .035, .1), "rug": (.2, .22, .05), "shade": (.05, .3, .18)}
-EMIT = {"skylight": (11.0, 11.0, 11.0), "oculus": (62.0, 62.0, 66.0), "lamp": (46.0, 30.0, 15.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
+EMIT = {"skylight": (11.0, 11.0, 11.0), "oculus": (62.0, 62.0, 66.0), "lamp": (46.0, 30.0, 15.0), "glow": (6.5, 6.2, 5.8), "northlight": (2.4, 2.55, 2.8), "courtlight": (1.9, 1.95, 2.0)}       # brighter than the eye sees them, so the rooms feel day-lit
 EMIT.update({"pane7": (5.6, 4.6, 1.3), "pane6": (4.6, 3.5, .8), "pane5": (3.5, 2.2, .4), "pane4": (2.7, 1.2, .23), "pane3": (2.3, .65, .2), "pane2": (2.0, .38, .17), "pane1": (1.6, .2, .2)})   # the library's windows, from yellow round to red
 BEVEL = {"marble", "stone", "wall", "plaster", "paintred", "paintgreen", "paintblue", "paintochre", "paintrose", "frieze", "slabs", "whitewash", "blue", "rosestone", "roomstone", "oak", "walnut"}
+PLAIN = {"garden", "cloister", "studio", "theatre"}       # many round and thin pieces: only blocks and slabs get worn edges there, or the models grow too large for a phone
 t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:5.0f}s]", *a, flush=True)
 
@@ -63,6 +64,9 @@ for o in objs:
     n = int(n.split(".")[0])
     if o.data.users > 1 and kind != "column": o.data = o.data.copy()
     o.data.materials.clear(); o.data.materials.append(mats[mat])
+    if mat == "hedge":                                                    # leaves let a good deal of light through: a hedge shades like a wall of two fifths its height
+        inv, low = o.matrix_world.inverted(), min((o.matrix_world @ v.co).z for v in o.data.vertices)
+        for v in o.data.vertices: w = o.matrix_world @ v.co; w.z = low + (w.z - low) * .4; v.co = inv @ w
     if kind.startswith("strip"): strips[o] = int(kind[5:])
     groups.setdefault("columns" if kind == "column" else "lights" if mat in EMIT else ar, []).append((n, o, mat))
 
@@ -75,7 +79,7 @@ def soften(o, mat):
     if o in strips:                                                       # remember which strip each face belongs to
         tag = bm.faces.layers.int.new("strip"); k = 1 + list(strips).index(o)
         for f in bm.faces: f[tag] = k
-    elif mat in BEVEL and len(bm.faces) < 900 and dim.min() > 0.05 and sorted(dim)[1] > 0.15:
+    elif mat in BEVEL and len(bm.faces) < (120 if area in PLAIN else 900) and dim.min() > 0.05 and sorted(dim)[1] > 0.15:
         bm.normal_update()
         hard = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(38)]
         if hard: bmesh.ops.bevel(bm, geom=hard, offset=min(0.018, 0.2 * dim.min()), segments=2, profile=0.6, affect="EDGES", clamp_overlap=True)
@@ -100,6 +104,7 @@ def stand(src, wanted, mats_, kind):
         for me in ms: i = bpy.data.objects.new(kind, me); i.matrix_world = M; sc.collection.objects.link(i)
 for k in ("olive", "fig", "laurel", "pine"): stand(f"{DIR}/scan-{k}.glb", ["leaves1", "bark1"], [leaf, bark], k)
 if planted.get("willow"): stand(f"{DIR}/scan-willow.glb", ["leaves1", "bark1"], [leaf, bark], "willow")
+if planted.get("cedar"): stand(f"{DIR}/scan-cedar.glb", ["leaves1", "bark1"], [leaf, bark], "cedar")
 if planted.get("violet"): stand(f"{DIR}/scan-blossom.glb", ["leaves1", "bark1"], [material("petal", (.36, .22, .55), through=.35), bark], "violet")
 stand(f"{DIR}/scan-rocks.glb", ["r1"], [rock], "rock")
 
@@ -128,6 +133,8 @@ def only(obs):
 def two_lights(run):
     """Sky light with its bounces, then only the bounces of the sun."""
     lamps = [o for _, o, _ in groups["lights"]]
+    if area in GROUND:                                                    # those two only help rooms; the grass has the sky itself
+        for o in lamps: o.hide_render = o.name.split("|")[1] in ("northlight", "courtlight")
     b = sc.render.bake; b.use_pass_color = False
     sun.hide_render = True; bg.inputs[1].default_value = 1
     b.use_pass_direct = b.use_pass_indirect = True; run("sky"); say("sky light done")

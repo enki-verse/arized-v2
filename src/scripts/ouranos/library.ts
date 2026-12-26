@@ -30,7 +30,7 @@ type Pt = [number, number];
 type Pt3 = [number, number, number];
 /** The ideas on the Philosophy page, one to each point of the star. */
 /** A pointed arch as points, from the bottom left over the tip to the bottom right. */
-function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
+export function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
   const a = w / 2, h = tip - spring, R = (a * a + h * h) / (2 * a), end = Math.asin(h / R), left: Pt[] = [[-a, sill]];
   for (let i = 0; i <= n; i++) { const t = (i / n) * end; left.push([-a + R - Math.cos(t) * R, spring + Math.sin(t) * R]); }
   return [...left, ...left.slice(0, -1).reverse().map(([x, y]) => [-x, y] as Pt)];
@@ -217,12 +217,18 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     for (let i = 0; i < 3; i++) put(o, box(4.4 + i * 0.5, F - i * 0.15 + 1.2, 0.42), mats.marble, 0, (F - i * 0.15 - 1.2) / 2 - 0.02 - (i ? 0 : 0.0), porchOut + 0.2 + i * 0.4);
     put(o, new THREE.TorusGeometry(0.52, 0.07, 10, 40), mats.stone, 0, 6.35, porchOut + 0.02); put(o, new THREE.CircleGeometry(0.5, 40), mats.gold, 0, 6.35, porchOut + 0.015);
     put(o, new THREE.SphereGeometry(0.2, 24, 16), mats.gold, 0, 8.45, porchOut - 0.27);
-    // the doors stand open, folded back against the wall
+    // the doors stand open, folded back against the wall: boards in a frame, long hinges, studs and a ring
     for (const e of [-1, 1]) {
-      const l = new THREE.Shape(); pointed(D.w - 0.06, 0, D.spring - F, D.tip - F - 0.04).filter(([x]) => x * -e >= -1e-6).forEach(([x, y]) => l.lineTo(x + (e * D.w) / 2, y)); l.closePath();
-      const d = new THREE.Group(); d.position.set((e * (D.w + 0.45)) / 2, F + 0.02, IN - 0.1); d.rotation.y = -e * (Math.PI - 0.25); s.add(d);
-      put(d, new THREE.ExtrudeGeometry(l, { depth: 0.09, bevelEnabled: false }), walnut);
-      for (const y of [0.5, 1.6, 2.7]) put(d, box(1.08, 0.12, 0.13), brass, -e * 0.6, y, 0.045);
+      const half = D.w / 2 - 0.03, d = new THREE.Group(); d.position.set(e * (D.w / 2 + 0.29), F + 0.02, IN - 0.05); d.rotation.y = e * 0.13; s.add(d); // from the hinge outwards; the tall edge, where the two meet, lies farthest from the way in
+      const top = (x: number) => { const a = pointed(2 * half, 0, D.spring - F, D.tip - F - 0.04, 24).slice(0, 26), u = -half + x; for (let i = 0; i + 1 < a.length; i++) if (u >= a[i][0] && u <= a[i + 1][0] && a[i + 1][0] > a[i][0]) return a[i][1] + ((a[i + 1][1] - a[i][1]) * (u - a[i][0])) / (a[i + 1][0] - a[i][0]); return a[a.length - 1][1]; };
+      const leaf = (x0: number, x1: number, y0: number, cut: number, z0: number, z1: number, m: THREE.Material) => { const l = new THREE.Shape(); l.moveTo(e * x0, y0); for (let i = 0; i <= 8; i++) { const x = x0 + ((x1 - x0) * i) / 8; l.lineTo(e * x, top(x) - cut); } l.lineTo(e * x1, y0); l.closePath(); put(d, new THREE.ExtrudeGeometry(l, { depth: z1 - z0, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }), m, 0, 0, z0); };
+      for (let k = 0; k < 6; k++) leaf(0.01 + (k * half) / 6 + 0.008, ((k + 1) * half) / 6, 0.02, 0.05, -0.09, -0.04, walnut); // six upright boards
+      for (const [y, h] of [[0.02, 0.24], [1.28, 0.16], [2.5, 0.16]]) put(d, box(half - 0.02, h, 0.05), walnut, (e * half) / 2, y + h / 2, -0.115); // rails
+      leaf(0.0, 0.13, 0.02, 0.0, -0.145, -0.03, walnut); leaf(half - 0.12, half, 0.02, 0.0, -0.145, -0.03, walnut);
+      { const n = 16, l = new THREE.Shape(); for (let i = 0; i <= n; i++) { const x = (half * i) / n; l[i ? "lineTo" : "moveTo"](e * x, top(x)); } for (let i = n; i >= 0; i--) { const x = (half * i) / n; l.lineTo(e * x, top(x) - 0.13 - 0.05 * (1 - i / n)); } l.closePath(); put(d, new THREE.ExtrudeGeometry(l, { depth: 0.105, bevelEnabled: false }), walnut, 0, 0, -0.14); } // the arch of its frame
+      for (const y of [0.7, 2.05]) { const c = new THREE.CatmullRomCurve3([[0.0, 0], [0.5, 0], [0.86, 0.02], [0.98, 0.1], [0.9, 0.17], [0.82, 0.12]].map(([x, v]) => new THREE.Vector3(e * x, y + v, -0.1))); for (const f of [1, -1]) { const m = put(d, new THREE.TubeGeometry(c, 26, 0.02, 6), brass); m.scale.y = f; m.position.y = f < 0 ? 2 * y : 0; } put(d, box(0.7, 0.075, 0.02), brass, e * 0.36, y, -0.1); for (const x of [0.2, 0.42, 0.62]) put(d, new THREE.SphereGeometry(0.02, 8, 6), brass, e * x, y, -0.113); }
+      put(d, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16).rotateX(Math.PI / 2), brass, e * (half - 0.06), 1.36, -0.155); put(d, new THREE.TorusGeometry(0.075, 0.012, 8, 24), brass, e * (half - 0.06), 1.28, -0.172);
+      for (const y of [0.7, 2.05]) put(d, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 10), brass, 0, y, -0.05); // the pins they turn on
     }
     const w = (a: number, b: number) => kit.segs.push({ ax: X + a, az: Z + OUT - 0.45, bx: X + b, bz: Z + OUT - 0.45, r: 0.5 }); w(-W_OUT / 2, -1.85); w(1.85, W_OUT / 2);
   }
@@ -331,6 +337,12 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   const plinth = spot(-4.35, -2.55, 0.5); table(plinth, 2.2, 1.9, 0.72, walnut); model.position.set(0, 1.28, 0); plinth.add(model);
   { const c = Math.cos(0.5), n = Math.sin(0.5); kit.segs.push({ ax: X - 4.35 - c * 0.3, az: Z - 2.55 + n * 0.3, bx: X - 4.35 + c * 0.3, bz: Z - 2.55 - n * 0.3, r: 0.95 }); }
 
+  /* ---- the lamp's cord, and a clock ---- */
+  const lampAt = nook.localToWorld(new THREE.Vector3(1.62, 1.35, -0.95)), cord = new THREE.Group(); cord.position.set(1.62 - 0.12, 1.6, -0.95 + 0.14); nook.add(cord);
+  { const string = prop(cord, new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 6), loose(new THREE.MeshStandardMaterial({ color: 0xe8d9b0, roughness: 0.9 })), 0, -0.17, 0), bead = prop(cord, new THREE.SphereGeometry(0.018, 16, 12), brass, 0, -0.35, 0); for (const o of [string, bead]) o.userData.area = ""; }
+  const clock = makeClock(kit, loose, brass); clock.group.position.set(-0.55, F + 2.665, IN - 0.24); clock.group.rotation.y = Math.PI; side(g, 2).add(clock.group);
+  const dusk = { value: 1 }; let glows = true, pull = 0; // how lit the room is; whether the lamp is on; how far its cord is down
+
   kit.shadowed(out); kit.shadowed(g);
   g.traverse((o) => { if (o.userData.pane || o.userData.lace || o.userData.books) o.castShadow = false; });
   const shade = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(doorway.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0x120a16 })); shade.position.set(X, Y, Z + IN + 0.3); to.add(shade); // stands in for the room from far off
@@ -341,7 +353,12 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     eye: "1.6 / sqrt(max(dot(irradiance, vec3(0.333)), 0.05))",
     indoors: (x: number, z: number) => Math.max(Math.abs(x - X), Math.abs(z - Z), (Math.abs(x - X) + Math.abs(z - Z)) * Math.SQRT1_2) < IN + 0.4,
     /** What can be read here: where it lies, how high, and from how near. The letter comes first, as it takes a closer look. */
-    readables: [{ kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
+    clock: { x: X + (IN - 0.24), z: Z + 0.55 },
+    /** Everything in here, and whatever is hung here later, grows dark with the lamp. `left`: how much of its light stays. */
+    dims(o: THREE.Object3D, left = 0.1) { darken(o, dusk, left); },
+    /** Pull the lamp's cord. */
+    lamp() { glows = !glows; pull = 1; },
+    readables: [{ kind: "deed", say: "Pull the lamp’s cord", x: lampAt.x, z: lampAt.z, y: lampAt.y, near: 1.6 }, { kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
     /** Light the star's point for an idea from the Philosophy page, in the order they have there. */
     shine(idea: string) {
       const i = IDEAS.indexOf(idea); if (i < 0) return;
@@ -354,13 +371,14 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     frost() {
       const was = room.visible; room.visible = true; shade.visible = false;
       within.value = kit.around(new THREE.Vector3(X, Y + 6.2, Z), 128); lit.value = 1;
-      room.visible = was; shade.visible = !was;
+      room.visible = was; shade.visible = !was; darken(room, dusk, 0.085);
     },
-    update(t: number, cam: THREE.Vector3) {
+    update(t: number, dt: number, cam: THREE.Vector3) {
       const near = Math.hypot(cam.x - X, cam.z - Z) < 70;
       if (near !== room.visible || !seen) { room.visible = near; shade.visible = !near; if (near && !seen) kit.reshade(); seen ||= near; }
       if (!near) return;
-      worlds(t); model.position.y = 1.28 + 0.02 * Math.sin(t * 0.5);
+      worlds(t); model.position.y = 1.28 + 0.02 * Math.sin(t * 0.5); model.rotation.y = -0.3 + t * 0.035; clock.update(t);
+      dusk.value += ((glows ? 1 : 0) - dusk.value) * Math.min(1, dt * 3.2); pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
     },
   };
 }
@@ -398,13 +416,13 @@ function vaultPaint(m: THREE.MeshStandardMaterial) {
   m.customProgramCacheKey = () => "vault";
 }
 let roofCache: THREE.MeshStandardMaterial | null = null;
-function roofMat(kit: Kit) {
+export function roofMat(kit: Kit) {
   const t = (n: string, color = false) => { const c = kit.scan(n, color).clone(); c.needsUpdate = true; return c; };
   return roofCache ??= kit.nm("roof", new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: t("clay_roof_tiles_02_col", true), normalMap: t("clay_roof_tiles_02_nrm"), roughnessMap: t("clay_roof_tiles_02_rgh") }));
 }
 /** The floor: dark stone laid in rounds, with a star of seven points, one towards each window and in its colour. */
 function starFloor(kit: Kit) {
-  const t = kit.picture(kit.fancy ? 2048 : 1536, (c, D) => {
+  const t = kit.picture(kit.fancy ? 2048 : 1024, (c, D) => {
     const r = kit.dice(77), m = D / (2 * (IN / Math.cos(Math.PI / 8))), at = (a: number, d: number): Pt => [D / 2 + Math.sin(a) * d * m, D / 2 + Math.cos(a) * d * m];
     c.fillStyle = "#2c2433"; c.fillRect(0, 0, D, D);
     for (let ring = 0; ring < 14; ring++) { // wedges of slate
@@ -425,7 +443,7 @@ function starFloor(kit: Kit) {
     }
     c.fillStyle = "#d9c08a"; c.beginPath(); c.arc(D / 2, D / 2, 0.34 * m, 0, 7); c.fill(); c.strokeStyle = "#8c6a2c"; c.stroke();
     c.lineWidth = 0.1 * m; c.strokeStyle = "#b08c50"; c.beginPath(); for (let k = 0; k < 9; k++) c.lineTo(...at((k + 0.5) * TURN, (IN - 0.75) / Math.cos(Math.PI / 8))); c.stroke();
-  });
+  }, true);
   t.anisotropy = 8; t.flipY = true;
   return t;
 }
@@ -473,7 +491,7 @@ function openBook(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.Mesh
     for (const [x, y] of [[255, 470], [255, 560]]) { c.beginPath(); c.arc(x, y, 18, Math.PI, 0); c.lineTo(x + 18, y + 40); c.lineTo(x - 18, y + 40); c.closePath(); c.stroke(); }
     for (let i = 0; i < 60; i++) { const y = 400 + r() * 350; l(290 + r() * 12, y, 312, y + 8); }
     c.fillStyle = "rgba(60,40,20,0.16)"; const s = c.createLinearGradient(D * 0.44, 0, D * 0.56, 0); s.addColorStop(0, "rgba(60,40,20,0)"); s.addColorStop(0.5, "rgba(60,40,20,0.55)"); s.addColorStop(1, "rgba(60,40,20,0)"); c.fillStyle = s; c.fillRect(D * 0.44, 0, D * 0.12, D);
-  });
+  }, true);
   page.anisotropy = 8;
   const leaf = new THREE.PlaneGeometry(0.72, 0.5, 40, 1).rotateX(-Math.PI / 2), p = leaf.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = Math.abs(p.getX(i)) / 0.36; p.setY(i, 0.012 + 0.05 * Math.pow(Math.sin(Math.min(1, u * 1.05 + 0.02) * Math.PI * 0.62), 0.8) * (1 - 0.35 * u)); } leaf.computeVertexNormals();
@@ -492,15 +510,38 @@ function hangWorlds(g: THREE.Object3D, kit: Kit, loose: (m: THREE.MeshStandardMa
   // distance and bearing from the middle, height, size, and whether it wears a ring
   const each = ([[4.1, 0.95, 5.7, 0.5, 0, 0], [3.6, 5.45, 6.7, 0.72, 1, 1], [2.1, 3.5, 7.9, 0.42, 2, 0], [4.9, 2.3, 7.2, 0.4, 3, 1], [1.2, 1.2, 9.3, 0.6, 4, 0]] as const).map(([d, a, h, s, k, ring], i) => {
     const w = new THREE.Group(), x = Math.sin(a) * d, z = Math.cos(a) * d; w.position.set(x, h, z); g.add(w);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(s, 48, 32), loose(new THREE.MeshStandardMaterial({ map: kinds[k], roughness: 0.55 }))), tilt = new THREE.Group(); tilt.rotation.z = 0.3; tilt.add(ball); w.add(tilt);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(s, 48, 32), loose(new THREE.MeshStandardMaterial({ map: kinds[k], roughness: 0.55, name: "world" }))), tilt = new THREE.Group();
+     tilt.rotation.z = 0.3; tilt.add(ball); w.add(tilt);
     const hoop = (r: number, rx: number, ry: number, t = 0.012) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 72), brass); m.rotation.set(rx, ry, 0); w.add(m); return m; };
     hoop(s * 1.16, 0, 0.3); hoop(s * 1.16, Math.PI / 2, 0, 0.018);
     if (ring) { const m = new THREE.Mesh(new THREE.RingGeometry(s * 1.4, s * 1.95, 72).rotateX(-Math.PI / 2), loose(new THREE.MeshStandardMaterial({ color: k === 1 ? 0xd9b06a : 0xb9a0c8, roughness: 0.7, side: THREE.DoubleSide }))); tilt.add(m); }
     const r = d / IN, up = TOP + RISE * Math.pow(Math.max(0, 1 - r), 0.56) - h - s * 1.16, chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, up, 6), brass); chain.position.y = s * 1.16 + up / 2; w.add(chain);
-    w.traverse((o) => { o.userData.area = undefined; });
+    w.traverse((o) => { o.userData.area = undefined; }); ball.userData.area = ""; // the ball turns, so it is never baked
     return { ball, w, v: 0.09 - i * 0.012 };
   });
-  return (t: number) => each.forEach((e, i) => { e.ball.rotation.y = t * e.v; e.w.rotation.y = 0.35 * Math.sin(t * 0.07 + i * 2); });
+  return (t: number) => each.forEach((e, i) => { e.ball.rotation.y = t * e.v * 2.4; e.w.rotation.y = 0.35 * Math.sin(t * 0.07 + i * 2) + t * 0.02; });
+}
+/** Let what hangs under `o` grow dark as `dusk` goes from 1 to 0. Windows, the lit points of the star and the star itself keep their light; the worlds keep some. */
+function darken(o: THREE.Object3D, dusk: { value: number }, left: number) {
+  o.traverse((c) => {
+    const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m || Array.isArray(m) || m.type !== "MeshStandardMaterial" || m.userData.dusk || /^pane/.test(m.name)) return;
+    const before = m.onBeforeCompile, key = m.customProgramCacheKey(), keep = m.name === "starfloor" ? 0.55 : m.name === "world" ? 0.4 : left; m.userData.dusk = true;
+    m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.uniforms.uDusk = dusk; sh.fragmentShader = "uniform float uDusk;\n" + sh.fragmentShader.replace("#include <tonemapping_fragment>", `gl_FragColor.rgb *= mix(vec3(${(keep * 0.9).toFixed(3)}, ${(keep * 0.8).toFixed(3)}, ${(keep * 1.25).toFixed(3)}), vec3(1.0), uDusk);\n#include <tonemapping_fragment>`); };
+    m.customProgramCacheKey = () => key + "|dusk" + keep; m.needsUpdate = true;
+  });
+}
+/** A mantel clock on the shelves. It ticks like any other, but whatever hour it shows, it is not this one. */
+function makeClock(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial, brass: THREE.Material) {
+  const group = new THREE.Group(), wood = loose(new THREE.MeshStandardMaterial({ color: 0x5a2416, roughness: 0.4 })), box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.userData.area = ""; group.add(q); return q; };
+  { const s = new THREE.Shape(); s.moveTo(-0.23, 0); s.lineTo(0.23, 0); s.lineTo(0.23, 0.3); s.absarc(0, 0.3, 0.23, 0, Math.PI, false); s.lineTo(-0.23, 0); add(new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 24 }), wood, 0, 0.05, -0.1); add(box(0.56, 0.05, 0.28), wood, 0, 0.025, 0); }
+  add(new THREE.TorusGeometry(0.182, 0.012, 10, 48), brass, 0, 0.35, 0.115); for (const e of [-1, 1]) add(new THREE.SphereGeometry(0.022, 14, 10), brass, e * 0.24, 0.07, 0.12);
+  const face = kit.picture(256, (c, D) => { c.fillStyle = "#efe2c2"; c.fillRect(0, 0, D, D); c.translate(D / 2, D / 2); c.fillStyle = "#2a1c18"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `600 ${D * 0.105}px "Playfair Display", Georgia, serif`; ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, i) => { c.save(); c.rotate((i / 12) * Math.PI * 2); c.translate(0, -D * 0.375); c.fillText(n, 0, 0); c.restore(); }); for (let i = 0; i < 60; i++) { c.save(); c.rotate((i / 60) * Math.PI * 2); c.fillRect(-0.7, -D * 0.47, i % 5 ? 1.2 : 2.6, D * 0.025); c.restore(); } });
+  add(new THREE.CircleGeometry(0.175, 48), loose(new THREE.MeshStandardMaterial({ map: face, roughness: 0.7 })), 0, 0.35, 0.114);
+  const dark = loose(new THREE.MeshStandardMaterial({ color: 0x18110f, roughness: 0.5 })), hand = (l: number, w: number, z: number) => { const h = add(new THREE.BoxGeometry(w, l, 0.003).translate(0, l * 0.38, 0), dark, 0, 0.35, z); return h; }, hours = hand(0.1, 0.012, 0.118), minutes = hand(0.15, 0.008, 0.121), seconds = hand(0.16, 0.003, 0.124);
+  return { group, update(t: number) {
+    const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), off = 217 + 95 * Math.sin(t * 0.011), wrong = m + off - t * 0.4, turn = Math.PI * 2; // two to five hours out, and drifting
+    hours.rotation.z = -(wrong / 720) * turn; minutes.rotation.z = -(wrong / 60) * turn; const s = Math.floor(t), k = Math.min(1, (t - s) * 9); seconds.rotation.z = ((s + k * k * (3 - 2 * k)) / 60) * turn; // the second hand steps, the other way round
+  } };
 }
 /** A model of Ouranos itself, both lands and their bridges, hanging over its table. One metre to 165. */
 function islandModel(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial) {

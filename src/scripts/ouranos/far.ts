@@ -4,19 +4,28 @@
  */
 import * as THREE from "three";
 import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./baked";
+import { makeCascade, pondStones } from "./cascade";
+import { makeFauna } from "./fauna";
+import { makeMirror } from "./flow";
+import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
+import { makeMaze } from "./maze";
+import { makeShelters } from "./shelters";
+import { makeStream, streamStones } from "./stream";
 import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bridges";
 import { makeChains } from "./chains";
 import { makeFarGround } from "./far-ground";
-import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk, WILLOW } from "./far-map";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offOldPath, offPath, offStone, onJetty, PATHS, POND, shore, sunk, WILLOW } from "./far-map";
 import { makeHouse } from "./house";
 import { EYE, fromWing, offWing, WING } from "./house-map";
 import type { HouseRoom } from "./house-room";
+import { CEDARS, CLOISTER, outOf, underfoot, offPlaces } from "./places-map";
 import type { Kit } from "./kit";
 import { makeLibrary } from "./library";
 import { makeJetty, makePond } from "./pond";
 import { makeRopeBridges } from "./rope-bridge";
-import { tower } from "./land";
-import { nextFrame } from "./scanned";
+import { LOOKOUTS, tower } from "./land";
+import { type Edge, roundEdge } from "./mason";
+import { loadMeshes, nextFrame } from "./scanned";
 import { makeWild } from "./wild";
 
 const S = THREE.MathUtils.smoothstep;
@@ -26,6 +35,12 @@ const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-15
 /** Metres from the house at which its great room is fetched, and at which it is let go again. */
 const FETCH = 80, LEAVE = 125;
 
+/** How closely the turf is drawn: a finer net where banks go down to water. */
+const byWater = (fine: number) => (u: number, v: number) => {
+  const x = u + MID.x, z = v + MID.z; if (Math.abs(x - POND.x) < 24 && Math.abs(z - POND.z) < 28) { const d = Math.min(byStream(x, z)[0] - 1.9, Math.abs(shore(x, z)) - 0.9); return fine + Math.max(0, d) * 0.6; }
+  return Math.abs(x + 68) < 14 && Math.abs(z + 158) < 24 ? fine + 0.6 * Math.max(0, Math.min(...PONDS.map((_, i) => pondEdge(i, x, z))) - 0.8) : 9;
+};
+
 /** `whole`: have the great room there from the start. `settled` is told whenever something large has been added. */
 export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: boolean; whole: boolean; settled: () => void }) {
   const { scene, fancy, mats, circs } = kit, all = new THREE.Group(), local = new THREE.Group();
@@ -34,8 +49,8 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   await nextFrame();
 
   /* the land itself */
-  local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35), kit)); await nextFrame();
-  const under = land.landUnder(here, fancy ? 0.9 : 0.6);
+  local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35, byWater(fancy ? 0.36 : 0.6)), kit)); await nextFrame();
+  const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5);
   { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
   await nextFrame();
   for (const [i, [cx, cz, h, r]] of CRAGS.entries()) {
@@ -65,18 +80,23 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   const grown = plant(kit, spot, rnd, solid);
   await stoneField(kit, spot, rnd, solid); await kit.rest(150);
   const pond = makePond(kit), stage = makeJetty(kit); all.add(pond.mesh, stage.group); await nextFrame();
+  /* the garden: water down the hill and over the rim, the maze, the shelters, and what lives there */
+  const shapes = await loadMeshes("scan-figures"), hillWater = makeMirror(), mazeWater = makeMirror();
+  const stream = makeStream(all, kit, pond.mirrored), cascade = makeCascade(all, kit, hillWater); await kit.rest();
+  const maze = makeMaze(all, kit, mazeWater, shapes); await kit.rest();
+  const shelters = makeShelters(all, kit, mazeWater, shapes), fauna = makeFauna(all, kit, shapes, maze.perches); await kit.rest();
   const wild = await makeWild(all, kit, solid); await kit.rest(150);
   kit.flowers(fancy ? 2600 : 1200, {
     on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
-    drift: (x, z) => farEdge(x, z) > 3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
-    one: (x, z) => farEdge(x, z) > 0.6 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.8 && !solid(x, z, 0),
+    drift: (x, z) => farEdge(x, z) > 3 && taken(x, z) > 0.3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
+    one: (x, z) => farEdge(x, z) > 0.6 && taken(x, z) > 0.1 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.8 && !solid(x, z, 0),
   });
   await nextFrame();
   const hue = new THREE.Color();
   const grass = await kit.grass({
     on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 85,
-    bare: (x, z) => offStone(x, z) < 0.05 || offWing(x, z) < 0.3 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || underBridge(x, z) || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
-    tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)), // trodden short beside the paths
+    bare: (x, z) => offStone(x, z) < 0.05 || covered(x, z) || offWing(x, z) < 0.3 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || underBridge(x, z) || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
+    tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)) * (Math.hypot(x - MAZE.x, z - MAZE.z) < MAZE.r ? 0.62 : 1), // trodden short beside the paths
     tint: (x, z, c) => { const g = gold(x, z), k = turfAt(x, z); c.lerp(hue.setRGB(...k.hue), k.dye); if (g > 0) c.lerp(hue.setRGB(2.5, 1.45, 0.75), g * 0.9); },
   });
 
@@ -84,7 +104,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     if (!baked) return;
     const on = (area: string, parent: THREE.Object3D = all, room?: string, eye?: string) => bakeLater(scene, parent, area, !fancy, room, eye);
     await Promise.all([
-      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house", all, "vRoom.y > 24.0", house.eye), on("wings", all, "vRoom.y > 24.0", house.eye), on("library"), on("study", library.room, "true", library.eye),
+      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house", all, "vRoom.y > 24.0", house.eye), on("wings", all, "vRoom.y > 24.0", house.eye), on("library"), on("garden"), on("study", library.room, "true", library.eye),
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
   await kit.rest(150); await light(); await kit.rest(150);
@@ -105,29 +125,39 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   };
   if (whole) await fetchRoom();
   await grown; library.frost(); pond.mirror();
+  for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
 
   return {
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
     floor: farFloor,
     /** Paved, for the sound of steps. */
-    paved: (x: number, z: number) => offStone(x, z) < 0 && !hung.over(x, z),
+    paved: (x: number, z: number) => (offStone(x, z) < 0 && !hung.over(x, z)) || underfoot(x, z) === "stone",
     /** On planks. */
-    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z),
+    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z) || underfoot(x, z) === "wood",
     /** How far a swinging bridge carries whoever stands on it, and how it leans. */
     sway: hung.sway,
     homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
     indoors: (x: number, z: number) => library.indoors(x, z) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 14.6 || offWing(x, z) < 0,
     walks: walks(),
-    get readables() { return great ? [...library.readables, ...great.readables] : library.readables; },
+    get readables() { return [...library.readables, ...cascade.readables, ...(great?.readables ?? [])]; },
     /** Have the great room ready although nobody is near yet, because somebody is on their way. */
     expect() { held = performance.now() + 60000; void fetchRoom(); },
     /** Light a point of the star in the library for an idea that has been found. */
     shine: library.shine,
     /** Whether the great room is there, for the paintings in it. */
     get great() { return !!great?.room.visible; },
+    /** Where paintings out in the open hang. */
+    open: all,
+    /** The telescope: how it is aimed, and where the eye goes. */
+    scope: shelters,
+    /** For checks. */
+    maze,
+    birds: fauna.birds, dims: library.dims, lamp: library.lamp, clock: library.clock,
+    /** Water that can be heard: over the rim, from pond to pond (each with its note), and from the statue's hands. */
+    falls: { rim: stream.lip, notes: cascade.notes, drips: shelters.drips },
     /** Where paintings in the library hang; hidden while nobody is near. */
     room: library.room,
-    update(t: number, dt: number, cam: THREE.Vector3) {
+    update(t: number, dt: number, cam: THREE.Vector3, ahead: THREE.Vector3) {
       grass(cam);
       for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
       const d = Math.hypot(cam.x - HOUSE.x, cam.z - HOUSE.z); house.wings.loose.visible = d < 70;
@@ -136,7 +166,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
       great?.update(t);
       const [lx, lz] = inHouse(cam.x, cam.z), turning = house.swing(!!great && (d < 16 || Math.hypot(lx, lz - 17.5) < 13), dt);
       if (turning ? fancy : swung) kit.reshade(); swung = turning; // a phone draws the shadows anew once the doors stand still
-      library.update(t, cam); wild.update(cam); stage.update(t); hung.update(t, cam, kit.calm());
+      library.update(t, dt, cam); wild.update(cam); stream.update(t, cam); cascade.update(cam); maze.update(t, dt, cam, ahead); fauna.update(t, dt, cam); stage.update(t); hung.update(t, cam, kit.calm());
     },
   };
 }
@@ -180,28 +210,38 @@ function makeBenches(to: THREE.Object3D, kit: Kit) {
 /** Flagstones along every walk, and real steps on the stairs. In lengths, so that far ones can be left out. */
 function pave(kit: Kit) {
   const out: { m: THREE.Mesh; x: number; z: number; r: number }[] = [], rnd = kit.dice(44);
-  const built = (x: number, z: number) => Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOUSE.r + 0.2 || octagon(x - LIBRARY.x, z - LIBRARY.z) < LIBRARY.out + 1 || (Math.abs(x - LIBRARY.x) < 2.4 && z > LIBRARY.z && z < LIBRARY.z + LIBRARY.out + 3);
+  /** What the stones stop at besides rounds and one another: the library's steps, and the bridge over the stream. */
+  const block = (x: number, z: number, turn: number, wide: number, deep: number): Edge => { const c = Math.cos(turn), n = Math.sin(turn); return (a, b) => { const u = Math.abs((a - x) * c - (b - z) * n) - wide, v = Math.abs((a - x) * n + (b - z) * c) - deep; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); }; };
+  const front = LIBRARY.out + 2.84, porch = block(LIBRARY.x, LIBRARY.z + front - 6, 0, 2.74, 6), span = block(SPAN.x, SPAN.z, SPAN.turn, SPAN.half + 0.3, SPAN.long + 0.02);
   const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
-  const crossed: P2[][] = [];
-  for (const p of PATHS) {
-    if (p.dirt) continue;
-    const k = kit.mason(farGround, rnd, built), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
+  const rounds = [...CLEARINGS, FORECOURT, TELESCOPE], fixed: Edge[] = [...rounds.map((c) => roundEdge(c)), roundEdge({ ...HOUSE, r: HOUSE.r + 0.2 }), porch, span], walks: Edge[] = [];
+  /** Where another walk already lies. */
+  const beside = (p: P2[], half: number): Edge => { const some = p.filter((_, i) => i % 2 === 0); return (x, z) => { let d = 99; for (let i = 0; i + 1 < some.length; i++) { const [ax, az] = some[i], [bx, bz] = some[i + 1]; if (Math.abs(ax - x) + Math.abs(az - z) > d + 2) continue; const u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - ax - u * t, z - az - v * t)); } return d - half - 0.02; }; };
+  /** A walk that leads to a round goes on under it, so that its last stones can be cut to it. */
+  const onward = (pts: P2[]) => { const on = (a: P2, b: P2) => rounds.some((c) => Math.hypot(a[0] - c.x, a[1] - c.z) < c.r + 0.8) ? Array.from({ length: 6 }, (_, i): P2 => [a[0] + (a[0] - b[0]) * (6 - i), a[1] + (a[1] - b[1]) * (6 - i)]) : []; const n = pts.length - 1; return [...on(pts[0], pts[1]), ...pts, ...on(pts[n], pts[n - 1]).reverse()]; };
+  for (const walk of PATHS) {
+    if (walk.dirt) continue;
+    const p = { ...walk, pts: walk.stairs ? walk.pts : onward(walk.pts) };
+    const edges = [...fixed, ...walks], k = kit.mason(farGround, rnd, () => false, edges), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
     let row = 0, last = NaN;
-    const skip = (x: number, z: number) => built(x, z) || [...CLEARINGS, FORECOURT].some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 0.1) || crossed.some((c) => c.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 1.1));
     for (let d = k.SD / 2; d < (p.pts.length - 2) / 4; d += k.SD) {
       const i = Math.floor(d * 4), t = d * 4 - i, [ox, oz] = p.pts[i], [ax, az] = p.pts[i + 1], x = ox + (ax - ox) * t, z = oz + (az - oz) * t, b = p.pts[Math.max(0, i - 2)], e = p.pts[Math.min(p.pts.length - 1, i + 3)];
       const h = Math.atan2(e[0] - b[0], e[1] - b[1]), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / k.SD; last = h;
       const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
       let o = -p.half;
-      for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; o += c; if (!skip(sx, sz)) { if (p.stairs) tread(k, sx, sz, x, z, h, c, rnd); else k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006); } } // courses fan out around a bend
+      for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m, over = edges.some((g) => g(sx, sz) < -0.1); o += c; if (!p.stairs) k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006, over); else if (!over) tread(k, sx, sz, x, z, h, c, rnd); } // courses fan out around a bend
     }
-    crossed.push(p.pts.filter((_, i) => i % 3 === 0));
+    walks.push(beside(p.pts, p.half));
     const mid = p.pts[p.pts.length >> 1]; done(k, mid[0], mid[1], Math.max(...p.pts.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]))));
   }
-  { const k = kit.mason(farGround, rnd, () => false); for (const c of [...CLEARINGS, FORECOURT]) k.round(c.x, c.z, 0, c.r); done(k, -50, -130, 160); }
+  { // before the library's steps, on either side of the round
+    const k = kit.mason(farGround, rnd, () => false, [...fixed, ...walks]); for (let j = 0; j < 4; j++) { let o = -2.75; for (const w of j % 2 ? [0.46, 0.916, 0.916, 0.916, 0.916, 0.916, 0.46] : Array(6).fill(5.5 / 6)) { k.lay(FORECOURT.x + o + w / 2, LIBRARY.z + front + 0.31 + j * 0.58, 0, w, 0.58, 0.006, true); o += w; } }
+    done(k, FORECOURT.x, FORECOURT.z, 5);
+  }
+  { const k = kit.mason(farGround, rnd, () => false); for (const c of rounds) k.round(c.x, c.z, 0, c.r); done(k, -50, -130, 160); }
   { // on the first island, up to the bridges
-    const k = kit.mason(kit.homeGround, rnd, () => false);
-    for (const l of LINKS) { const p = curve(l); let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), [x, z] = p[i], h = Math.atan2(p[i + 1][0] - x, p[i + 1][1] - z), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; k.lay(x + Math.cos(h) * m, z - Math.sin(h) * m, h, c, k.SD, 0.012); } } }
+    const home = [{ x: 0, z: -57, r: 7 }, ...LOOKOUTS], k = kit.mason(kit.homeGround, rnd, () => false, home.map((c) => roundEdge(c))), over = (x: number, z: number) => home.some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 0.1);
+    for (const l of LINKS) { const p = curve(l); let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), t = d * 4 - i, x = p[i][0] + (p[i + 1][0] - p[i][0]) * t, z = p[i][1] + (p[i + 1][1] - p[i][1]) * t, h = Math.atan2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; const sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; k.lay(sx, sz, h, c, k.SD, 0.012, over(sx, sz)); } } }
     for (const m of kit.paving(k.ms, k.cs, k.cut, HOME_GROUND)) if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x: -10, z: -40, r: 130 });
   }
   return out;
@@ -218,6 +258,7 @@ function tread(k: ReturnType<Kit["mason"]>, x: number, z: number, cx: number, cz
 const jettyView = (x: number, z: number) => { const [s, o] = jettyAt(x, z); return s > 0 && s < 40 && Math.abs(o) < 3 + s * 0.17; };
 const byWillow = (x: number, z: number, r: number) => Math.hypot(x - WILLOW.x, z - WILLOW.z) < r;
 function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
+  const offPath = offOldPath(); // chosen before the garden came, so that every tree stands where it stood
   const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [], violet: THREE.Matrix4[] = [], spots: P2[] = [];
   const foot = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => farGround(x + Math.sin(k * 0.785) * r, z + Math.cos(k * 0.785) * r)));
   const put = (list: THREE.Matrix4[], x: number, z: number, s: number, y = foot(x, z, 0.32 * s) - 0.06) => {
@@ -265,13 +306,19 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   for (const e of [-1, 1]) for (const d of [3.4, 5.2]) { const x = LIBRARY.x + e * d, z = LIBRARY.z + LIBRARY.out + 1.6; put(laurel, x, z, 0.75 + rnd() * 0.15); kit.circs.push({ x, z, r: 0.6 }); }
   // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
   for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
+  const cedar = CEDARS.map(([u, v, s, turn]) => { const [x, z] = outOf(CLOISTER, u, v); kit.circs.push({ x, z, r: 0.75 * s }); return new THREE.Matrix4().compose(new THREE.Vector3(x, foot(x, z, 0.6) - 0.02, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn), new THREE.Vector3(s, s, s)); }); kit.planted.cedar = cedar;
+  makeRoom({ olive, fig, pine, violet }, { olive: 1.9, fig: 1.6, pine: 2.6, violet: 2.6 }, 1.0, 2);
   for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
   const willow = [new THREE.Matrix4().compose(new THREE.Vector3(WILLOW.x, foot(WILLOW.x, WILLOW.z, 0.8) + 0.05, WILLOW.z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, WILLOW.turn), new THREE.Vector3(WILLOW.s, WILLOW.s, WILLOW.s))];
   kit.circs.push({ x: WILLOW.x, z: WILLOW.z, r: 0.75 }); kit.planted.willow = willow;
-  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
+  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).then(() => kit.cedar(cedar)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
+}
+/** Take out what stands closer to the garden, or to one of its paths, than it may. */
+function makeRoom<K extends string>(all: Record<K, THREE.Matrix4[]>, need: Record<K, number>, path: number, crown = 0) {
+  for (const k in all) for (let i = all[k].length - 1; i >= 0; i--) { const [x, z] = [all[k][i].elements[12], all[k][i].elements[14]]; if (taken(x, z) < need[k] || offPath(x, z) < path || offPlaces(x, z) < need[k] + crown) { all[k].splice(i, 1); FELLED.push([x, z]); } }
 }
 async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
-  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
+  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [], offPath = offOldPath();
   for (let i = 0; i < 9000 && ms.length < 190; i++) {
     const [x, z] = spot(), dry = country("scrub", x, z), big = rnd() < 0.2, s = big ? 0.9 + rnd() * 1.2 : 0.2 + rnd() * 0.5;
     if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || byWillow(x, z, 1.6) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
@@ -279,6 +326,8 @@ async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: 
     cs.push(new THREE.Color(1.35, 1.35, 1.35).lerp(new THREE.Color(2.1, 2.05, 2.0), dry).multiplyScalar(0.9 + rnd() * 0.35));
     if (big) kit.circs.push({ x, z, r: s * 1.1 });
   }
+  { const kept = { rock: [...ms] }; makeRoom(kept, { rock: 0.7 }, 0.45); for (let i = ms.length - 1; i >= 0; i--) if (!kept.rock.includes(ms[i])) { ms.splice(i, 1); cs.splice(i, 1); } }
+  pondStones(kit, ms, cs); streamStones(kit, ms, cs);
   (kit.planted.rock ??= []).push(...ms);
   await kit.boulders(ms, cs);
 }
@@ -287,10 +336,16 @@ async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: 
 function walks(): P2[] {
   const out: P2[] = [];
   for (const p of PATHS) for (let i = 0; i < p.pts.length; i += 12) out.push(p.pts[i]);
+  for (const v of [-3, -1.5, 0, 1.5, 3]) out.push([SPAN.x + Math.sin(SPAN.turn) * v, SPAN.z + Math.cos(SPAN.turn) * v]); // over the arched bridge
   for (const l of LINKS) { const p = curve(l); for (let i = 0; i < p.length; i += 8) out.push(p[i]); } // on the first island, up to the bridges
   for (const b of BRIDGES) { const n = Math.ceil(b.len / 6); for (let i = 0; i <= n; i++) { const s = 0.8 + ((b.len - 1.6) * i) / n; out.push([b.a[0] + b.dx * s, b.a[1] + b.dz * s]); } }
   for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);
   for (let i = 0; i < 24; i++) out.push([HOUSE.x + Math.sin(i * 0.2618) * (HOUSE.r + 0.9), HOUSE.z + Math.cos(i * 0.2618) * (HOUSE.r + 0.9)], [HOUSE.x + Math.sin(i * 0.2618) * 19, HOUSE.z + Math.cos(i * 0.2618) * 19]);
+  for (const r of [...MAZE.rings.slice(1).map((R, i) => (R + MAZE.rings[i]) / 2), MAZE.r + 1.5]) { const n = Math.ceil((6.2832 * r) / 1.1); for (let i = 0; i < n; i++) out.push(inMaze((i / n) * 6.2832, r)); }
+  for (const g of MAZE_GAPS) for (const d of [-1.3, 0, 1.3]) { const q = inMaze(g.a, MAZE.rings[g.ring] + d); if (g.ring || d >= 0) out.push(q); } for (let i = 0; i < 10; i++) out.push(inMaze(i * 0.6283 - 2.5, 1.84));
+  for (let i = 0; i < 8; i++) { const a = PAVILION.turn + (i * Math.PI) / 4; out.push([PAVILION.x + Math.sin(a) * 1.5, PAVILION.z + Math.cos(a) * 1.5]); if (!PAVILION.walls.includes(i)) out.push([PAVILION.x + Math.sin(a) * 2.9, PAVILION.z + Math.cos(a) * 2.9], [PAVILION.x + Math.sin(a) * 4.6, PAVILION.z + Math.cos(a) * 4.6]); }
+  SHELTERS.forEach((s, i) => { const o = OUTSIDE[i]; for (const d of [1.1, 2.1, 3.4, 4.6]) out.push([o.x + Math.sin(s.turn) * d, o.z + Math.cos(s.turn) * d]); });
+  for (const c of [{ x: TELESCOPE.x, z: TELESCOPE.z, r: 0.95 }, { x: STATUE.x, z: STATUE.z, r: 1.3 }]) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * c.r, c.z + Math.cos(i * 1.047) * c.r]);
   const inside = (a: number, r: number) => out.push([HOUSE.x + Math.sin(a + HOUSE.turn) * r, HOUSE.z + Math.cos(a + HOUSE.turn) * r]);
   for (const r of [20.5, 18.6, 17, 15.4, 13.8, 12.2, 10.6]) inside(0, r);
   for (const [r, n] of [[2.6, 8], [4.6, 12], [8.4, 20], [9.9, 24]]) for (let i = 0; i < n; i++) inside((i / n) * Math.PI * 2, r);

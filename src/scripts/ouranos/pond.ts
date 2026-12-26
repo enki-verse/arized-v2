@@ -6,7 +6,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FAR_GROUND, groundLit } from "./baked";
 import { farGround, JETTY, POND, shore } from "./far-map";
+import { byStream } from "./garden-map";
 import type { Kit } from "./kit";
+import type { Mirror } from "./flow";
 import { waterTime } from "./water";
 
 /** The boat's length, and where it lies on the water: x, z, and the cosine and sine of its turn. */
@@ -16,7 +18,7 @@ export function makePond(kit: Kit) {
   const NA = 96, NR = 18, P: number[] = [], D: number[] = [], I: number[] = [];
   for (let i = 0; i <= NA; i++) {
     const a = (i / NA) * Math.PI * 2; let reach = POND.rz * 0.6; while (shore(POND.x + Math.sin(a) * reach, POND.z + Math.cos(a) * reach) < 0.7) reach += 0.05;
-    for (let j = 0; j <= NR; j++) { const r = reach * Math.pow(j / NR, 0.7), x = POND.x + Math.sin(a) * r, z = POND.z + Math.cos(a) * r; P.push(x, POND.y, z); D.push(POND.y - farGround(x, z)); }
+    for (let j = 0; j <= NR; j++) { const r = reach * Math.pow(j / NR, 0.7), x = POND.x + Math.sin(a) * r, z = POND.z + Math.cos(a) * r; P.push(x, POND.y, z); D.push((POND.y - farGround(x, z)) * (byStream(x, z)[0] < 2.4 ? 1 - THREE.MathUtils.smoothstep(shore(x, z), -0.5, 0.65) : 1)); } // it gives way to the stream where that leaves
   }
   for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) { const k = i * (NR + 1) + j; I.push(k, k + 1, k + NR + 2, k, k + NR + 2, k + NR + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("depth", new THREE.Float32BufferAttribute(D, 1)); geo.setIndex(I);
@@ -60,7 +62,7 @@ export function makePond(kit: Kit) {
       }`,
   });
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = true;
-  return { mesh: m, /** Take the picture that it mirrors. */ mirror() { m.visible = false; seen.value = kit.around(new THREE.Vector3(POND.x, POND.y + 1.5, POND.z), kit.fancy ? 256 : 128); has.value = 1; m.visible = true; } };
+  return { mesh: m, /** The same picture, for what runs out of it. */ mirrored: { seen, has } as Mirror, /** Take the picture that it mirrors. */ mirror() { m.visible = false; seen.value = kit.around(new THREE.Vector3(POND.x, POND.y + 1.5, POND.z), kit.fancy ? 256 : 128); has.value = 1; m.visible = true; } };
 }
 
 /** The landing stage, and a small boat tied to it. */

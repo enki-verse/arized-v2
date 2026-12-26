@@ -88,8 +88,8 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
     return [a / l, b / l];
   }
 
-  /** The top of the island as an even net, its border drawn exactly onto the rim. */
-  function landTop(height: (x: number, z: number) => number, cell: number) {
+  /** The top of the island as an even net, its border drawn exactly onto the rim. `fine`: how long the net's threads may be at a place, where the ground needs a closer one. */
+  function landTop(height: (x: number, z: number) => number, cell: number, fine?: (x: number, z: number) => number) {
     const n = Math.ceil((2 * reach) / cell), id = new Int32Array((n + 1) * (n + 1)).fill(-1), P: number[] = [], I: number[] = [];
     const at = (i: number) => i * cell - reach;
     const on = new Uint8Array((n + 1) * (n + 1));
@@ -97,9 +97,10 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
     const vert = (i: number, j: number) => {
       const k = j * (n + 1) + i;
       if (id[k] < 0) {
-        let x = at(i), z = at(j);
+        let x = at(i), z = at(j), down = 0;
+        if (!on[k]) down = 0.2; // tucked in under the turf that rolls over the edge
         if (!on[k]) for (let s = 0; s < 4; s++) { const d = edge(x, z), [a, b] = inland(x, z); x -= a * d; z -= b * d; }
-        id[k] = P.length / 3; P.push(x, height(x, z), z);
+        id[k] = P.length / 3; P.push(x, height(x, z) - down, z);
       }
       return id[k];
     };
@@ -109,9 +110,28 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
       const [a, b, c, d] = q.map(([x, y]) => vert(x, y));
       I.push(a, d, b, b, d, c);
     }
+    let net = I;
+    if (fine) for (let round = 0; round < 4; round++) { // halve every thread that is too long there; both of its neighbours agree on that, so no gap opens
+      const many = new Map<number, number>(), half = new Map<number, number>(), key = (a: number, b: number) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a), next: number[] = [];
+      const near = (k: number) => { const a = net[k], b = net[k + 1], c = net[k + 2], x = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, z = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3; return fine(x, z) < 1.5 * cell; }, touched = new Uint8Array(net.length / 3);
+      for (let k = 0; k < net.length; k += 3) if (near(k)) { touched[k / 3] = 1; for (let e = 0; e < 3; e++) { const q = key(net[k + e], net[k + ((e + 1) % 3)]); many.set(q, (many.get(q) ?? 0) + 1); } }
+      const cut = (a: number, b: number) => {
+        const q = key(a, b), had = half.get(q); if (had !== undefined) return had; let v = -1;
+        if (many.get(q) === 2) { const x = (P[a * 3] + P[b * 3]) / 2, z = (P[a * 3 + 2] + P[b * 3 + 2]) / 2; if (Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 2] - P[b * 3 + 2]) > fine(x, z) * 1.3) { v = P.length / 3; P.push(x, height(x, z), z); } }
+        half.set(q, v); return v;
+      };
+      for (let k = 0; k < net.length; k += 3) {
+        const t = [net[k], net[k + 1], net[k + 2]]; if (!touched[k / 3]) { next.push(...t); continue; }
+        const m = [cut(t[0], t[1]), cut(t[1], t[2]), cut(t[2], t[0])], n = m.filter((v) => v >= 0).length;
+        if (n === 0) next.push(...t);
+        else if (n === 3) next.push(t[0], m[0], m[2], m[0], t[1], m[1], m[2], m[1], t[2], m[0], m[1], m[2]);
+        else { const s = n === 1 ? m.findIndex((v) => v >= 0) : (m.findIndex((v) => v < 0) + 1) % 3, [a, b, c] = [t[s], t[(s + 1) % 3], t[(s + 2) % 3]], p = m[s], q = m[(s + 1) % 3]; if (n === 1) next.push(a, p, c, p, b, c); else next.push(p, b, q, a, p, q, a, q, c); }
+      }
+      const done = next.length === net.length; net = next; if (done) break;
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    g.setIndex(I); g.computeVertexNormals();
+    g.setIndex(net); g.computeVertexNormals();
     return g;
   }
 
@@ -124,18 +144,19 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
     return { at: o, out: n };
   }
 
-  /** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. */
-  function landUnder(height: (x: number, z: number) => number, detail: number) {
+  /** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. `fine`: where the rim needs closer points, because water has cut into it. */
+  function landUnder(height: (x: number, z: number) => number, detail: number, fine?: (x: number, z: number) => boolean) {
     const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
     // cliffs: from a turfy lip, down and then back in under the island
-    const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, ring = rim.filter((_, i) => i % skip === 0), n = ring.length;
+    const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, coarse = rim.filter((_, i) => i % skip === 0), mix = (a: typeof rim[0], b: typeof rim[0], t: number) => { const ix = a.ix + (b.ix - a.ix) * t, iz = a.iz + (b.iz - a.iz) * t, l = Math.hypot(ix, iz) || 1; return { ...a, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ix: ix / l, iz: iz / l }; };
+    const ring = coarse.flatMap((p, i) => (fine?.(p.x, p.z) ? [0, 0.2, 0.4, 0.6, 0.8].map((t) => mix(p, coarse[(i + 1) % coarse.length], t)) : [p])), n = ring.length;
     const rows = Math.round(30 * detail), D = DROP;
     for (let j = 0; j <= rows + 2; j++) {
       const t = Math.max(0, (j - 2) / rows);
       for (let i = 0; i <= n; i++) {
         const p = ring[i % n], top = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4);
         if (j < 2) { // turf rolling over the edge
-          const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.22 : 0.06), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
+          const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.13 : 0.05), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
         }
         const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), back = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15;
         P.push(p.x + p.ix * back, y, p.z + p.iz * back);

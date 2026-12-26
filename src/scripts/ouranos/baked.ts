@@ -63,8 +63,9 @@ function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: 
   const m = src.clone();
   if (m.side === THREE.BackSide) m.side = THREE.FrontSide; // Blender turns the dome's lining to face inward
   m.lightMap = map; m.lightMapIntensity = RANGE;
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient("irradiance = lightMapIrradiance;" + (room ? `
       if (${room}) irradiance *= ${eye};` : "")));
     if (room) {
@@ -88,8 +89,9 @@ export function roomLit(m: THREE.MeshStandardMaterial, irradiance: string) {
 /** Columns share one shape and one picture: each has a strip of light, angle across and height upward. */
 function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, count: number, height: number) {
   const m = src.clone();
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.uniforms.tStrips = { value: strips };
     sh.uniforms.uTall = { value: height };
     sh.vertexShader = "attribute float strip; varying vec4 vStrip;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vStrip = vec4(position, strip);");
@@ -109,8 +111,8 @@ evenLight.colorSpace = THREE.SRGBColorSpace; evenLight.needsUpdate = true;
 export type Ground = { name: string; x: number; z: number; span: number; light: { value: THREE.Texture } };
 export const HOME_GROUND: Ground = { name: "ground", x: 0, z: 0, span: 272, light: { value: evenLight } };
 export const FAR_GROUND: Ground = { name: "far-ground", x: -42, z: -130, span: 352, light: { value: evenLight } };
-/** Make a material take its general light from the ground's light map at its place in the world. */
-export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
+/** Make a material take its general light from the ground's light map at its place in the world. `open`: how much of the sky reaches it at the least, for what stands above ground that lies in deep shade. */
+export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND, open = 0) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
@@ -125,9 +127,9 @@ export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
         vGL = (gw.xz - vec2(${on.x.toFixed(1)}, ${on.z.toFixed(1)})) / ${on.span.toFixed(1)} + 0.5;
       }`);
     sh.fragmentShader = "uniform sampler2D tGround; varying vec2 vGL;\n" + sh.fragmentShader
-      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};`));
+      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};${open ? ` irradiance = max(irradiance, vec3(0.97, 1.11, 1.4) * ${open.toFixed(2)});` : ""}`));
   };
-  m.customProgramCacheKey = () => key + "|" + on.name;
+  m.customProgramCacheKey = () => key + "|" + on.name + (open ? open.toFixed(2) : "");
   return m;
 }
 
