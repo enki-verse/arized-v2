@@ -27,11 +27,12 @@ function air(u: number, y: number, v: number) {
   const landing = Math.max(arch(v - 1.8, y - (CAVE.top - 0.1), 1.15, 1.5), ends(u, -1.2, 1.9));
   const stair = Math.max(arch(v - stairMid(u), y - under(u), 1.15, 1.75), ends(u, 1.4, 13.6));
   const hall = Math.max(arch(v - 5, y - CAVE.low, 2.75, 2.05, 2.45), ends(u, P.hall.u0 - 0.2, P.hall.u1 + 0.2));
-  const mouth = Math.max(arch(u - 19.5, y - CAVE.low, 4.25, 1.75, 1.5), ends(v, 6.6, 13));
+  const mouth = Math.max(arch(u - 19.5, y - CAVE.low + 0.3, 4.25, 2.05, 1.5), ends(v, 6.6, 20)); // open to the clouds: it runs on past the end of the rock, and its floor of rock lies below the paving
   return { all: Math.min(door, landing, stair, hall, mouth), inner: Math.min(landing, stair, hall, mouth) };
 }
 
-export function makeCaverns(to: THREE.Object3D, kit: Kit) {
+/** `rough`: the rock in large pieces only, for a phone that puts the baked rock in its place a moment later. */
+export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   const { mats, nm, fancy } = kit, all = new THREE.Group(), loose = new THREE.Group(), rnd = kit.dice(171), n = noise3(7);
   for (const g of [all, loose]) { g.position.set(CAVE.x, 0, CAVE.z); g.rotation.y = Math.atan2(-CAVE.t[1], CAVE.t[0]); to.add(g); g.updateMatrixWorld(true); } all.userData.area = "caverns";
   const put = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, turn = 0, g: THREE.Object3D = all) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.y = turn; g.add(q); return q; };
@@ -43,7 +44,7 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit) {
     const knot = roundBox(u, y, v, -2.9, 2.9, 4.6, 8.75 + 0.9 * n(u * 0.5, 3, v * 0.5, 2), -2.45, 0.95, 0.9);
     const back = roundBox(u, y, v, -2.6, 27.2, -9, 5.05 - 0.04 * Math.max(0, u - 6), -3.2, 2.2, 1.1);
     const drop = Math.hypot((u - 19.4) / 8, (y + 2.6) / 6.2, (v - 4.7) / 4.4) - 1, root = Math.hypot((u - 20.5) / 3.2, (y + 8) / 4, (v - 5.3) / 2.4) - 1;
-    const solid = smin(smin(Math.min(inner - 1.35, knot), back, 1.6), Math.min(drop * 4.4, root * 2.4), 2.2);
+    const solid = smin(smin(Math.min(Math.max(inner - 1.35, v - 10.5), knot), back, 1.6), Math.min(drop * 4.4, root * 2.4), 2.2);
     const floor = caveFloorAt(Math.max(-1, Math.min(26, u)), v), over = y - floor;
     const smooth = a > -0.25 && a < 1.1 ? 0.06 + 0.32 * S(over, 1.2, 2.9) : 0.45; // walls flat to above a painting's height
     return Math.max(solid + wild * 0.9 * (smooth > 0.3 ? 1 : 0.2), -a) + fine * smooth;
@@ -51,7 +52,7 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit) {
   const tone = [new THREE.Color(0.86, 0.75, 0.57), new THREE.Color(0.74, 0.55, 0.33), new THREE.Color(0.58, 0.34, 0.2)], c = new THREE.Color();
   const stone = kit.surface(nm("caverock", new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), "rock");
   const ready = (async () => {
-    const g = await surfaceNets(rock, new V(-3.6, -12.5, -3.4), new V(27.8, 10.2, 13.4), fancy ? 0.36 : 0.5, () => kit.rest(0));
+    const g = await surfaceNets(rock, new V(-3.6, -12.5, -3.4), new V(27.8, 10.2, 13.4), fancy ? 0.36 : rough ? 1 : 0.5, () => kit.rest(0));
     const p = g.attributes.position, col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const [u, y, v] = [p.getX(i), p.getY(i), p.getZ(i)], bed = n(0.4, y * 0.55 + n(u * 0.05, 0, v * 0.05, 2) * 2.4, 0.3, 2), k = bed < 0.45 ? 0 : bed < 0.6 ? 1 : 2;

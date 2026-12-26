@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { bakeLater } from "./baked";
 import { CAVE, COURT, GLASSHOUSE, outOfCave } from "./below-map";
+import { slim } from "./lean";
 import type { Kit } from "./kit";
 
 /** Metres at which a phone builds a place, and at which it lets it go. */
@@ -18,7 +19,7 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
   let evening = 0;
   const places: Place[] = [
     { name: "caverns", x: hx, z: hz, made: null, coming: null, async make(home) {
-      const { makeCaverns } = await import("./caverns"); const c = makeCaverns(home, kit); await c.ready; await kit.rest(150);
+      const { makeCaverns } = await import("./caverns"); const c = makeCaverns(home, kit, o.baked); await c.ready; await kit.rest(150);
       await bake(home, "caverns", "true", "1.9 / sqrt(1.0 + 0.9 * dot(irradiance, vec3(0.333)))"); return c;
     } },
     { name: "glasshouse", x: GLASSHOUSE.x, z: GLASSHOUSE.z, made: null, coming: null, async make(home) {
@@ -30,11 +31,16 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
   ];
   /** Walls and posts a place has put in the walker's way, so that they go when it goes. */
   const blocks = () => [...kit.segs, ...kit.circs] as object[];
-  const fetch = (p: Place) => (p.coming ??= (async () => {
-    const home = new THREE.Group(); to.add(home); const before = new Set(blocks());
-    const m = await p.make(home); p.home = home; p.walls = new Set(blocks().filter((x) => !before.has(x))); p.made = m;
+  let turn: Promise<void> = Promise.resolve();
+  /** One place after another, so that each knows its own walls and a phone never carries the making of two at once. */
+  const fetch = (p: Place) => (p.coming ??= (turn = turn.then(async () => {
+    const home = new THREE.Group(), before = new Set(blocks());
+    home.visible = kit.fancy; to.add(home); // a phone shows it once it is whole and slim, so that nothing reaches the graphics chip in full
+    const m = await p.make(home);
+    if (!kit.fancy) { slim(home); home.visible = true; }
+    p.home = home; p.walls = new Set(blocks().filter((x) => !before.has(x))); p.made = m;
     if (m.fire !== undefined) m.fire = evening; kit.reshade(); o.settled();
-  })().catch((e) => { console.error("Ouranos: missing", p.name, e); setTimeout(() => { p.coming = null; }, 15000); }));
+  }).catch((e) => { console.error("Ouranos: missing", p.name, e); setTimeout(() => { p.coming = null; }, 15000); })));
   const leave = (p: Place) => {
     if (!p.made || !p.home) return;
     p.home.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh && !(q as THREE.Points).isPoints) return; m.geometry.dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k.lightMap) { k.lightMap.dispose(); k.dispose(); } });
