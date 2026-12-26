@@ -17,13 +17,18 @@ const uploaded = new WeakSet<object>(), waiting = new WeakSet<object>();
 export function watchUploads() {
   for (const kind of [THREE.BufferAttribute, THREE.InterleavedBuffer]) (kind.prototype as { onUploadCallback: () => void }).onUploadCallback = function (this: object) { uploaded.add(this); };
 }
-const slimmed = new WeakSet<object>();
+const slimmed = new WeakSet<object>(), readers = new WeakMap<object, Set<object>>();
+/** Give a shape's numbers back to the system now, not when the browser next sweeps up; only once no other shape reads them. */
+function giveBack(a: object, numbers: THREE.TypedArray) {
+  const b = numbers.buffer as ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }, all = readers.get(b); all?.delete(a);
+  if (all && !all.size && numbers.byteLength === b.byteLength) queueMicrotask(() => { try { b.transfer?.(0); } catch { /* then it goes with the next sweep */ } });
+}
 /**
  * Shapes in fewer bytes, before they are drawn for the first time: the way a surface faces in four bytes instead of twelve, places in a
  * light map in four instead of eight, and corners counted in two bytes where that is enough. Nobody can see the difference.
  */
-export function slim(scene: THREE.Scene) {
-  const still = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined | null): a is THREE.BufferAttribute => !!a && (a as THREE.BufferAttribute).isBufferAttribute && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && !uploaded.has(a) && (a as THREE.BufferAttribute).usage === THREE.StaticDrawUsage && (a as THREE.BufferAttribute).version === 0;
+export function slim(scene: THREE.Object3D) {
+  const still = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined | null): a is THREE.BufferAttribute => !!a && (a as THREE.BufferAttribute).isBufferAttribute && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && !uploaded.has(a) && (a as THREE.BufferAttribute).usage === THREE.StaticDrawUsage; // one that was turned or moved while it was being built counts too: only `usage` says that a shape will change
   scene.traverse((o) => {
     const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (!g || slimmed.has(g)) return; slimmed.add(g);
     const { normal, uv1 } = g.attributes, index = g.index;
@@ -38,13 +43,15 @@ export function slim(scene: THREE.Scene) {
 /** Let go of our copy of all that is planted by the hundred. Of single pieces the bare shape is kept, since taps are tested against it, unless they are too airy to hide a painting. */
 export function letGo(scene: THREE.Scene) {
   const kept = new Set<object>(), parts = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index].filter((a) => !!a).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute[], many: THREE.InstancedMesh[] = [], single: THREE.BufferGeometry[] = [];
-  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else { single.push(m.geometry); if (!m.userData.work && (!m.receiveShadow || m.userData.airy)) { m.raycast = () => {}; return; } const { position, uv } = m.geometry.attributes; for (const a of [position, uv, m.geometry.index]) if (a) kept.add((a as THREE.InterleavedBufferAttribute).data ?? a); } });
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else { single.push(m.geometry); if (!m.userData.work && (!m.receiveShadow || m.userData.airy)) { m.raycast = () => {}; return; } const { position, uv } = m.geometry.attributes; for (const a of [position, m.userData.work ? uv : null, m.geometry.index]) if (a) kept.add((a as THREE.InterleavedBufferAttribute).data ?? a); } });
   let bytes = 0;
-  const drop = (a: THREE.BufferAttribute) => { bytes += a.array.byteLength; a.array = new (a.array.constructor as Uint8ArrayConstructor)(0); Object.defineProperty(a, "needsUpdate", { set() { console.warn("Ouranos: a shape that was given up is asked to change; mark it as dynamic"); } }); };
+  const drop = (a: THREE.BufferAttribute) => { const was = a.array as THREE.TypedArray; bytes += was.byteLength; a.array = new (was.constructor as Uint8ArrayConstructor)(0); giveBack(a, was); Object.defineProperty(a, "needsUpdate", { set() { console.warn("Ouranos: a shape that was given up is asked to change; mark it as dynamic"); } }); };
   const offer = (a: THREE.BufferAttribute | null) => {
-    if (!a || kept.has(a) || a.version > 0 || a.usage !== THREE.StaticDrawUsage || a.array.byteLength < 4096) return;
+    if (!a || kept.has(a) || a.usage !== THREE.StaticDrawUsage || a.array.byteLength < 4096) return;
     kept.add(a); if (uploaded.has(a)) drop(a); else if (!waiting.has(a)) { waiting.add(a); a.onUpload(() => drop(a)); }
   };
+  const reads = (a: THREE.BufferAttribute | null) => { const b = a?.array.buffer; if (!b) return; if (!readers.has(b)) readers.set(b, new Set()); readers.get(b)!.add(a); };
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.geometry) parts(m.geometry).forEach(reads); if (m.isInstancedMesh) { reads(m.instanceMatrix); reads(m.instanceColor); } });
   for (const g of single) { if (!g.boundingSphere) g.computeBoundingSphere(); parts(g).forEach(offer); }
   for (const m of many) {
     if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();

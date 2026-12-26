@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
 await page.goto("http://localhost:4321/gallery?shot&raw", { waitUntil: "load", timeout: 90000 });
 await page.waitForFunction(() => window.__ouranos, null, { timeout: 120000 });
 const [download, planted] = await Promise.all([
-  page.waitForEvent("download"),
+  page.waitForEvent("download", { timeout: 300000 }),
   page.evaluate(async () => {
     await window.__ouranos.ready; // the second land is built after the first
     const { glb, planted } = await window.__ouranos.bake();
