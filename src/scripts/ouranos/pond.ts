@@ -10,6 +10,7 @@ import { byStream } from "./garden-map";
 import type { Kit } from "./kit";
 import type { Mirror } from "./flow";
 import { waterTime } from "./water";
+import { DUSK } from "./dusk";
 
 /** The boat's length, and where it lies on the water: x, z, and the cosine and sine of its turn. */
 const BOAT = 3.1, afloat = { value: new THREE.Vector4(0, -1e4, 1, 0) };
@@ -25,9 +26,9 @@ export function makePond(kit: Kit) {
   const seen = { value: null as THREE.CubeTexture | null }, has = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uT: waterTime, uBoat: afloat, uEnv: seen, uHas: has, uC: { value: new THREE.Vector3(POND.x, POND.y + 1.5, POND.z) }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) } },
+    uniforms: { uEve: DUSK, uT: waterTime, uBoat: afloat, uEnv: seen, uHas: has, uC: { value: new THREE.Vector3(POND.x, POND.y + 1.5, POND.z) }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) } },
     vertexShader: "attribute float depth; varying vec3 vP; varying float vD; void main() { vP = position; vD = depth; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vP; varying float vD; uniform float uT, uHas; uniform vec4 uBoat; uniform samplerCube uEnv; uniform vec3 uC, uSun; uniform sampler2D tBed;
+    fragmentShader: `varying vec3 vP; varying float vD; uniform float uT, uHas, uEve; uniform vec4 uBoat; uniform samplerCube uEnv; uniform vec3 uC, uSun; uniform sampler2D tBed;
       #include <common>
       float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -56,6 +57,11 @@ export function makePond(kit: Kit) {
         vec3 light = exp(-(go + deep) * vec3(2.6, 1.7, 2.2)), murk = vec3(0.03, 0.055, 0.032);
         vec3 col = mix(murk * (1.0 - light) + bed * light, around(R), F);
         col += vec3(3.4, 2.4, 1.52) * 6.0 * pow(max(0.0, dot(normalize(R), uSun)), 900.0) * smoothstep(0.5, 1.0, vD); // by the banks, plants and boat stand in its way
+        if (uEve > 0.0) { // in the evening the pond dims with the sky, and a soft light rises from within it
+          col *= mix(vec3(1.0), vec3(0.6, 0.47, 0.6), uEve);
+          float glow = pow(n2(p * 0.9 + vec2(uT * 0.03, -uT * 0.02)), 2.0) * 0.7 + pow(n2(p * 4.1 - uT * 0.09), 6.0) * 1.6;
+          col += vec3(0.22, 0.85, 0.72) * glow * uEve * smoothstep(0.0, 0.25, vD) * 0.5;
+        }
         gl_FragColor = vec4(col, max(smoothstep(0.0, 0.07, vD), F * smoothstep(-0.01, 0.02, vD)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

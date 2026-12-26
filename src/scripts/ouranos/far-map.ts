@@ -7,6 +7,7 @@ import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
 import { byStream, MAZE, NEW_WALKS, onSpan, PAVILION, SHELTERS, SPAN, spanTop, inShelter, TELESCOPE, terraced } from "./garden-map";
 import { makeLand } from "./land";
 import { placed, stands } from "./places-map";
+import { caveFloor } from "./below-map";
 import { GREAT, HOUSE, HOUSE_STEPS, inHouse, offWing } from "./house-map";
 export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
 
@@ -193,6 +194,7 @@ function raised(x: number, z: number) {
 }
 /** Where someone stands on this land or on a bridge, or null in the air. */
 export function farFloor(x: number, z: number) {
+  const cave = caveFloor(x, z); if (cave !== null) return cave; // down through the rock: in the air beside the cliff, where nobody else walks
   let h: number | null = farEdge(x, z) > 0 ? farGround(x, z) + raised(x, z) : null;
   for (const b of BRIDGES) { const [s, o] = onBridge(b, x, z); if (Math.abs(o) >= b.half + 0.85) continue; if (s >= 0 && s <= b.len) h = Math.max(h ?? -99, deckY(b, s)); else if (h === null && s > -2.1 && s < b.len + 2.1) h = s < 0 ? b.ya : b.yb; } // the last step onto the cliff holds as well, also where the rim curves away beside it
   return h;

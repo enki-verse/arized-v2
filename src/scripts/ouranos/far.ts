@@ -8,6 +8,7 @@ import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
 import { makeMirror } from "./flow";
 import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
+import { caveDepth, caveEdge, caveHollow, underGlass } from "./below-map";
 import { makeMaze } from "./maze";
 import { makeShelters } from "./shelters";
 import { makeStream, streamStones } from "./stream";
@@ -30,7 +31,8 @@ import { makeWild } from "./wild";
 
 const S = THREE.MathUtils.smoothstep;
 /** Rock towers: x, z, height, radius. They stand near the rim, and lead the eye from place to place. */
-const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 16, 5.5], [-30, -243, 15, 5], [-96, -116, 13, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
+/** Towers of rock along the rim: x, z, height and radius. Two gave their places to the courtyard and the caverns (height 0), and keep their numbers so the others stay as they were. */
+const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 0, 5.5], [-30, -243, 15, 5], [-96, -116, 0, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
 
 /** Metres from the house at which its great room is fetched, and at which it is let go again. */
 const FETCH = 80, LEAVE = 125;
@@ -50,10 +52,11 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
 
   /* the land itself */
   local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35, byWater(fancy ? 0.36 : 0.6)), kit)); await nextFrame();
-  const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5);
+  const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5 || caveDepth(x + MID.x, z + MID.z) > -9, (x, y, z) => caveHollow(x + MID.x, y, z + MID.z));
   { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
   await nextFrame();
   for (const [i, [cx, cz, h, r]] of CRAGS.entries()) {
+    if (!h) continue;
     let x = cx, z = cz; // set back from the rim as far as its foot needs
     for (let k = 0; k < 40 && farEdge(x, z) < r * 0.85; k++) { const [a, b] = land.inland(x - MID.x, z - MID.z); x += a * 0.8; z += b * 0.8; }
     if (offPath(x, z) < r) { console.warn("Ouranos: no room for a crag at", cx, cz); continue; }
@@ -128,7 +131,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
 
   return {
-    edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
+    edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)),
     floor: farFloor,
     /** Paved, for the sound of steps. */
     paved: (x: number, z: number) => (offStone(x, z) < 0 && !hung.over(x, z)) || underfoot(x, z) === "stone",
@@ -137,13 +140,16 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     /** How far a swinging bridge carries whoever stands on it, and how it leans. */
     sway: hung.sway,
     homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
-    indoors: (x: number, z: number) => library.indoors(x, z) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 14.6 || offWing(x, z) < 0,
+    indoors: (x: number, z: number) => library.indoors(x, z) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 14.6 || offWing(x, z) < 0 || caveDepth(x, z) > -1.2 || underGlass(x, z),
     walks: walks(),
     get readables() { return [...library.readables, ...cascade.readables, ...(great?.readables ?? [])]; },
     /** Have the great room ready although nobody is near yet, because somebody is on their way. */
     expect() { held = performance.now() + 60000; void fetchRoom(); },
     /** Light a point of the star in the library for an idea that has been found. */
     shine: library.shine,
+    /** How far the ending has come, once the whole star is lit and someone stands inside. */
+    get ending() { return library.ending; },
+    set ending(v: number) { library.ending = v; },
     /** Whether the great room is there, for the paintings in it. */
     get great() { return !!great?.room.visible; },
     /** Where paintings out in the open hang. */

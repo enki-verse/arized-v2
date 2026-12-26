@@ -2,6 +2,7 @@
  * The cloister of years, the studio and the sky theatre, in numbers only. far-map.ts shapes the ground for them; cloister.ts, studio.ts
  * and theatre.ts build them, once the rest of the land is up.
  */
+import { BELOW_WALKS, belowWalks, flooredBelow, offBelow, placedBelow, standsBelow, underfootBelow } from "./below-map";
 type P2 = [number, number];
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** A place in the room's own measure: x to its right, z towards its door. */
@@ -41,39 +42,40 @@ export function placed(x: number, z: number, h: number) {
   { const d = Math.hypot(x - CLOISTER.x, z - CLOISTER.z); if (d < 20) h += (CLOISTER.y - h) * (1 - S(CLOISTER.outer + 1.6, 19, d)); }
   if (Math.abs(x - STUDIO.x) < 13 && Math.abs(z - STUDIO.z) < 13) { const [u, v] = inStudio(x, z), d = Math.hypot(Math.max(0, Math.abs(u) - STUDIO.w / 2 - 0.8), Math.max(0, Math.abs(v) - STUDIO.d / 2 - 0.8)); h += (STUDIO.y - h) * (1 - S(0, 4, d)); }
   { const T = THEATRE, r = Math.hypot(x - T.x, z - T.z); if (r < last + 6) h += (T.y + (top - T.y) * Math.min(1, Math.max(0, r - T.first) / (last - T.first)) * S(0.9, 1.5, Math.abs(Math.atan2(...inTheatre(x, z)))) - h) * (1 - S(last + 0.4, last + 6, r)); }
-  return h;
+  return placedBelow(x, z, h);
 }
 /** How far their floors stand above the ground. */
 export function stands(x: number, z: number) {
   const r = Math.hypot(x - CLOISTER.x, z - CLOISTER.z); if (r < CLOISTER.outer + 2) return CLOISTER.up * S(CLOISTER.inner - 0.75, CLOISTER.inner - 0.3, r) * (1 - S(CLOISTER.outer + 0.35, CLOISTER.outer + 1.1, r));
   if (Math.abs(x - STUDIO.x) < 8 && Math.abs(z - STUDIO.z) < 8) { const [u, v] = inStudio(x, z), d = Math.max(Math.abs(u) - STUDIO.w / 2, Math.abs(v) - STUDIO.d / 2); return STUDIO.up * (1 - S(0.05, 0.6, d)); }
   const q = Math.hypot(x - THEATRE.x, z - THEATRE.z); if (q < last + 0.3) { const [u, v] = inTheatre(x, z); return onSteps(u, v) ? 0.19 * S(THEATRE.first - 0.3, THEATRE.first + 0.2, q) * (1 - S(last - 0.1, last + 0.3, q)) : 0.03; }
-  return 0;
+  return standsBelow(x, z);
 }
 const onSteps = (u: number, v: number) => Math.abs(Math.atan2(u, -v)) < THEATRE.spread;
 /** Metres from the nearest of them, negative inside. */
 export function offPlaces(x: number, z: number) {
   const c = Math.hypot(x - CLOISTER.x, z - CLOISTER.z) - CLOISTER.outer - 0.8, t = Math.hypot(x - THEATRE.x, z - THEATRE.z) - last - 0.3, [u, v] = inStudio(x, z), a = Math.abs(u) - STUDIO.w / 2 - 0.5, b = Math.abs(v) - STUDIO.d / 2 - 0.5;
-  return Math.min(c, t, a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b));
+  return Math.min(c, t, a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b), offBelow(x, z));
 }
 /** Where nothing grows: floors and stone. The court of the cloister and the grass beside the theatre's steps stay green. */
 export function floored(x: number, z: number) {
   const r = Math.hypot(x - CLOISTER.x, z - CLOISTER.z); if (r < CLOISTER.outer + 0.8 && r > CLOISTER.inner - 0.6) return true;
   if (r < CLOISTER.inner) { const [u, v] = inCloister(x, z); if (Math.abs(u) < DREAMERS.half + 0.1 && Math.abs(v - DREAMERS.z) < 0.3) return true; if (Math.abs(u) < 1.3 && Math.abs(v - BENCH.z) < 0.45) return true; }
   const q = Math.hypot(x - THEATRE.x, z - THEATRE.z); if (q < THEATRE.first) return true; if (q < last) return onSteps(...inTheatre(x, z));
-  const [u, v] = inStudio(x, z); return Math.abs(u) < STUDIO.w / 2 + 0.2 && Math.abs(v) < STUDIO.d / 2 + 0.2;
+  const [u, v] = inStudio(x, z); return (Math.abs(u) < STUDIO.w / 2 + 0.2 && Math.abs(v) < STUDIO.d / 2 + 0.2) || flooredBelow(x, z);
 }
 /** What one hears underfoot there. */
 export function underfoot(x: number, z: number): "wood" | "stone" | null {
   const r = Math.hypot(x - CLOISTER.x, z - CLOISTER.z); if (r > CLOISTER.inner - 0.6 && r < CLOISTER.outer + 0.9) return "stone";
   const q = Math.hypot(x - THEATRE.x, z - THEATRE.z); if (q < THEATRE.first || (q < last && onSteps(...inTheatre(x, z)))) return "stone";
-  const [u, v] = inStudio(x, z); return Math.abs(u) < STUDIO.w / 2 && Math.abs(v) < STUDIO.d / 2 ? "wood" : null;
+  const [u, v] = inStudio(x, z); return Math.abs(u) < STUDIO.w / 2 && Math.abs(v) < STUDIO.d / 2 ? "wood" : underfootBelow(x, z);
 }
 /** The paths that lead there, worn into the turf. */
 export const PLACE_WALKS: { pts: P2[]; half: number }[] = [
   { pts: [[94.4, -146.3], [91, -146.9], [86.8, -146.5]], half: 0.95 },
   { pts: [[-125.2, -133.6], [-123.4, -140.6], [-127.9, -147.9]], half: 0.8 },
   { pts: [[-153.4, -88.6], [-149, -83.4], [-144.6, -79.6]], half: 0.8 },
+  ...BELOW_WALKS,
 ];
 /** Points to walk between, for finding the way: along the paths, round the walk and through its arches, in at the studio's door, up the steps. */
 export function placeWalks(): P2[] {
@@ -84,5 +86,5 @@ export function placeWalks(): P2[] {
   for (const v of [11.8, 13]) turn(C, 0, v); for (const u of [-2.6, 0, 2.6]) for (const v of [-2.9, -0.4, 2.5]) out.push(outOf(C, u, v));
   for (const v of [6.4, 5.5, 4.6, 3.7]) out.push(outOf(STUDIO, 0, v)); for (const u of [-2.7, -1.3, 0.2, 1.7]) for (const v of [2.6, 1.2, -0.3, -1.5, -3.3]) out.push(outOf(STUDIO, u, v));
   for (let i = 0; i < 8; i++) turn(T, (i / 8) * Math.PI * 2, 2.9); for (const e of [-0.9, 0, 0.9]) for (let k = 0; k <= T.rows; k++) turn(T, Math.PI + e, T.first + (k + 0.5) * T.deep);
-  return out;
+  return out.concat(belowWalks());
 }

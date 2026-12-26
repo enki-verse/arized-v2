@@ -36,6 +36,9 @@ export function makeNav(places: P2[], segs: Seg[], circs: Circ[], height: (x: nu
       const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n, y = height(x, z);
       const back = Math.min(i, 3); // over about a metre, so that a single step is no obstacle
       if (Math.abs(y - hs[i - back]) > Math.max(0.24, 0.72 * back * (len / n))) return false;
+      if (Math.abs(y - hs[i - 1]) > 0.12) { // a kerb or a raised floor with no step up to it: the walker climbs no steeper than 0.75, so look closer
+        let h0 = hs[i - 1]; for (let k = 1; k <= 4; k++) { const t = (i - 1 + k / 4) / n, h = height(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (Math.abs(h - h0) > (0.74 * len) / n / 4) return false; h0 = h; }
+      }
       hs.push(y);
       const fromEnd = Math.min(i, n - i) * (len / n);
       if (!free(x, z, fromEnd < 0.7 ? 0.28 : BODY)) return false;

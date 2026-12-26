@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { FAR_GROUND } from "./baked";
 import type { Kit } from "./kit";
 import { waterTime } from "./water";
+import { DUSK } from "./dusk";
 
 const NOISE = `float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`;
@@ -17,13 +18,13 @@ export const makeMirror = (): Mirror => ({ seen: { value: null }, has: { value: 
 export function waterSkin(kit: Kit, mirror: Mirror, o: { drop?: [number, number, number]; pace?: number; bed?: number }) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, defines: o.pace ? { RUNS: "" } : {},
-    uniforms: { uT: waterTime, uEnv: mirror.seen, uHas: mirror.has, uDrop: { value: new THREE.Vector3(...(o.drop ?? [0, 0, 0])) }, uPace: { value: o.pace ?? 0 }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) }, tGround: FAR_GROUND.light, uBed: { value: o.bed ?? 1 } },
+    uniforms: { uEve: DUSK, uT: waterTime, uEnv: mirror.seen, uHas: mirror.has, uDrop: { value: new THREE.Vector3(...(o.drop ?? [0, 0, 0])) }, uPace: { value: o.pace ?? 0 }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) }, tGround: FAR_GROUND.light, uBed: { value: o.bed ?? 1 } },
     vertexShader: `attribute float depth, run;\n#ifdef RUNS\nattribute vec2 part; varying vec2 vPart;\n#endif\nvarying vec3 vP; varying vec2 vD; void main() {\n#ifdef RUNS\nvPart = part;\n#endif\n vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vD = vec2(depth, run); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec3 vP; varying vec2 vD;
       #ifdef RUNS
         varying vec2 vPart; // how much of it there is, and how much it is still the pond
       #endif
-      uniform float uT, uHas, uPace, uBed; uniform samplerCube uEnv; uniform vec3 uDrop, uSun; uniform sampler2D tBed, tGround;
+      uniform float uT, uHas, uPace, uBed, uEve; uniform samplerCube uEnv; uniform vec3 uDrop, uSun; uniform sampler2D tBed, tGround;
       #include <common>
       ${NOISE}
       void main() {
@@ -62,6 +63,11 @@ export function waterSkin(kit: Kit, mirror: Mirror, o: { drop?: [number, number,
           col += vec3(3.4, 2.4, 1.52) * 3.0 * pow(max(0.0, dot(R, uSun)), 700.0);
         #endif
         col = mix(col, vec3(0.86, 0.9, 0.92) * lit, clamp(foam, 0.0, 1.0) * 0.8);
+        if (uEve > 0.0) { // in the evening the water dims with the sky, and a soft light comes up from within it, drifting
+          col *= mix(vec3(1.0), vec3(0.62, 0.48, 0.6), uEve);
+          float glow = pow(n2(p * 1.7 + vec2(uT * 0.05, -uT * 0.035)), 2.0) * 0.7 + pow(n2(p * 6.3 - uT * 0.12), 6.0) * 1.6;
+          col += vec3(0.22, 0.85, 0.72) * glow * uEve * smoothstep(0.0, 0.12, vD.x) * 0.55;
+        }
         gl_FragColor = vec4(col, max(smoothstep(0.0, 0.05, vD.x), F * smoothstep(-0.01, 0.015, vD.x)));
         #ifdef RUNS
           gl_FragColor.a *= vPart.x;

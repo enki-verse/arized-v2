@@ -15,6 +15,7 @@ await Promise.race([page.evaluate(() => window.__ouranos.ready), page.waitForTim
 console.log("textures ready in", Date.now() - t0, "ms");
 for (const [name, v] of Object.entries(views)) {
   const t = Date.now();
+  if (v.pre) await page.evaluate(v.pre);
   await page.evaluate(v => window.__ouranos.render(v), v);
   await page.screenshot({ path: `${outDir}/o-${size}-${name}.jpg`, type: "jpeg", quality: 75, timeout: 150000 });
   console.log(name, Date.now() - t, "ms");

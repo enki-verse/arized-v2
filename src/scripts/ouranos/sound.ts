@@ -5,7 +5,7 @@
  */
 /** Falling water on the second land: how loud, and the note of its pond if it has one. */
 export type Fall = { x: number; z: number; gain: number; hz?: number };
-export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood"; /** The small birds about, and whether one is watching. */ birds?: { songs: { x: number; z: number; near: number }[]; quiet: boolean }; /** Metres to a clock. */ clock?: number; /** How still somebody has become who sits and listens, from 0 to 1. */ still?: number; /** How well the radio in the studio is heard. */ radio?: number };
+export type Ears = { x: number; z: number; yaw: number; indoors: number; /** How far into the evening, and how near the water where the frogs are, each 0 to 1. */ evening?: number; frogs?: number; height: number; ground: "grass" | "stone" | "wood"; /** The small birds about, and whether one is watching. */ birds?: { songs: { x: number; z: number; near: number }[]; quiet: boolean }; /** Metres to a clock. */ clock?: number; /** How still somebody has become who sits and listens, from 0 to 1. */ still?: number; /** How well the radio in the studio is heard. */ radio?: number };
 
 export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: Fall[] }) {
   let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode, loop: (type: BiquadFilterType, freq: number, q: number, to: AudioNode, rate?: number) => { b: BiquadFilterNode; g: GainNode };
@@ -112,7 +112,11 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     }
     // birds near enough to notice the visitor fall silent; the others sing on until then
     const near = e.birds; if (near && !near.quiet && near.songs.length && (nextSong -= dt) < 0) { nextSong = (0.5 + Math.random() * 2.6) * (1 + 1.6 * (e.still ?? 0)); const some = near.songs.filter((s) => s.near < 45); if (some.length) song(some[Math.floor(Math.random() * some.length)], e); }
-    if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; if (!near?.quiet) bird(); }
+    if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; if (!near?.quiet && (e.evening ?? 0) < 0.6) bird(); }
+    // the evening: crickets everywhere out of doors, and frogs by the water
+    const eve = e.evening ?? 0;
+    if (eve > 0.05 && open > 0.2 && (nextCricket -= dt) < 0) { nextCricket = 0.08 + Math.random() * 0.45; cricket(eve * open); }
+    if (eve > 0.05 && (e.frogs ?? 0) > 0.04 && (nextFrog -= dt) < 0) { nextFrog = 0.6 + Math.random() * 2.4 / (0.4 + (e.frogs ?? 0)); frog(eve * open * (e.frogs ?? 0)); }
     if (radio) to(radio.g.gain, playing === "off" ? 0 : (e.radio ?? 0) * (playing === "noise" ? 0.16 : 0.5), 0.4);
     if (radio && playing !== "off") to(radio.hush.gain, playing === "noise" ? 1 : 0, 0.3);
     if (radio && playing === "music" && (e.radio ?? 0) > 0.02 && t > radio.next - 0.5) chord();
@@ -120,6 +124,20 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     walked += moved;
     if (walked > 0.95) { walked = 0; step(e); }
     if (moved < 1e-4) walked = Math.min(walked, 0.6);
+  }
+  let nextCricket = 0, nextFrog = 1;
+  /** A cricket somewhere in the grass: three or four quick pulses of a high, thin note. */
+  function cricket(level: number) {
+    const c = ac!, t = c.currentTime + 0.02, hz = 4300 + Math.random() * 900, pan = c.createStereoPanner(), g = c.createGain(); pan.pan.value = Math.random() * 1.8 - 0.9; g.gain.value = 0.012 * level * (0.4 + Math.random() * 0.6); g.connect(pan); pan.connect(duck);
+    const n = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) { const o = c.createOscillator(), e = c.createGain(), w = t + i * 0.045; o.frequency.value = hz; e.gain.setValueAtTime(0.0001, w); e.gain.linearRampToValueAtTime(1, w + 0.006); e.gain.exponentialRampToValueAtTime(0.0001, w + 0.03); o.connect(e); e.connect(g); o.start(w); o.stop(w + 0.04); }
+  }
+  /** A frog at the water's edge: a low, throaty note in two or three beats. */
+  function frog(level: number) {
+    const c = ac!, t = c.currentTime + 0.02, hz = 95 + Math.random() * 70, pan = c.createStereoPanner(), g = c.createGain(), f = c.createBiquadFilter(); pan.pan.value = Math.random() * 1.4 - 0.7; f.type = "bandpass"; f.frequency.value = hz * 4.5; f.Q.value = 2.2;
+    g.gain.value = 0.09 * level; f.connect(g); g.connect(pan); pan.connect(duck);
+    const beats = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < beats; i++) { const o = c.createOscillator(), e = c.createGain(), w = t + i * (0.14 + Math.random() * 0.03); o.type = "sawtooth"; o.frequency.setValueAtTime(hz * 1.08, w); o.frequency.exponentialRampToValueAtTime(hz * 0.92, w + 0.11); e.gain.setValueAtTime(0.0001, w); e.gain.linearRampToValueAtTime(1, w + 0.015); e.gain.exponentialRampToValueAtTime(0.0001, w + 0.12); o.connect(e); e.connect(f); o.start(w); o.stop(w + 0.13); }
   }
   /** The radio in the studio: the hush of white noise, or slow music made on the spot. */
   let playing: "off" | "noise" | "music" = "off", radio: { g: GainNode; hush: GainNode; keys: GainNode; next: number; at: number } | null = null;

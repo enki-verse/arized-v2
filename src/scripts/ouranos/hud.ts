@@ -1,12 +1,12 @@
 /* What lies over the world: the map with its settings, and the short hints of the first minute. */
 export type Place = { name: string; x: number; z: number; look: [number, number]; at?: [number, number]; /** Only an outline until somebody has been within so many metres of it. */ find?: number; /** A small one: a dot rather than a name. */ dot?: boolean };
-export type Settings = { calm: boolean; speed: number; quality: "auto" | "light" | "best"; sound: boolean };
+export type Settings = { calm: boolean; speed: number; quality: "auto" | "light" | "best"; sound: boolean; evening: boolean };
 /** What the map picture covers: its middle and its width in metres (see `map` in the test view). */
 export const MAP = { x: -42, z: -92, span: 350 };
 
 const KEY = "ouranos-settings";
 export function loadSettings(): Settings {
-  const base: Settings = { calm: matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1, quality: "auto", sound: true };
+  const base: Settings = { calm: matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1, quality: "auto", sound: true, evening: false };
   try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return base; }
 }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,8 +45,9 @@ export function makeHud(o: { settings: Settings; places: Place[]; where: () => {
   $("mapClose").addEventListener("click", shut);
   panel.addEventListener("click", (e) => { if (e.target === panel) shut(); });
 
-  const calm = $<HTMLInputElement>("setCalm"), speed = $<HTMLInputElement>("setSpeed"), quality = $<HTMLSelectElement>("setQuality"), sound = $<HTMLInputElement>("setSound");
-  calm.checked = s.calm; speed.value = String(s.speed); quality.value = s.quality; sound.checked = s.sound;
+  const calm = $<HTMLInputElement>("setCalm"), speed = $<HTMLInputElement>("setSpeed"), quality = $<HTMLSelectElement>("setQuality"), sound = $<HTMLInputElement>("setSound"), evening = $<HTMLInputElement>("setEvening");
+  calm.checked = s.calm; speed.value = String(s.speed); quality.value = s.quality; sound.checked = s.sound; evening.checked = s.evening;
+  evening.addEventListener("change", () => { s.evening = evening.checked; save(); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private browsing */ } o.changed(s); };
   calm.addEventListener("change", () => { s.calm = calm.checked; save(); });
   sound.addEventListener("change", () => { s.sound = sound.checked; save(); });

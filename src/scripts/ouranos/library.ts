@@ -13,6 +13,9 @@ import type { Kit } from "./kit";
 import type { Readable } from "./reader";
 import { landTop, landUnder } from "./land";
 import { nextFrame } from "./scanned";
+import { DUSK } from "./dusk";
+import { UNSEEN } from "./unseen";
+import { asset } from "../../lib/asset";
 
 const { x: X, y: Y, z: Z, in: IN, out: OUT, floor: F } = LIBRARY;
 const TURN = Math.PI / 4, HALF = Math.tan(Math.PI / 8); // sides are numbered by eighths of a turn from the south, going east: 0 is the door
@@ -152,9 +155,9 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   const frosted = (k: number) => {
     const [deep, light] = HUES[k], m = new THREE.MeshStandardMaterial({ map: glass, color: 0xffffff, roughness: 0.38, envMapIntensity: 0.7 });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { tWithin: within, uLit: lit });
+      Object.assign(sh.uniforms, { tWithin: within, uLit: lit, uEve: DUSK });
       sh.vertexShader = "varying vec3 vPane;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPane = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = `varying vec3 vPane; uniform samplerCube tWithin; uniform float uLit;
+      sh.fragmentShader = `varying vec3 vPane; uniform samplerCube tWithin; uniform float uLit, uEve;
         ` + sh.fragmentShader.replace("#include <map_pars_fragment>", `#include <map_pars_fragment>
         // a soft blur: rings of samples from a small version of the picture, the nearer ones counting for more
         float softLace(vec2 uv) { float s = textureLod(map, uv, 4.0).r * 2.0, w = 2.0; for (int i = 0; i < 12; i++) { float a = float(i) * 2.4, r = 0.011 * sqrt(float(i) + 1.0), k = exp(-r * r * 900.0); s += k * textureLod(map, uv + r * vec2(cos(a), sin(a)), 4.0).r; w += k; } return s / w; }
@@ -168,6 +171,7 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
           vec3 q = vPane - vec3(${X.toFixed(2)}, ${(Y + 6.2).toFixed(2)}, ${Z.toFixed(2)}); float b = dot(q, d);
           vec3 room = softRoom(normalize(q + d * (-b + sqrt(max(0.0, b * b - dot(q, q) + 130.0)))));
           totalEmissiveRadiance += mix(vec3(0.5), room, uLit) * mix(${v3(deep)}, ${v3(light)}, 0.35 + 0.65 * lace) * mix(0.35, 1.0, lace) * ${(1.15 * Math.sqrt(GAIN[k])).toFixed(2)} + ${v3(deep)} * 0.12 * lace;
+          totalEmissiveRadiance += mix(${v3(deep)}, ${v3(light)}, 0.5 + 0.5 * lace) * mix(0.25, 1.0, lace) * 2.6 * uEve; // the windows glow in the evening, lit from within
         }`);
     };
     m.customProgramCacheKey = () => "frosted" + k;
@@ -342,9 +346,16 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   { const string = prop(cord, new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 6), loose(new THREE.MeshStandardMaterial({ color: 0xe8d9b0, roughness: 0.9 })), 0, -0.17, 0), bead = prop(cord, new THREE.SphereGeometry(0.018, 16, 12), brass, 0, -0.35, 0); for (const o of [string, bead]) o.userData.area = ""; }
   const clock = makeClock(kit, loose, brass); clock.group.position.set(-0.55, F + 2.665, IN - 0.24); clock.group.rotation.y = Math.PI; side(g, 2).add(clock.group);
   const dusk = { value: 1 }; let glows = true, pull = 0; // how lit the room is; whether the lamp is on; how far its cord is down
+  /* the ending: once all seven points of the star are lit, the room goes dark, the model worlds shine like stars, and something appears */
+  const lit7 = new Set<number>(); let ending = 0;
+  const halos = worlds.balls.map((b, i) => { const s = (b.geometry as THREE.SphereGeometry).parameters.radius, h = new THREE.Mesh(new THREE.SphereGeometry(s * 2.6, 24, 16), new THREE.ShaderMaterial({ uniforms: { uOn: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+    vertexShader: "varying float vF; void main() { vec3 n = normalize(normalMatrix * normal), v = normalize((modelViewMatrix * vec4(position, 1.0)).xyz); vF = pow(max(0.0, dot(n, v)), 1.6); // the far side of the sphere: brightest straight behind the world, gone at its rim gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float uOn; varying float vF; void main() { gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * (vF * 1.6 + pow(vF, 6.0) * 3.0) * uOn, 1.0); }` })); h.renderOrder = 4; h.visible = false; h.userData.area = ""; b.parent!.add(h); b.userData.halo = h; b.userData.phase = i * 1.7; return h; });
+  const unseen = makeUnseen(kit); unseen.group.position.set(X, Y + F + 2.15, Z - 0.2); room.add(unseen.group);
 
   kit.shadowed(out); kit.shadowed(g);
   g.traverse((o) => { if (o.userData.pane || o.userData.lace || o.userData.books) o.castShadow = false; });
+  for (const h of halos) h.castShadow = h.receiveShadow = false;
   const shade = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(doorway.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0x120a16 })); shade.position.set(X, Y, Z + IN + 0.3); to.add(shade); // stands in for the room from far off
   let seen = false;
   return {
@@ -358,10 +369,13 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     dims(o: THREE.Object3D, left = 0.1) { darken(o, dusk, left); },
     /** Pull the lamp's cord. */
     lamp() { glows = !glows; pull = 1; },
+    /** How far the ending has come, from 0 to 1, for checks. */
+    get ending() { return ending; },
+    set ending(v: number) { ending = v; },
     readables: [{ kind: "deed", say: "Pull the lamp’s cord", x: lampAt.x, z: lampAt.z, y: lampAt.y, near: 1.6 }, { kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
     /** Light the star's point for an idea from the Philosophy page, in the order they have there. */
     shine(idea: string) {
-      const i = IDEAS.indexOf(idea); if (i < 0) return;
+      const i = IDEAS.indexOf(idea); if (i < 0 || lit7.has(i)) return; lit7.add(i);
       const turn = (n: number) => (n === 6 ? 0 : (n + 1.5) * TURN), at = (a: number, r: number) => [Math.sin(a) * r, 0, Math.cos(a) * r], tip = at((i + 1) * TURN, 3.1), l = at(turn((i + 6) % 7), 1.18), r = at(turn(i), 1.18), g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute([...l, ...tip, 0, 0, 0, 0, 0, 0, ...tip, ...r], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals();
       const [deep, light] = HUES[i + 1], m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...(deep.map((d, n) => (d + light[n]) * 0.75) as Pt3)), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -378,7 +392,12 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
       if (near !== room.visible || !seen) { room.visible = near; shade.visible = !near; if (near && !seen) kit.reshade(); seen ||= near; }
       if (!near) return;
       worlds(t); model.position.y = 1.28 + 0.02 * Math.sin(t * 0.5); model.rotation.y = -0.3 + t * 0.035; clock.update(t);
-      dusk.value += ((glows ? 1 : 0) - dusk.value) * Math.min(1, dt * 3.2); pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
+      const inside = Math.max(Math.abs(cam.x - X), Math.abs(cam.z - Z), (Math.abs(cam.x - X) + Math.abs(cam.z - Z)) * Math.SQRT1_2) < IN - 0.3;
+      if (dt) ending = THREE.MathUtils.clamp(ending + (lit7.size === IDEAS.length && inside ? dt / 7 : -dt / 2.5), 0, 1);
+      const e = THREE.MathUtils.smoothstep(ending, 0, 0.45), show = THREE.MathUtils.smoothstep(ending, 0.4, 1);
+      dusk.value += ((glows ? 1 : 0) * (1 - e) - dusk.value) * (dt ? Math.min(1, dt * 3.2) : 1); // a still picture shows where it settles pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
+      worlds.balls.forEach((b, i) => { const h = b.userData.halo as THREE.Mesh; h.visible = e > 0.01; (h.material as THREE.ShaderMaterial).uniforms.uOn.value = e * (0.75 + 0.25 * Math.sin(t * (1.3 + i * 0.37) + b.userData.phase)); });
+      unseen.show(show, t);
     },
   };
 }
@@ -519,7 +538,7 @@ function hangWorlds(g: THREE.Object3D, kit: Kit, loose: (m: THREE.MeshStandardMa
     w.traverse((o) => { o.userData.area = undefined; }); ball.userData.area = ""; // the ball turns, so it is never baked
     return { ball, w, v: 0.09 - i * 0.012 };
   });
-  return (t: number) => each.forEach((e, i) => { e.ball.rotation.y = t * e.v * 2.4; e.w.rotation.y = 0.35 * Math.sin(t * 0.07 + i * 2) + t * 0.02; });
+  return Object.assign((t: number) => each.forEach((e, i) => { e.ball.rotation.y = t * e.v * 2.4; e.w.rotation.y = 0.35 * Math.sin(t * 0.07 + i * 2) + t * 0.02; }), { balls: each.map((e) => e.ball) });
 }
 /** Let what hangs under `o` grow dark as `dusk` goes from 1 to 0. Windows, the lit points of the star and the star itself keep their light; the worlds keep some. */
 function darken(o: THREE.Object3D, dusk: { value: number }, left: number) {
@@ -583,4 +602,35 @@ function writing(kit: Kit) {
     for (let j = 0; j < 17; j++) { const y = 24 + j * 12.4, end = j % 6 === 5 ? 110 + r() * 60 : 226 - r() * 14; let x = 28; while (x < end) { const w = 8 + r() * 22; c.beginPath(); c.moveTo(x, y); for (let u = 0; u < w; u += 2.6) c.lineTo(x + u, y - r() * 5 + 1.5); c.stroke(); x += w + 5; } }
     c.fillStyle = "rgba(120,80,36,0.18)"; for (const y of [D / 3, (2 * D) / 3]) c.fillRect(0, y - 1.5, D, 3);
   });
+}
+
+/**
+ * The piece that appears at the end: a painting never shown before, standing in the air over the star in a soft light of its own, with
+ * Ari's words beneath it. Until he chooses it, a marked stand-in says what will be there.
+ */
+function makeUnseen(kit: Kit) {
+  const group = new THREE.Group(), U = UNSEEN, fade = { value: 0 }; group.visible = false; group.userData.area = "";
+  const art = U.picture ? new THREE.TextureLoader().load(asset(U.picture)) : kit.picture(512, (c, D) => {
+    const g = c.createRadialGradient(D * 0.5, D * 0.42, D * 0.05, D * 0.5, D * 0.5, D * 0.7); g.addColorStop(0, "#3d3a6e"); g.addColorStop(1, "#0f0d22"); c.fillStyle = g; c.fillRect(0, 0, D, D);
+    c.strokeStyle = "rgba(240,220,170,0.7)"; c.lineWidth = D * 0.012; c.setLineDash([D * 0.03, D * 0.02]); c.strokeRect(D * 0.08, D * 0.08, D * 0.84, D * 0.84);
+    c.fillStyle = "#f2e6c8"; c.textAlign = "center"; c.font = `600 ${D * 0.07}px "Playfair Display", Georgia, serif`; c.fillText("PLACEHOLDER", D / 2, D * 0.4);
+    c.font = `${D * 0.045}px "Playfair Display", Georgia, serif`; ["A painting or drawing of Ari's", "that has never been shown", "will appear here."].forEach((l, i) => c.fillText(l, D / 2, D * (0.52 + i * 0.07)));
+  });
+  art.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(U.w, U.h), new THREE.MeshBasicMaterial({ map: art, transparent: true, opacity: 0, depthWrite: false })); group.add(face);
+  const words = kit.picture(512, (c, D) => { c.clearRect(0, 0, D, D); c.fillStyle = "#f4e9cf"; c.textAlign = "center"; c.font = `italic ${D * 0.055}px "Playfair Display", Georgia, serif`; U.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.18 + i * 0.09))); });
+  words.colorSpace = THREE.SRGBColorSpace;
+  const said = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: words, transparent: true, opacity: 0, depthWrite: false })); said.position.y = -U.h / 2 - 0.75; group.add(said);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(U.w * 2.4, U.h * 2.2), new THREE.ShaderMaterial({ uniforms: { uOn: fade }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 q; void main() { q = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform float uOn; varying vec2 q; void main() { float d = length(q * vec2(1.0, 1.1)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * smoothstep(0.5, 0.12, d) * uOn * 0.35, 1.0); }" }));
+  glow.position.z = -0.02; glow.renderOrder = 3; face.renderOrder = 5; said.renderOrder = 5; group.add(glow);
+  return {
+    group,
+    show(k: number, t: number) {
+      group.visible = k > 0.001; if (!group.visible) return;
+      fade.value = k; (face.material as THREE.MeshBasicMaterial).opacity = k; (said.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.smoothstep(k, 0.5, 1);
+      group.rotation.y = 0.04 * Math.sin(t * 0.3); // it turns a little, as if breathing
+    },
+  };
 }

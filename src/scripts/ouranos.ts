@@ -49,9 +49,11 @@ import { makeMason, roundEdge } from "./ouranos/mason";
 import { makeMix, makePost } from "./ouranos/desk-things";
 import { makeLetterbox, makeMirrorOfLight } from "./ouranos/letterbox";
 import type { Places, Seat } from "./ouranos/places";
+import { DUSK } from "./ouranos/dusk";
+import type { Below } from "./ouranos/below";
 import { CLOISTER, STUDIO, THEATRE } from "./ouranos/places-map";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
-import { GREAT, HOUSE, HOUSE_SIDES, onSide } from "./ouranos/house-map";
+import { GREAT, HOUSE, HOUSE_SIDES, onSide, IDEAS } from "./ouranos/house-map";
 import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
 import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
@@ -157,10 +159,10 @@ function makeSkyLight() {
 /** Clear blue with a few high wisps, haze at the horizon and a sea of cloud below. The cumulus stand in front of it. */
 function makeSky() {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+    side: THREE.BackSide, depthWrite: false, uniforms: { uEve: DUSK },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      varying vec3 vDir;
+      varying vec3 vDir; uniform float uEve;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -186,6 +188,15 @@ function makeSky() {
           float n = fbm(p * 1.3), lit = fbm(p * 1.3 - sun.xz * 0.16);
           vec3 sea = mix(vec3(0.40, 0.50, 0.80), vec3(1.12, 1.10, 0.92), clamp(0.55 + (n - lit) * 6.0 + (n - 0.5) * 0.9, 0.0, 1.0));
           col = mix(col, sea, smoothstep(0.02, 0.4, -d.y));
+        }
+        if (uEve > 0.0) {
+          // the evening: rose and gold low down, deepening to violet overhead; the clouds below keep their shapes in the last light
+          float l = dot(col, vec3(0.3, 0.5, 0.2));
+          vec3 eve = mix(vec3(1.18, 0.66, 0.42), vec3(0.42, 0.34, 0.62), smoothstep(-0.04, 0.42, d.y));
+          eve = mix(eve, vec3(0.13, 0.13, 0.34), smoothstep(0.4, 0.95, d.y));
+          eve = mix(eve, vec3(0.62, 0.42, 0.56) * (0.45 + 0.7 * l), smoothstep(0.0, 0.3, -d.y));
+          eve += vec3(1.0, 0.55, 0.25) * (0.25 * pow(near, 5.0) + 0.6 * pow(near, 50.0));
+          col = mix(col, eve * (0.7 + 0.45 * l), uEve);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -2025,7 +2036,8 @@ function makeClouds(scene: THREE.Scene) {
         for (int i = 0; i < ${GLOWS}; i++) { vec3 to = uGlow[i].xyz - vSky; g += uGlow[i].w / (1.0 + dot(to, to) / 480.0); }
         vGlow = g * g / (0.35 + g);
       }`);
-      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
+      sh.uniforms.uEve = DUSK;
+      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT, uEve;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
       {
         vec4 px = texture2D(map, vMapUv);
         vec3 l = px.rgb * px.rgb * 1.25;
@@ -2039,6 +2051,7 @@ function makeClouds(scene: THREE.Scene) {
         float far = length(vSky - cameraPosition);
         c = mix(c, ${HAZE}, 0.62 * smoothstep(170.0, 760.0, far) );
         c = mix(c, ${GLOW}, 0.62 * smoothstep(60.0, -60.0, vSky.y) * smoothstep(150.0, 320.0, far));
+        c = mix(c, vec3(1.12, 0.6, 0.42) * lit * 1.05 + vec3(0.3, 0.22, 0.46) * l.g * 0.8, uEve * 0.85); // rose where the low sun still reaches them, violet in their shade
         // the creature's light falls on the billows facing it, and glows through thin edges
         float g = 1.0 - exp(-vGlow * (1.0 - 0.4 * smoothstep(0.35, 1.0, px.a)) * 2.7);
         c = mix(c, mix(vec3(1.15, 0.46, 0.09), vec3(2.7, 1.42, 0.38), smoothstep(0.32, 0.8, l.b) * (0.4 + 0.6 * g)), g * 0.9);
@@ -2416,7 +2429,7 @@ export function start(data: Shown<Work>) {
 
   const sky = makeSky(), skyLight = makeSkyLight();
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36));
+  const hemi = new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
   sun.castShadow = true;
   { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
@@ -2892,7 +2905,7 @@ export function start(data: Shown<Work>) {
   const busy = () => hud.shown || reader.shown || post.shown || mix.shown || !!spy?.on;
   const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
   const halt = () => { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); };
-  let made: Places | null = null, seat: Seat | null = null;
+  let made: Places | null = null, seat: Seat | null = null, below: Below | null = null;
   const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
   /** Get up from a bench, a step in front of it. */
   const rise = () => { if (!seat) return; pos.x += Math.sin(seat.look) * 0.75; pos.z += Math.cos(seat.look) * 0.75; seat = null; };
@@ -2933,7 +2946,13 @@ export function start(data: Shown<Work>) {
     nav.add(made.walks);
     mirror?.look(fancy ? 256 : 96); settleDown(2500);
   }).catch((e) => console.error("Ouranos: the places are missing", e));
-  void placesUp.finally(() => { scene.onBeforeRender = () => {}; });
+  /* round four, under and behind: the caverns, the glasshouse and the courtyard. A phone builds each only on the way there */
+  const belowUp = placesUp.then(async () => {
+    if (!far) return; const { makeBelow } = await import("./ouranos/below");
+    below = makeBelow(scene, tools, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    hud.add(below.places); await below.ready;
+  }).catch((e) => console.error("Ouranos: round four is missing", e));
+  void Promise.all([placesUp, belowUp]).finally(() => { scene.onBeforeRender = () => {}; });
   /** The second land has arrived: put it on the map. */
   function onFar() {
     hud.add([
@@ -3073,7 +3092,17 @@ export function start(data: Shown<Work>) {
   const sunDir = new THREE.Vector3();
   let sunInit = false;
   const ahead = new THREE.Vector3(0, 0, -1); // the way the visitor looks
+  /* the evening, for those who choose it: the sun low and golden, less of the sky's light, warm windows, a fire, frogs and crickets */
+  const DAY = { sun: sun.color.clone(), sky: hemi.color.clone(), ground: hemi.groundColor.clone() }, EVE = { sun: new THREE.Color(1.0, 0.55, 0.3), sky: new THREE.Color(0.48, 0.42, 0.72), ground: new THREE.Color(0.42, 0.28, 0.22) };
+  let dusked = -1;
+  const evening = (dt: number) => {
+    const goal = settings.evening ? 1 : 0; DUSK.value = THREE.MathUtils.clamp(DUSK.value + Math.sign(goal - DUSK.value) * dt / (settings.calm ? 2 : 5), Math.min(goal, DUSK.value), Math.max(goal, DUSK.value));
+    const d = DUSK.value, e = d * d * (3 - 2 * d); if (e === dusked) return; dusked = e;
+    sun.intensity = 3.4 - 2.0 * e; sun.color.lerpColors(DAY.sun, EVE.sun, e); hemi.intensity = 0.36 - 0.17 * e; hemi.color.lerpColors(DAY.sky, EVE.sky, e); hemi.groundColor.lerpColors(DAY.ground, EVE.ground, e);
+    scene.environmentIntensity = 0.3 - 0.15 * e; renderer.toneMappingExposure = EXPOSURE * (1 - 0.06 * e); if (below) below.evening = e;
+  };
   const place = (t: number, dt = 0) => {
+    evening(dt);
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     if (far && !settings.calm) { const [x, y, z, lean] = far.sway(pos.x, pos.z); camera.position.x += x * 0.8; camera.position.y += y; camera.position.z += z * 0.8; camera.rotation.z = lean * 0.4; } // the rope bridge carries the visitor along
@@ -3094,7 +3123,7 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
-    made?.update(t, dt, camera.position); letterbox?.update(dt); mirror?.update(t, camera.position);
+    made?.update(t, dt, camera.position); below?.update(t, dt, camera.position); letterbox?.update(dt); mirror?.update(t, camera.position);
     far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
@@ -3114,7 +3143,7 @@ export function start(data: Shown<Work>) {
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_IN - 1, HALL_IN + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) || made?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, still: made?.still, radio: made?.near(x, z), clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) || made?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, still: made?.still, radio: made?.near(x, z), evening: DUSK.value, frogs: away ? Math.max(1 / (1 + (Math.hypot(x - 44, z + 194.5) / 16) ** 2), ...PONDS.map((p) => 0.6 / (1 + (Math.hypot(x - p.x, z - p.z) / 7) ** 2))) : 0.25 / (1 + (Math.hypot(x, z - HALL_Z) / 14) ** 2), clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
@@ -3138,7 +3167,7 @@ export function start(data: Shown<Work>) {
     (window as any).__ouranos = {
       get far() { return far; }, get spy() { return spy; }, get frame() { return frame; },
       get made() { return made; }, get seat() { return seat; }, get mirror() { return mirror; }, post, mix, sit(s: Seat | null) { seat = s; if (s) pos.set(s.x, s.y, s.z); }, reader,
-      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, placesUp, ...texWaits]),
+      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, placesUp, belowUp, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
       walk(x: number, z: number, tx: number, tz: number, secs = 60) {
@@ -3168,6 +3197,14 @@ export function start(data: Shown<Work>) {
       tour: () => { started = true; startTour(); }, onward,
       // the picture for the map, straight down from far above
       stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
+      get below() { return below; },
+      /** Choose the evening, or the day, at once. */
+      /** Light the whole star, for checks; nothing is kept. */
+      seven() { for (const idea of IDEAS) if (!found.has(idea)) { found.add(idea); far?.shine(idea); } },
+      get ending() { return far?.ending ?? 0; },
+      /** Show the ending at once, for pictures. */
+      end() { this.seven(); if (far) far.ending = 1; },
+      evening(on: boolean) { settings.evening = on; DUSK.value = on ? 1 : 0; dusked = -1; evening(0); },
       great: () => !!far?.great, lit: () => { let n = 0; scene.traverse((o) => { if (o.name === "shine") n++; }); return n; },
       turn: (by: number) => { yaw += by; }, counted: () => count.peek(), opening: () => opening?.state(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
@@ -3225,7 +3262,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); made?.update(o.t ?? 40, 0, camera.position); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); below?.update(o.t ?? 40, 0, camera.position); made?.update(o.t ?? 40, 0, camera.position); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },

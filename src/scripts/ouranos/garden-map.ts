@@ -3,6 +3,7 @@
  * down the hill, a maze of leaves behind an arch of trees, small shelters with a painting each, a pavilion and a telescope.
  * far-map.ts shapes the ground for them; the files that build them take their places from here.
  */
+import { CAVE, caveFloorAt, GLASS_STANDS, GLASSHOUSE, outOfCave, outOfGlass, stairMid } from "./below-map";
 import type { P2 } from "./bridges";
 import { CLOISTER, DREAMERS, floored, offPlaces, outOf, PLACE_WALKS } from "./places-map";
 
@@ -93,11 +94,21 @@ export const inShelter = (i: number, x: number, z: number): P2 => { const s = SH
 /** Eight sides on the windy headland: four with a painting, four open. Its first open side looks towards `turn`. */
 export const PAVILION = { x: -183, z: -59, y: 3.85, r: 3.5, up: 0.32, turn: 0.785, walls: [3, 4, 5, 2] };
 
+/**
+ * The caverns' walls that take a painting, in their own measure: along, out, and the way it looks (0 out over the clouds, a quarter turn
+ * along the rim to the north-east); how wide it may be. One on the landing facing whoever comes down, one on the stair, six in the hall.
+ */
+const CAVE_WALLS: [u: number, v: number, face: number, wide: number][] = [
+  [0.3, 2.79, Math.PI, 0.9], [7.5, stairMid(7.5) + 0.99, Math.PI, 0.7],
+  [19.3, 2.41, 0, 1.9], [16, 2.41, 0, 1.6], [22.6, 2.41, 0, 1.6], [25.34, 6.15, -Math.PI / 2, 1.5], [25.34, 3.95, -Math.PI / 2, 1.5], [13.26, 5.7, Math.PI / 2, 1.5],
+];
 /** Where each painting out here hangs: the middle of its wall at the height of the floor, and the way it faces. First the shelters, then the pavilion and the cloister. */
 export const OUTSIDE = [
   ...SHELTERS.map((s) => { const v = -s.d / 2 + 0.265; return { x: s.x + Math.sin(s.turn) * v, z: s.z + Math.cos(s.turn) * v, y: s.y + s.up, turn: s.turn, wide: 1.9 }; }),
   ...PAVILION.walls.map((k) => { const a = PAVILION.turn + (k * Math.PI) / 4, d = PAVILION.r - 0.65; return { x: PAVILION.x + Math.sin(a) * d, z: PAVILION.z + Math.cos(a) * d, y: PAVILION.y + PAVILION.up, turn: a + Math.PI, wide: 2 }; }),
   ...Array.from({ length: 8 }, (_, i) => { const [x, z] = outOf(CLOISTER, (i - 3.5) * 0.47, DREAMERS.z + DREAMERS.thick / 2 + 0.03); return { x, z, y: CLOISTER.y, turn: CLOISTER.turn, wide: 0.42 }; }), // eight small ones side by side in the cloister
+  ...CAVE_WALLS.map(([u, v, face, wide]) => { const [x, z] = outOfCave(u, v); return { x, z, y: caveFloorAt(u, v), turn: Math.atan2(CAVE.t[0] * Math.sin(face) + CAVE.n[0] * Math.cos(face), CAVE.t[1] * Math.sin(face) + CAVE.n[1] * Math.cos(face)), wide }; }), // eight down in the caverns
+  ...GLASS_STANDS.map(([u, v, face]) => { const [x, z] = outOfGlass(u, v); return { x, z, y: GLASSHOUSE.y + GLASSHOUSE.up, turn: GLASSHOUSE.turn + face, wide: 1.1 }; }), // nine among the plants of the glasshouse
 ];
 
 /* ---------- the rest ---------- */
