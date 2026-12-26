@@ -8,7 +8,7 @@ import { CAVE, COURT, GLASSHOUSE, outOfCave } from "./below-map";
 import type { Kit } from "./kit";
 
 /** Metres at which a phone builds a place, and at which it lets it go. */
-const FETCH = 70, LEAVE = 120;
+const FETCH = 45, LEAVE = 75; // near enough that standing in the library never brings the glasshouse along
 type Made = { group: THREE.Object3D; loose: THREE.Object3D; wipe: () => void; update?: (t: number, dt: number, cam: THREE.Vector3) => void; fire?: number };
 type Place = { name: string; x: number; z: number; make: (home: THREE.Group) => Promise<Made>; made: Made | null; coming: Promise<void> | null; home?: THREE.Group; walls?: Set<object> };
 

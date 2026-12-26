@@ -48,7 +48,7 @@ const phone = !mobile ? { bad: [] } : await p.evaluate(async () => {
   const o = window.__ouranos, bad = [], go = (n, dt = 0.05) => { for (let i = 0; i < n; i++) o.tick(dt, false); }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), built = () => ["caverns", "glasshouse", "courtyard"].filter((n) => o.below.built(n));
   o.stand(0, 20, 0); go(4); await wait(2000); go(4); const home = built(); if (home.length) bad.push(`built far away: ${home}`);
   const before = o.weigh ? (await o.weigh()) : null;
-  o.stand(100, -150, 1.57); for (let i = 0; i < 60 && !o.below.built("glasshouse"); i++) { go(2); await wait(500); } const near = built(); if (!near.includes("glasshouse")) bad.push("the glasshouse is not built close by");
+  o.stand(104, -150, 1.57); for (let i = 0; i < 60 && !o.below.built("glasshouse"); i++) { go(2); await wait(500); } const near = built(); if (!near.includes("glasshouse")) bad.push("the glasshouse is not built close by");
   const with_ = o.weigh ? (await o.weigh()) : null;
   o.stand(0, 20, 0); go(4); await wait(300); go(4); const after = built(); if (after.length) bad.push(`kept after leaving: ${after}`);
   return { bad, home, near, after, weight: { before, with: with_ } };
