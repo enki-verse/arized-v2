@@ -111,8 +111,8 @@ evenLight.colorSpace = THREE.SRGBColorSpace; evenLight.needsUpdate = true;
 export type Ground = { name: string; x: number; z: number; span: number; light: { value: THREE.Texture } };
 export const HOME_GROUND: Ground = { name: "ground", x: 0, z: 0, span: 272, light: { value: evenLight } };
 export const FAR_GROUND: Ground = { name: "far-ground", x: -42, z: -130, span: 352, light: { value: evenLight } };
-/** Make a material take its general light from the ground's light map at its place in the world. */
-export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
+/** Make a material take its general light from the ground's light map at its place in the world. `open`: how much of the sky reaches it at the least, for what stands above ground that lies in deep shade. */
+export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND, open = 0) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
@@ -127,9 +127,9 @@ export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
         vGL = (gw.xz - vec2(${on.x.toFixed(1)}, ${on.z.toFixed(1)})) / ${on.span.toFixed(1)} + 0.5;
       }`);
     sh.fragmentShader = "uniform sampler2D tGround; varying vec2 vGL;\n" + sh.fragmentShader
-      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};`));
+      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};${open ? ` irradiance = max(irradiance, vec3(0.97, 1.11, 1.4) * ${open.toFixed(2)});` : ""}`));
   };
-  m.customProgramCacheKey = () => key + "|" + on.name;
+  m.customProgramCacheKey = () => key + "|" + on.name + (open ? open.toFixed(2) : "");
   return m;
 }
 

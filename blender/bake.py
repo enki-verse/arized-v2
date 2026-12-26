@@ -63,6 +63,9 @@ for o in objs:
     n = int(n.split(".")[0])
     if o.data.users > 1 and kind != "column": o.data = o.data.copy()
     o.data.materials.clear(); o.data.materials.append(mats[mat])
+    if mat == "hedge":                                                    # leaves let a good deal of light through: a hedge shades like a wall of two fifths its height
+        inv, low = o.matrix_world.inverted(), min((o.matrix_world @ v.co).z for v in o.data.vertices)
+        for v in o.data.vertices: w = o.matrix_world @ v.co; w.z = low + (w.z - low) * .4; v.co = inv @ w
     if kind.startswith("strip"): strips[o] = int(kind[5:])
     groups.setdefault("columns" if kind == "column" else "lights" if mat in EMIT else ar, []).append((n, o, mat))
 

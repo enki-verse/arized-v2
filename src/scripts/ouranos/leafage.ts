@@ -25,7 +25,7 @@ export function makeLeafage(kit: Kit) {
   /** Lit by the ground's light map, but as leaves are: never quite black on the far side of the sun. */
   const leafy = (m: THREE.MeshStandardMaterial) => {
     m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0")).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * 0.07;"); };
-    m.customProgramCacheKey = () => "leafy"; return groundLit(m, FAR_GROUND);
+    m.customProgramCacheKey = () => "leafy"; return groundLit(m, FAR_GROUND, 0.95);
   };
   const core = leafy(new THREE.MeshStandardMaterial({ map: thick, vertexColors: true, roughness: 0.9, envMapIntensity: 0.5 })), cards = leafy(kit.sway(new THREE.MeshStandardMaterial({ map: spray, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.5 }), 0.012, 0.6));
   const card = new THREE.PlaneGeometry(1, 1, 2, 1); { const p = card.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -0.55 * p.getX(i) ** 2); const n = card.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, p.getX(i) * 0.5, p.getY(i) * 0.5, 0.86); }
