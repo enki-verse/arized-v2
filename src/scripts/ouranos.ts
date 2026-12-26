@@ -36,6 +36,7 @@ import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
 import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
+import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
@@ -1812,9 +1813,9 @@ function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
   return patches;
 }
 
-let plantUpdate: (cam: THREE.PerspectiveCamera) => void = () => {};
+let plantUpdate: (cam: THREE.PerspectiveCamera, all?: boolean) => void = () => {};
 let growTrees: Kit["grow"] = () => {};
-let growViolet: Kit["blossom"] = async () => {};
+let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
 function makePlants(scene: THREE.Scene, fancy: boolean) {
@@ -1882,7 +1883,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
     plantScanned(scene, { model: "scan-pine", ms: pine, leaf: needleMat, bark: pineBark, radius: 6.5, finest: 2 }, fancy ? 26 : 8, fancy ? 70 : 24),
     plantScanned(scene, { model: "scan-laurel", ms: laurel, leaf: leafMat("scan-laurel_col", [0.75, 1.0, 0.7]), bark: laurelMat, radius: 1.3 }, fancy ? 22 : 8, fancy ? 45 : 26),
   ]).then((trees) => {
-    plantUpdate = (cam) => trees.forEach((t) => t.update(cam));
+    plantUpdate = (cam, all) => trees.forEach((t) => t.update(cam, all));
     growViolet = async (ms) => {
 // a truss of little violet bells on every card
       const truss = canvasTex(256, (g, D) => {
@@ -1898,6 +1899,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
       const bark = scanMat("scan-blossom-bark"), t = await plantScanned(scene, { model: "scan-blossom", ms, leaf: petals, bark, radius: 13, finest: 2 }, fancy ? 14 : 6, fancy ? 60 : 30);
       trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
     };
+    growWillow = async (ms) => { trees.push(await plantWillow(scene, ms, { fancy, foliage: foliageMaterial, white, bark: pineBark })); };
     growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
     return async (first: number = trees.length) => { for (const t of trees.slice(0, first)) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
@@ -2627,9 +2629,10 @@ export function start(data: Shown<Work>) {
     const target = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(0.1, 900, target);
     const off = flyers.filter((f) => f.visible), dark = shadowOnly.filter((o) => !o.visible);
     for (const f of off) f.visible = false; for (const o of dark) o.visible = true;
+    const stand = new THREE.PerspectiveCamera(); stand.position.copy(centre); plantUpdate(stand, true); // the trees on every side of it, not only those that the visitor sees
     cam.position.copy(centre); scene.add(cam); cam.updateMatrixWorld(true);
     renderer.shadowMap.needsUpdate = true; cam.update(renderer, scene); renderer.shadowMap.needsUpdate = true;
-    scene.remove(cam); for (const f of off) f.visible = true; for (const o of dark) o.visible = false;
+    scene.remove(cam); plantUpdate(camera); for (const f of off) f.visible = true; for (const o of dark) o.visible = false;
     return target.texture;
   };
 
@@ -2919,7 +2922,7 @@ export function start(data: Shown<Work>) {
     const land = await makeFar({
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
     far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
@@ -2933,7 +2936,7 @@ export function start(data: Shown<Work>) {
   function onFar() {
     hud.add([
       { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
-      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] }, { name: "Lily pond", x: 29.5, z: -195.8, look: [44, -194], at: [38, -209] },
+      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
     ]);
   }
   document.getElementById("mapBtn")!.addEventListener("click", openMap);

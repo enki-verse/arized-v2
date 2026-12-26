@@ -4,7 +4,7 @@
  * The boards themselves belong to the house (wings.ts); the writing comes with the great room and goes with it.
  */
 import * as THREE from "three";
-import { BOARD, BOARDS, EASEL, fromWing, GREAT, HOUSE_STEPS, WING } from "./house-map";
+import { BOARD, BOARDS, fromWing, GREAT, GREAT_BOARD, HOUSE_STEPS, RECESS, WING } from "./house-map";
 import type { Kit } from "./kit";
 
 const F = HOUSE_STEPS.n * HOUSE_STEPS.up, HAND = '"Kalam", "Bradley Hand", "Segoe Print", cursive', TURN = Math.PI * 2;
@@ -155,11 +155,11 @@ export async function writeBoards(into: THREE.Group, kit: Kit) {
   const maps: THREE.Texture[] = [], spots: Written[] = [], W = kit.fancy ? 1280 : 1024, rest = () => new Promise<void>((r) => setTimeout(r));
   const write = (idea: string, w: number, h: number) => {
     const what = words(idea); if (!what) return null;
-    const tall = h > w, X = tall ? Math.round(W * 0.62) : W, Y = Math.round((X * h) / w), c = new Chalk(X, Y, kit.dice(idea.length * 97 + idea.charCodeAt(0))), pad = X * (tall ? 0.07 : 0.035);
+    const tall = h > w, X = tall ? Math.round(W * 0.8) : W, Y = Math.round((X * h) / w), c = new Chalk(X, Y, kit.dice(idea.length * 97 + idea.charCodeAt(0))), pad = X * (tall ? 0.07 : 0.035);
     if (tall) {
-      DRAW[idea]?.(c, X / 2, Y * 0.24, X * 0.56);
+      DRAW[idea]?.(c, X / 2, Y * 0.275, X * 0.5);
       const size = X * 0.072, wide = (c.c.font = `700 ${size}px ${HAND}`, c.c.measureText(what.title).width), fit = Math.min(1, (X - 2 * pad) / wide); c.write(what.title, (X - wide * fit) / 2, pad + size * 0.8, size * fit, { bold: true, yellow: true }); c.curve(12, (t) => [pad + t * (X - 2 * pad), pad + size * 1.15 + Math.sin(t * 5) * 2], { yellow: true, w: 3, a: 0.6 });
-      c.fill(what.paras, pad, Y * 0.455, X - 2 * pad, Y * 0.515, X * 0.06);
+      c.fill(what.paras, pad, Y * 0.47, X - 2 * pad, Y * 0.49, X * 0.046);
     } else {
       const size = X * 0.052, side = X * (idea === "imagination" ? 0.34 : 0.36); const end = c.write(what.title, pad, pad + size * 0.86, size, { bold: true, yellow: true }); c.curve(12, (t) => [pad + t * end, pad + size * 1.2 + Math.sin(t * 5) * 2], { yellow: true, w: 3, a: 0.6 });
       const top = pad + size * 1.62; c.fill(what.paras, pad, top, X - side - 2.6 * pad, Y - top - pad * 0.8, X * 0.0395); DRAW[idea]?.(c, X - pad - side / 2, Y * 0.52, side);
@@ -171,13 +171,9 @@ export async function writeBoards(into: THREE.Group, kit: Kit) {
     const m = write(b.idea, BOARD.w, BOARD.h); await rest(); if (!m) continue;
     const [x, z] = b.end ? fromWing(b.e, b.u - 0.068, b.v) : fromWing(b.e, b.u, b.v + 0.068); m.position.set(x, F + BOARD.y + BOARD.h / 2, z); m.rotation.y = -b.e * WING.tilt + (b.end ? (-b.e * Math.PI) / 2 : 0); place(m, b.idea, 3.3);
   }
-  { // the easel by the way in
-    const e = new THREE.Group(), { w, h, y } = EASEL, wood = new THREE.MeshStandardMaterial({ color: 0x8a5f3c, roughness: 0.75 }), bar = (a: [number, number, number], b: [number, number, number], r = 0.024) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.BoxGeometry(r * 2, p.distanceTo(q), r * 1.5), wood); m.position.copy(p).lerp(q, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.sub(p).normalize()); m.castShadow = true; e.add(m); };
-    e.position.set(Math.sin(EASEL.a) * EASEL.r, GREAT.floor, Math.cos(EASEL.a) * EASEL.r); e.rotation.y = EASEL.turn; into.add(e);
-    for (const s of [-1, 1]) bar([s * (w / 2 - 0.12), 0, 0.12], [s * 0.2, y + h + 0.2, -0.24]); bar([0, 0, -0.95], [0, y + h + 0.1, -0.26]); bar([-w / 2 - 0.05, y - 0.05, 0.08], [w / 2 + 0.05, y - 0.05, 0.08], 0.032);
-    const b = new THREE.Group(); b.position.set(0, y + h / 2, -0.03); b.rotation.x = -0.12; e.add(b);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), new THREE.MeshStandardMaterial({ color: 0x2c3632, roughness: 0.82 })); back.castShadow = true; b.add(back); for (const s of [-1, 1]) { b.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, h + 0.12, 0.05).translate(s * (w / 2 + 0.03), 0, 0), wood), new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.06, 0.05).translate(0, s * (h / 2 + 0.03), 0), wood)); }
-    const m = write(EASEL.idea, w, h); if (m) { m.position.z = 0.019; b.add(m); e.updateMatrixWorld(true); const p = m.getWorldPosition(new THREE.Vector3()); spots.push({ idea: EASEL.idea, x: p.x, y: p.y, z: p.z, near: 3 }); }
+  { // the large one in the great room
+    const { idea, k, w, h, y } = GREAT_BOARD, m = write(idea, w, h);
+    if (m) { const a = (k / GREAT.sides) * Math.PI * 2, r = GREAT.wall + RECESS.d - 0.078; m.position.set(Math.sin(a) * r, F + y + h / 2, Math.cos(a) * r); m.rotation.y = a + Math.PI; place(m, idea, 4.2); }
   }
   return { spots, dispose() { for (const t of maps) t.dispose(); } };
 }

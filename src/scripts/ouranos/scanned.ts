@@ -113,14 +113,15 @@ export async function plantScanned(scene: THREE.Scene, t: ScanTree, hiTo: number
     fine = true;
   };
   const fr = new THREE.Frustum(), pv = new THREE.Matrix4();
-  const update = (cam: THREE.PerspectiveCamera) => {
+  /** `all`: also those out of its view, for a picture of everything around it. */
+  const update = (cam: THREE.PerspectiveCamera, all = false) => {
     cam.updateMatrixWorld();
     fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const n = [0, 0, 0, 0], most = Math.min(t.finest ?? 4, hiTo < 10 ? 1 : 4); // a phone draws one tree at its finest, the nearest
     let hi = hiTo * detail.trees; const mid = midTo * detail.trees, light = lightTo * (0.4 + 0.6 * detail.trees);
     if (fine) { const close = at.filter((a) => a.p.distanceTo(cam.position) < hi && fr.intersectsSphere(a.s)).map((a) => a.p.distanceTo(cam.position)).sort((a, b) => a - b); if (close.length > most) hi = close[most]; }
     for (const a of at) {
-      if (!fr.intersectsSphere(a.s)) continue;
+      if (!all && !fr.intersectsSphere(a.s)) continue;
       const d = a.p.distanceTo(cam.position), l = d < hi && fine ? 0 : d < mid ? 1 : d < light ? 2 : 3;
       for (const im of lods[l]) im.setMatrixAt(n[l], a.m);
       n[l]++;

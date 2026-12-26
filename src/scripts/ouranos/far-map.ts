@@ -32,12 +32,17 @@ export const farEdge = (x: number, z: number) => land.edge(x - MID.x, z - MID.z)
 /** Level clearings with a bench, where more will stand one day. x, z, height, radius of the paving. */
 export const CLEARINGS = [{ x: -124, z: -130, y: 7, r: 4.6 }, { x: -172, z: -50, y: 3.5, r: 4.6 }, { x: 98, z: -146, y: 6, r: 4.2 }, { x: 20, z: -198, y: 7.5, r: 4.2 }];
 
-/** A pond in the hollow between the hill and the library. x, z, the height of its water, and its radius before the shore wanders. */
-export const POND = { x: 41, z: -194.5, y: 3.95, r: 7.4 };
-/** Metres from the pond's shore, negative in the water. */
-export const shore = (x: number, z: number) => { const a = Math.atan2(x - POND.x, z - POND.z); return Math.hypot(x - POND.x, z - POND.z) - POND.r * (1 + 0.13 * Math.sin(2 * a + 0.6) + 0.08 * Math.sin(3 * a + 2) + 0.03 * Math.sin(7 * a)); };
+/** A pond in the hollow between the hill and the library, large enough to row on. x, z, the height of its water, and how far it reaches east and west (rx), north and south (rz), before the shore wanders. */
+export const POND = { x: 44, z: -194.5, y: 3.95, rx: 14.5, rz: 9 };
+/** Metres from the pond's shore, negative in the water. Close to the shore it is exact enough to plant by. */
+export const shore = (x: number, z: number) => {
+  const u = (x - POND.x) / POND.rx, v = (z - POND.z) / POND.rz, q = Math.hypot(u, v) || 1e-6, a = Math.atan2(u, v);
+  return (q - 1 - 0.08 * Math.sin(2 * a + 0.6) - 0.07 * Math.sin(3 * a + 2) - 0.025 * Math.sin(7 * a)) * q / Math.hypot(u / POND.rx, v / POND.rz);
+};
+/** A weeping willow on its north bank: the turn is where it leans, out over the water. */
+export const WILLOW = { x: 51, z: -204.4, s: 1.22, turn: 2.2 };
 /** A little landing stage on the side of the pond that looks across the water to the library: which way from the middle, how long, half its width, and its height. */
-export const JETTY = { turn: -1.68, long: 5.4, half: 0.85, y: POND.y + 0.3, back: 9.3 };
+export const JETTY = { turn: -1.68, long: 6.2, half: 0.85, y: POND.y + 0.3, back: 15.6 };
 /** Where a point stands on it: metres out from its foot, and to the side. */
 export const jettyAt = (x: number, z: number) => { const u = Math.sin(JETTY.turn), v = Math.cos(JETTY.turn), a = x - POND.x, b = z - POND.z; return [JETTY.back - a * u - b * v, a * v - b * u]; };
 export const onJetty = (x: number, z: number, pad = 0) => { const [s, o] = jettyAt(x, z); return s > -pad && s < JETTY.long + pad && Math.abs(o) < JETTY.half + pad; };
@@ -66,7 +71,7 @@ export function farGround(x: number, z: number) {
     // the turf stays under the last planks
     if (Math.hypot(x - b.b[0], z - b.b[1]) < 6) { const s = (x - b.a[0]) * b.dx + (z - b.a[1]) * b.dz, o = Math.abs((x - b.a[0]) * b.dz - (z - b.a[1]) * b.dx); if (s < b.len) h += (Math.min(h, deckY(b, s) - 0.05) - h) * (1 - S(b.half + 0.1, b.half + 1, o)); }
   }
-  { const d = Math.hypot(x - POND.x, z - POND.z); if (d < 26) { const w = shore(x, z); h += (POND.y + 0.2 - h) * (1 - S(1, 14, w)); h -= 0.2 * (1 - S(0, 1.4, w)) + 0.5 * (1 - S(-3.4, 0.3, w)); } }
+  if (Math.abs(x - POND.x) < 34 && Math.abs(z - POND.z) < 28) { const w = shore(x, z); h += (POND.y + 0.2 - h) * (1 - S(1, 14, w)); h -= 0.2 * (1 - S(0, 1.4, w)) + 0.5 * (1 - S(-3.4, 0.3, w)) + 0.2 * (1 - S(-7, -3, w)); }
   return h;
 }
 
@@ -80,13 +85,13 @@ const WALKS: P2[][] = [
   [[-9, -153], [4, -168], [30, -181], [54, -181], [70, -177.5], [80, -176]], // east, to the library
   [[4, -168], [12, -180], [19, -193]], // the clearing south of the hills
   [[95.1, -123.9], [96.8, -133], [98, -142]], [[99, -150], [99, -160], [91, -171], [81, -176]], // from the east bridge
-  [[69, -178], [60, -196], [42, -208], [18, -217], [-8, -214], [-28.6, -205]], // round the north side to the house
+  [[69, -178], [66.5, -196], [57, -207], [42, -209.6], [18, -217], [-8, -214], [-28.6, -205]], // round the north side to the house
   [[-72, -196], [-86, -178], [-102, -152], [-114, -140], [-121, -134]], // down the west side of the hill
   [[-11, -155], [-34, -148], [-66, -143], [-92, -137], [-120, -131]], // along the south rim
   [[-127, -126], [-146, -106], [-158, -78], [-169, -54]], // south-west along the ridge
   [[-147.2, -19.8], [-150.4, -25], [-157, -35], [-169, -47]], [[-176, -52], [-192, -43], [-187, -26], [-172, -20], [-155, -30]], // from the west bridge, and a round of the headland
   [[-63, -218.5], [-80, -236], [-102, -216], [-99, -192], [-90, -172]], // behind the house
-  [[23.4, -197.6], [27, -196.2], [31, -195.6]], // from the clearing to the pond
+  [[23.4, -197.6], [25.6, -197], [29.6, -196.2]], // from the clearing to the pond
 ];
 export const curve = (w: P2[]) => { const c = new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"); return c.getSpacedPoints(Math.round(c.getLength() * 4)).map((p) => [p.x, p.z] as P2); };
 export type Path = { pts: P2[]; half: number; stairs: boolean; dirt: boolean };
@@ -127,7 +132,7 @@ const COUNTRY = {
   /** Umbrella pines over fern and fallen needles, behind the house. */
   wood: [[-94, -208, 36], [-76, -240, 24], [-28, -232, 20]],
   /** Reeds, irises and long grass around the pond. */
-  wet: [[41, -194.5, 20], [50, -208, 13]],
+  wet: [[44, -194.5, 25], [54, -207, 14]],
   /** The dry ridge: pale stones, lavender and thyme. */
   scrub: [[-148, -96, 33], [-130, -120, 24]],
   /** The western headland, open to the wind: short turf, no trees, and flowers. */

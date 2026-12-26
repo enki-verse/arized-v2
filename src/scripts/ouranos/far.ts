@@ -7,7 +7,7 @@ import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./bake
 import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bridges";
 import { makeChains } from "./chains";
 import { makeFarGround } from "./far-ground";
-import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk } from "./far-map";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk, WILLOW } from "./far-map";
 import { makeHouse } from "./house";
 import { EYE, fromWing, offWing, WING } from "./house-map";
 import type { HouseRoom } from "./house-room";
@@ -21,7 +21,7 @@ import { makeWild } from "./wild";
 
 const S = THREE.MathUtils.smoothstep;
 /** Rock towers: x, z, height, radius. They stand near the rim, and lead the eye from place to place. */
-const CRAGS = [[-74, -250, 20, 7], [56, -219, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 16, 5.5], [-30, -243, 15, 5], [-96, -116, 13, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
+const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 16, 5.5], [-30, -243, 15, 5], [-96, -116, 13, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
 
 /** Metres from the house at which its great room is fetched, and at which it is let go again. */
 const FETCH = 80, LEAVE = 125;
@@ -62,7 +62,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   /* what grows */
   const solid = (x: number, z: number, pad: number) => circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + pad);
   const rnd = kit.dice(41), spot = () => [MID.x + (rnd() * 2 - 1) * land.reach, MID.z + (rnd() * 2 - 1) * land.reach] as const;
-  plant(kit, spot, rnd, solid);
+  const grown = plant(kit, spot, rnd, solid);
   await stoneField(kit, spot, rnd, solid); await kit.rest(150);
   const pond = makePond(kit), stage = makeJetty(kit); all.add(pond.mesh, stage.group); await nextFrame();
   const wild = await makeWild(all, kit, solid); await kit.rest(150);
@@ -104,7 +104,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     great.wipe(); great.room.removeFromParent(); house.plug.visible = true; great = coming = null; kit.reshade();
   };
   if (whole) await fetchRoom();
-  library.frost(); pond.mirror();
+  await grown; library.frost(); pond.mirror();
 
   return {
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
@@ -215,7 +215,8 @@ function tread(k: ReturnType<Kit["mason"]>, x: number, z: number, cx: number, cz
 
 /* ---------- plants and stones ---------- */
 /** From the landing stage across the water to the library: kept open. */
-const jettyView = (x: number, z: number) => { const [s, o] = jettyAt(x, z); return s > 0 && s < 26 && Math.abs(o) < 3 + s * 0.22; };
+const jettyView = (x: number, z: number) => { const [s, o] = jettyAt(x, z); return s > 0 && s < 40 && Math.abs(o) < 3 + s * 0.17; };
+const byWillow = (x: number, z: number, r: number) => Math.hypot(x - WILLOW.x, z - WILLOW.z) < r;
 function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
   const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [], violet: THREE.Matrix4[] = [], spots: P2[] = [];
   const foot = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => farGround(x + Math.sin(k * 0.785) * r, z + Math.cos(k * 0.785) * r)));
@@ -232,7 +233,7 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
     let k = 0;
     for (let i = 0; i < 16000 && k < n; i++) {
       const [x, z] = spot();
-      if (country(where, x, z) < 0.35 + rnd() * 0.4 || farEdge(x, z) < 4 || offPath(x, z) < 1.7 || shore(x, z) < 2.5 || (where !== "wood" && open(x, z)) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 28 || Math.hypot(x - GLADE.x, z - GLADE.z) < 5.5 || jettyView(x, z) || solid(x, z, 1.5) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < apart)) continue;
+      if (country(where, x, z) < 0.35 + rnd() * 0.4 || farEdge(x, z) < 4 || offPath(x, z) < 1.7 || shore(x, z) < 2.5 || (where !== "wood" && open(x, z)) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 28 || Math.hypot(x - GLADE.x, z - GLADE.z) < 5.5 || jettyView(x, z) || byWillow(x, z, 9) || solid(x, z, 1.5) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < apart)) continue;
       spots.push([x, z]); one(x, z, k++);
     }
   };
@@ -243,7 +244,7 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   stand("wet", 4, 8, (x, z) => put(fig, x, z, 2.2 + rnd() * 0.6));
   for (let i = 0, k = 0; i < 20000 && k < 34; i++) {
     const [x, z] = spot();
-    if (farEdge(x, z) < 4.5 || offPath(x, z) < 1.9 || open(x, z) || solid(x, z, 2) || shore(x, z) < 4 || jettyView(x, z) || COUNTRIES.some((c) => country(c, x, z) > 0.15) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
+    if (farEdge(x, z) < 4.5 || offPath(x, z) < 1.9 || open(x, z) || solid(x, z, 2) || shore(x, z) < 4 || jettyView(x, z) || byWillow(x, z, 10) || COUNTRIES.some((c) => country(c, x, z) > 0.15) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
     // elsewhere they gather in groves, with meadow between them
     if (Math.sin(x * 0.055 + 1.3) * Math.cos(z * 0.06 + x * 0.02) < -0.25 + rnd() * 0.3) continue;
     spots.push([x, z]); k++;
@@ -265,13 +266,15 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
   for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
   for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
-  kit.grow({ olive, fig, pine, laurel }); void kit.blossom(violet);
+  const willow = [new THREE.Matrix4().compose(new THREE.Vector3(WILLOW.x, foot(WILLOW.x, WILLOW.z, 0.8) + 0.05, WILLOW.z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, WILLOW.turn), new THREE.Vector3(WILLOW.s, WILLOW.s, WILLOW.s))];
+  kit.circs.push({ x: WILLOW.x, z: WILLOW.z, r: 0.75 }); kit.planted.willow = willow;
+  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
 }
 async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
   for (let i = 0; i < 9000 && ms.length < 190; i++) {
     const [x, z] = spot(), dry = country("scrub", x, z), big = rnd() < 0.2, s = big ? 0.9 + rnd() * 1.2 : 0.2 + rnd() * 0.5;
-    if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
+    if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || byWillow(x, z, 1.6) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
     ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, farGround(x, z) - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6.28, (rnd() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
     cs.push(new THREE.Color(1.35, 1.35, 1.35).lerp(new THREE.Color(2.1, 2.05, 2.0), dry).multiplyScalar(0.9 + rnd() * 0.35));
     if (big) kit.circs.push({ x, z, r: s * 1.1 });
@@ -295,7 +298,7 @@ function walks(): P2[] {
   const door = (Math.PI * 2) / GREAT.sides; for (const r of [10.9, 11.7, 12.5, 13.3]) inside(door, r);
   for (let a = door + 0.09; a < GREAT.end - 0.06; a += 0.09) inside(a, 13.3); // up the stair, and round the balcony
   for (let i = 0; i < 12; i++) { out.push([LIBRARY.x + Math.sin(i * 0.5236) * 13.4, LIBRARY.z + Math.cos(i * 0.5236) * 13.4]); }
-  for (const s of [-1.2, 0.4, 2, 3.6, 5]) out.push([POND.x + Math.sin(JETTY.turn) * (JETTY.back - s), POND.z + Math.cos(JETTY.turn) * (JETTY.back - s)]);
+  for (const s of [-1.2, 0.4, 2, 3.6, JETTY.long - 0.4]) out.push([POND.x + Math.sin(JETTY.turn) * (JETTY.back - s), POND.z + Math.cos(JETTY.turn) * (JETTY.back - s)]);
   for (const d of [12.6, 11, 9.2, 7.4, 5, 2.5]) out.push([LIBRARY.x, LIBRARY.z + d]);
   for (const r of [3, 5.4]) for (let i = 0; i < 12; i++) out.push([LIBRARY.x + Math.sin(i * 0.5236) * r, LIBRARY.z + Math.cos(i * 0.5236) * r]);
   return out;

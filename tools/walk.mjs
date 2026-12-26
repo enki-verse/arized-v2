@@ -23,7 +23,8 @@ const out = await p.evaluate(() => {
   route("round the pines", [[-63, -218.5], [-80, -236], [-102, -216], [-99, -192], [-90, -172]]);
   route("ridge and rim", [[-169, -54], [-158, -78], [-146, -106], [-127, -126], [-118, -131], [-92, -137], [-66, -143], [-34, -148], [-11, -155], [4, -168], [30, -181], [54, -181], [70, -177.5], [79, -176]]);
   route("the clearing south of the hills", [[4, -168], [12, -180], [17, -191]]);
-  route("out on the landing stage", [[17, -191], [23.4, -197.6], [27, -196.2], [31, -195.6], [36.4, -195]]);
+  route("out on the landing stage", [[17, -191], [23.4, -197.6], [25.6, -197], [29.6, -196.2], [34.2, -195.6]]);
+  route("round the pond and past the willow", [[70, -178], [66.5, -196], [57, -207], [42, -209.6], [18, -217], [-8, -214]]);
   // the house on the hill: shut at first, then in, up the stair, right round the balcony and back down
   const T = Math.atan2(15.5, 16.5), H = (a, r) => [-50 + Math.sin(a + T) * r, -200 + Math.cos(a + T) * r], up = Array.from({ length: 54 }, (_, i) => H(0.52 + i * 0.1, 13.3));
   { const r = W(...H(0, 20), ...H(0, 10), 8); if (r[2] < 6) bad.push("the shut door let somebody in"); res.shutDoor = r; W(...H(0, 20), ...H(0, 19), 1); for (let i = 0; i < 60; i++) window.__ouranos.tick(0.05, false); }

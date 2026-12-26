@@ -38,6 +38,12 @@ for (const [e, u, v, ends, words] of [[1, -4.75, -1.5, 0, /extrinsic appearance/
   const text = await p.locator("#ideaText").textContent(); check(`board: ${await p.locator("#ideaText h2").textContent()}`, /board/i.test(call) && words.test(text) && !(await p.locator("#ideaText a").count())); said7.push(text);
   if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.1);
 }
+{ // the large one on the wall of the great room: read from where a visitor would stand, and nothing left standing in the middle
+  const a = (12 / 14) * Math.PI * 2, from = at(a, 8.4), to = at(a, 11); await p.evaluate((a) => window.__ouranos.stand(...a), [...from, Math.atan2(from[0] - to[0], from[1] - to[1])]); await run(0.15, true); await snap("board");
+  const call = await p.locator("#bookCallSaid").textContent(); if (mob) await p.tap("#bookCall"); else await p.keyboard.press("e"); await p.waitForTimeout(80);
+  check(`board: ${await p.locator("#ideaText h2").textContent()}`, /board/i.test(call) && !said7.includes(await p.locator("#ideaText").textContent()) && !(await p.locator("#ideaText a").count()));
+  if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.1);
+}
 check("eight different boards, and the whole star is lit", new Set(said7).size === 8 && (await p.evaluate(() => window.__ouranos.lit())) === 7);
 await p.evaluate(() => window.__ouranos.stand(80, -186, 0)); await run(0.3, true); await snap("star"); check("the room is put away from the library", !(await great()));
 await stand(0, 60); await run(0.1); await arrived(); check("and comes back", true);

@@ -3,7 +3,7 @@
  * wing to either side (wings.ts). This is the outside and its doors; the room within comes later, from house-room.ts, when somebody is near.
  */
 import * as THREE from "three";
-import { EASEL, GREAT, HOUSE, HOUSE_STEPS, HOUSE_TREES, EYE } from "./house-map";
+import { GREAT, HOUSE, HOUSE_STEPS, HOUSE_TREES, EYE } from "./house-map";
 import type { Kit } from "./kit";
 import { makeWings } from "./wings";
 
@@ -80,7 +80,6 @@ export function makeHouse(to: THREE.Object3D, kit: Kit) {
   ring(12.03, 0.185, step - 0.085, 0.3); ring(12.03, step + 0.085, turn - 0.185, 0.3); // the room's side of the wall, with the doorway to the stair
   ring(14.55, G.from - 0.02, G.end + 0.02, 0.33); // the outer side of stair and balcony
   seg(at(G.from - 0.03, 12.3), at(G.from - 0.03, 14.4), 0.12); seg(at(G.end + 0.03, 12.3), at(G.end + 0.03, 14.4), 0.12);
-  { const e = at(EASEL.a, EASEL.r), u = EASEL.turn + HOUSE.turn, w = EASEL.w / 2 - 0.1; seg([e[0] - Math.cos(u) * w, e[1] + Math.sin(u) * w], [e[0] + Math.cos(u) * w, e[1] - Math.sin(u) * w], 0.2); } // an easel with a board
   for (const a of [Math.PI / 2, Math.PI, 1.5 * Math.PI]) ring(6.55, a - 0.33, a + 0.33, 0.32); // three seats
   const [p, q] = [flat(-1.8, R0 + 0.72), flat(1.8, R0 + 0.72)], gate = { ax: p[0], az: p[1], bx: q[0], bz: q[1], r: 0.3, shut: true };
   const solid = { x: HOUSE.x, z: HOUSE.z, r: R0 + 0.5 }; kit.circs.push(solid); // while the land is planted, nothing may grow here

@@ -34,6 +34,8 @@ export type Kit = {
   grow: (trees: Partial<Record<"olive" | "fig" | "pine" | "laurel", THREE.Matrix4[]>>) => void;
   /** Plant the violet trees, which grow only on the second land. */
   blossom: (ms: THREE.Matrix4[]) => Promise<void>;
+  /** Plant the weeping willow by the pond. */
+  willow: (ms: THREE.Matrix4[]) => Promise<void>;
   /** Make small plants sway in the wind: how far, at what height. */
   sway: (m: THREE.MeshStandardMaterial, amount: number, height: number) => THREE.MeshStandardMaterial;
   /** Whether the visitor asked for less movement. */

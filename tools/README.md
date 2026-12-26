@@ -10,7 +10,7 @@ Needs `npm i --no-save playwright-core`, Google Chrome, and Python with Pillow a
 - `node loading.mjs [Mbit/s] [address]` times a phone visit to a built copy on a slow connection.
 - `node walk.mjs` walks every path with real collisions on both lands, goes into the chapel and the library, and tries to walk off the edges and over the sides of the bridges.
 - `node phone.mjs` makes a phone's visit by touch on a built site (`npx astro preview --port 4322`): in, to the library over the map, a page that the phone closes by itself, back to the same place, and into the book.
-- `node house.mjs` checks the house on the hill as visitors get it: the great room is not there from afar, comes on the way up, the doors open, "The Castle" is found on the balcony and lights a point of the star, the eight blackboards in the wings can be read and light the rest, and a phone lets the room go again (`MOBILE=1`).
+- `node house.mjs` checks the house on the hill as visitors get it: the great room is not there from afar, comes on the way up, the doors open, "The Castle" is found on the balcony and lights a point of the star, the eight blackboards in the wings can be read and light the rest, so can the large one on the wall, and a phone lets the room go again (`MOBILE=1`).
 - `node library.mjs` jumps to Vatel's library on the map, walks in, reads the book, closes it and comes back after a reload (`MOBILE=1` for a phone).
 - `node tris.mjs '[{"x":0,"z":56,"yaw":0}]'` triangles and draw calls (use `MOBILE=1`; the dev server must be running).
 
@@ -24,7 +24,7 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24`, and on the second land `<benches|house|wings|great|library|study|far-ground>` (`outer` is the chapel, the two round temples and the lookout benches; `outer`, `ground`, `far-ground` and the rotunda are baked at 2048; `study` is the library's room, lit by its coloured windows) (about two minutes each on four cores).
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glbz`.
 
-`/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0). The rope and plank pictures of the bridges are written by `blender/rope.py`, the turf on the ground by `blender/turf.py`.
+`/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0). The rope and plank pictures of the bridges are written by `blender/rope.py`, the turf on the ground by `blender/turf.py`; the weeping willow by `blender/willow.py`, in a fine version for computers and a lighter one for phones.
 
 ## Making the clouds
 

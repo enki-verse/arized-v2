@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FAR_GROUND, groundLit } from "./baked";
 import { bridgeEdge } from "./bridges";
-import { country, type Country, farEdge, farGround, GLADE, JETTY, offPath, onJetty, POND, shore } from "./far-map";
+import { country, type Country, farEdge, farGround, GLADE, JETTY, offPath, onJetty, POND, shore, WILLOW } from "./far-map";
 import type { Kit } from "./kit";
 import { detail } from "./pace";
 import { loadMeshes, nextFrame } from "./scanned";
@@ -145,17 +145,17 @@ export async function makeWild(to: THREE.Object3D, kit: Kit, solid: (x: number, 
   const bank = (n: number, from: number, to: number, size: number, clump: (a: number) => number) => {
     const ms: THREE.Matrix4[] = [];
     for (let i = 0; i < 6000 && ms.length < n; i++) {
-      const a = rnd() * 6.28, r = POND.r * (0.5 + rnd() * 1.1), x = POND.x + Math.sin(a) * r, z = POND.z + Math.cos(a) * r, w = shore(x, z);
-      if (w < from || w > to || rnd() > clump(a) || onJetty(x, z, 0.5) || Math.abs(Math.atan2(Math.sin(a - JETTY.turn), Math.cos(a - JETTY.turn))) < 0.42) continue; // the way to the jetty stays open
+      const u = rnd() * 6.28, r = 0.7 + rnd() * 0.7, x = POND.x + Math.sin(u) * r * POND.rx, z = POND.z + Math.cos(u) * r * POND.rz, w = shore(x, z), a = Math.atan2(x - POND.x, z - POND.z);
+      if (w < from || w > to || rnd() > clump(a) || onJetty(x, z, 0.5) || Math.abs(Math.atan2(Math.sin(a - JETTY.turn), Math.cos(a - JETTY.turn))) < 0.26 || Math.hypot(x - WILLOW.x, z - WILLOW.z) < 1.8) continue; // the way to the jetty stays open
       ms.push(stand(x, z, size * (0.75 + rnd() * 0.5), farGround(x, z) - 0.04));
     }
     return ms;
   };
-  scatter("reed", shape("reed"), tall, bank(120 * k + 20, -1.7, 0.7, 1, (a) => Math.max(0.03, Math.sin(2 * a + 1.2) * 1.2)), 110 * see); await nextFrame();
-  scatter("iris", shape("iris"), tall, bank(90 * k + 20, -0.7, 1.5, 1.05, (a) => Math.max(0.05, Math.sin(3 * a - 0.4))), 74 * see); await nextFrame();
+  scatter("reed", shape("reed"), tall, bank(150 * k + 30, -1.7, 0.7, 1, (a) => Math.max(0.03, Math.sin(2 * a + 1.2) * 1.2)), 110 * see); await nextFrame();
+  scatter("iris", shape("iris"), tall, bank(150 * k + 30, -0.7, 1.5, 1.05, (a) => Math.max(0.05, Math.sin(3 * a - 0.4))), 74 * see); await nextFrame();
   {
     const pads: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [];
-    for (let i = 0; i < 3000 && pads.length < 46; i++) { const x = POND.x + (rnd() - 0.5) * 17, z = POND.z + (rnd() - 0.5) * 17, w = shore(x, z); if (w > -1 || Math.sin(x * 0.8) * Math.cos(z * 0.7 + 1) < 0.1 || onJetty(x, z, 0.4)) continue; const s = 0.8 + rnd() * 0.7; pads.push(stand(x, z, s, POND.y + 0.004, 0)); if (rnd() < 0.5) heads.push(stand(x + (rnd() - 0.5) * 0.4, z + (rnd() - 0.5) * 0.4, 0.9 + rnd() * 0.5, POND.y + 0.01, 0.2)); }
+    for (let i = 0; i < 5000 && pads.length < (fancy ? 110 : 70); i++) { const x = POND.x + (rnd() - 0.5) * 2.2 * POND.rx, z = POND.z + (rnd() - 0.5) * 2.2 * POND.rz, w = shore(x, z); if (w > -1 || Math.sin(x * 0.8) * Math.cos(z * 0.7 + 1) < 0.1 || onJetty(x, z, 0.4)) continue; const s = 0.8 + rnd() * 0.7; pads.push(stand(x, z, s, POND.y + 0.004, 0)); if (rnd() < 0.5) heads.push(stand(x + (rnd() - 0.5) * 0.4, z + (rnd() - 0.5) * 0.4, 0.9 + rnd() * 0.5, POND.y + 0.01, 0.2)); }
     scatter("lily", shape("lily", 3, 1), still, pads, 80 * see); scatter("lotus", shape("lotus", 1), still, heads, 60 * see);
   }
   await nextFrame();
@@ -164,7 +164,7 @@ export async function makeWild(to: THREE.Object3D, kit: Kit, solid: (x: number, 
   {
     const ferns = await loadMeshes("scan-fern", true), leaf = groundLit(new THREE.MeshStandardMaterial({ map: kit.scan("scan-fern_col", true), side: THREE.DoubleSide, roughness: 0.6, color: new THREE.Color(1.5, 1.6, 1.2) }), FAR_GROUND);
     const clear = (x: number, z: number) => Math.hypot(x - GLADE.x, z - GLADE.z) > GLADE.r + 0.8;
-    const some = drifts("wood", 250 * k, 6, 3.2, 0.35, 1.05, clear).filter((m) => clear(m.elements[12], m.elements[14])); for (let i = 0; i < 26 * k; i++) { const a = rnd() * 6.28, x = POND.x + Math.sin(a) * 11, z = POND.z + Math.cos(a) * 11; if (free(x, z, 0.4) && country("wet", x, z) > 0.4) some.push(stand(x, z, 0.8 + rnd() * 0.4)); }
+    const some = drifts("wood", 250 * k, 6, 3.2, 0.35, 1.05, clear).filter((m) => clear(m.elements[12], m.elements[14])); for (let i = 0; i < 44 * k; i++) { const a = rnd() * 6.28, x = POND.x + Math.sin(a) * (POND.rx + 3.6), z = POND.z + Math.cos(a) * (POND.rz + 3.6); if (free(x, z, 0.4) && country("wet", x, z) > 0.4) some.push(stand(x, z, 0.8 + rnd() * 0.4)); }
     scatter("fern", [ferns.get("r1")!, ferns.get("r0")!, ferns.get("r3")!, ferns.get("r2")!, ferns.get("r0")!, ferns.get("r3")!], leaf, some, 58 * see, true); await nextFrame();
     const dead = await loadMeshes("scan-deadwood", true), bark = (n: string) => groundLit(new THREE.MeshStandardMaterial({ map: kit.scan(n + "_col", true), normalMap: kit.scan(n + "_nrm"), roughness: 0.95 }), FAR_GROUND);
     for (const [name, mesh, at] of [["scan-log", "r0", FALLEN], ["scan-stump", "r1", STUMPS]] as const) { const g = dead.get(mesh)!, b = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute), long = b.max.x - b.min.x > b.max.z - b.min.z;

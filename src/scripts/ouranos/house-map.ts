@@ -16,8 +16,8 @@ export const EYE = "(2.4 / sqrt(max(dot(irradiance, vec3(0.333)), 0.09)))";
 export const RECESS = { w: 3.4, h: 6.2, low: 4.5, y: 0.35, d: 0.4 };
 /** The sides that hold paintings, in the order one meets them going round from the door. */
 export const HOUSE_SIDES = [3, 5, 7, 9, 11, 13];
-/** And the sides with a small tree in a trough. */
-export const HOUSE_TREES = [2, 4, 6, 8, 10, 12];
+/** And the sides with a small tree in a trough. In the recess of the one that is left hangs a large blackboard. */
+export const HOUSE_TREES = [2, 4, 6, 8, 10];
 /** A place on one of the room's sides, in the house's own directions: x along the wall, and the way it faces. */
 export const onSide = (k: number, x = 0, off = 0) => { const a = (k * Math.PI * 2) / GREAT.sides, r = GREAT.wall + RECESS.d - 0.03 - off; return { x: Math.sin(a) * r - Math.cos(a) * x, z: Math.cos(a) * r + Math.sin(a) * x, turn: a + Math.PI }; };
 
@@ -40,5 +40,5 @@ export const BOARDS: { idea: string; e: number; u: number; v: number; end?: bool
   { idea: "reality", e: 1, u: -4.75, v: -3.5 }, { idea: "ground", e: 1, u: -0.85, v: -3.5 }, { idea: "castle", e: 1, u: 3.05, v: -3.5 }, { idea: "magician", e: 1, u: 6, v: -0.9, end: true },
   { idea: "theatre", e: -1, u: 6, v: -0.9, end: true }, { idea: "avatars", e: -1, u: 3.05, v: -3.5 }, { idea: "transformation", e: -1, u: -0.85, v: -3.5 }, { idea: "imagination", e: -1, u: -4.75, v: -3.5 },
 ];
-/** One more on an easel in the great room, beside the way in: which way from the middle, how far, and which way it faces. */
-export const EASEL = { idea: "bridge", a: -0.33, r: 8.7, turn: 0.32, w: 1.95, h: 2.3, y: 0.62 };
+/** One more in the great room, as tall as a door and wider, in the second recess to the right of the way in: which side, and its size. `y` is its foot above the floor. */
+export const GREAT_BOARD = { idea: "bridge", k: 12, w: 2.9, h: 3.5, y: 0.74 };

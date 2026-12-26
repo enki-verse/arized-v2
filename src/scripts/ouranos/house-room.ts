@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
 import { writeBoards } from "./boards";
-import { GREAT, HOUSE, HOUSE_SIDES, HOUSE_TREES, RECESS } from "./house-map";
+import { GREAT, GREAT_BOARD, HOUSE, HOUSE_SIDES, HOUSE_TREES, RECESS } from "./house-map";
 import type { Kit } from "./kit";
 import type { Readable } from "./reader";
 
@@ -141,6 +141,15 @@ export async function makeHouseRoom(kit: Kit) {
   for (const k of HOUSE_TREES) {
     const a = k * STEP; on(a, box(0.92, 0.62, 0.72), stone, 0, F + 0.31, RW - 0.62); on(a, box(1.02, 0.08, 0.82), marble, 0, F + 0.65, RW - 0.62); on(a, box(0.98, 0.08, 0.78), marble, 0, F + 0.04, RW - 0.62);
     on(a, box(0.8, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0x2c2018, roughness: 1 }), 0, F + 0.69, RW - 0.62, loose);
+  }
+
+  { // and in the last of them a blackboard, with a ledge for the chalk
+    const { k, w, h, y } = GREAT_BOARD, a = k * STEP, r = RW + RECESS.d, mid = F + y + h / 2, frame = nm("timber", new THREE.MeshStandardMaterial({ map: kit.scan("old_planks_02_col", true), color: new THREE.Color(1.9, 1.75, 1.6), roughness: 0.9 }));
+    on(a, box(w, h, 0.03), nm("slate", new THREE.MeshStandardMaterial({ color: 0x2c3632, roughness: 0.82 })), 0, mid, r - 0.055);
+    for (const e of [-1, 1]) { on(a, box(0.1, h + 0.2, 0.09), frame, e * (w / 2 + 0.05), mid, r - 0.055); on(a, box(w, 0.1, 0.09), frame, 0, mid + e * (h / 2 + 0.05), r - 0.055); }
+    on(a, box(w + 0.1, 0.035, 0.17), frame, 0, mid - h / 2 - 0.05, r - 0.16);
+    const rnd = kit.dice(29), chalk = Array.from({ length: 5 }, (_, i) => new THREE.CylinderGeometry(0.009, 0.009, 0.05 + rnd() * 0.05, 8).rotateZ(Math.PI / 2).rotateY((rnd() - 0.5) * 0.9).translate(-0.7 + i * 0.16 + rnd() * 0.06, 0, (rnd() - 0.5) * 0.05));
+    on(a, mergeGeometries(chalk)!, roomLit(new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 1 }), SOFT), 0, mid - h / 2 - 0.023, r - 0.18, loose);
   }
 
   /* ---- "The Castle", over the door ---- */
