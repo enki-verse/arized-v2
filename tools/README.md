@@ -33,3 +33,5 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 ## Phones
 
 A phone closes a page that takes too much memory and loads it again from the start. `src/scripts/ouranos/lean.ts` keeps the gallery small (small pictures of far paintings, no second copies, a slimmer shadow map), `pace.ts` times the frames and fits the detail to the device (`/gallery?shot&pace=0` to `4` shows each level), `squares.ts` draws scattered things only near the visitor, and `page-life.ts` brings visitors back to where they were. `window.__ouranos.weigh()` in the `?shot` view lists what fills the memory.
+
+`pack_pictures.py` packs the pictures of `public/tex`, `public/light` and the clouds for phones (ASTC, `.astcz`): run it after changing any of them, or phones keep the old one. `src/scripts/ouranos/packed.ts` reads them.

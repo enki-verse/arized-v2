@@ -12,24 +12,26 @@ export function lightShadow(sun: THREE.DirectionalLight, wide: number, tall: num
 }
 
 /* ---------- shapes ---------- */
-const uploaded = new WeakSet<object>();
+const uploaded = new WeakSet<object>(), waiting = new WeakSet<object>();
 /** From now on, note which shapes the graphics chip has its own copy of. */
 export function watchUploads() {
   for (const kind of [THREE.BufferAttribute, THREE.InterleavedBuffer]) (kind.prototype as { onUploadCallback: () => void }).onUploadCallback = function (this: object) { uploaded.add(this); };
 }
-/** Once everything stands: let go of our copy of all that is planted by the hundred. Single pieces are kept, since taps are tested against them. */
+/** Let go of our copy of all that is planted by the hundred. Of single pieces the bare shape is kept, since taps are tested against it. */
 export function letGo(scene: THREE.Scene) {
-  const kept = new Set<object>(), parts = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index].filter((a) => !!a).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute[], many: THREE.InstancedMesh[] = [];
-  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else parts(m.geometry).forEach((a) => kept.add(a)); });
+  const kept = new Set<object>(), parts = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index].filter((a) => !!a).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute[], many: THREE.InstancedMesh[] = [], single: THREE.BufferGeometry[] = [];
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else { single.push(m.geometry); const { position, uv } = m.geometry.attributes; for (const a of [position, uv, m.geometry.index]) if (a) kept.add((a as THREE.InterleavedBufferAttribute).data ?? a); } });
   let bytes = 0;
   const drop = (a: THREE.BufferAttribute) => { bytes += a.array.byteLength; a.array = new (a.array.constructor as Uint8ArrayConstructor)(0); Object.defineProperty(a, "needsUpdate", { set() { console.warn("Ouranos: a shape that was given up is asked to change; mark it as dynamic"); } }); };
+  const offer = (a: THREE.BufferAttribute | null) => {
+    if (!a || kept.has(a) || a.version > 0 || a.usage !== THREE.StaticDrawUsage || a.array.byteLength < 4096) return;
+    kept.add(a); if (uploaded.has(a)) drop(a); else if (!waiting.has(a)) { waiting.add(a); a.onUpload(() => drop(a)); }
+  };
+  for (const g of single) { if (!g.boundingSphere) g.computeBoundingSphere(); parts(g).forEach(offer); }
   for (const m of many) {
     if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
     if (m.frustumCulled && !m.boundingSphere) m.computeBoundingSphere();
-    for (const a of [...parts(m.geometry), m.instanceMatrix, m.instanceColor]) {
-      if (!a || kept.has(a) || a.version > 0 || a.usage !== THREE.StaticDrawUsage || a.array.byteLength < 4096) continue;
-      kept.add(a); if (uploaded.has(a)) drop(a); else a.onUpload(() => drop(a));
-    }
+    for (const a of [...parts(m.geometry), m.instanceMatrix, m.instanceColor]) offer(a);
   }
   return bytes;
 }
@@ -39,11 +41,12 @@ export function letGo(scene: THREE.Scene) {
 export function forget(t: THREE.Texture, init: (t: THREE.Texture) => void) {
   const d = t.source.data as { width: number; height: number } | null; if (!(d instanceof HTMLImageElement || d instanceof HTMLCanvasElement) || !d.width) return;
   init(t); t.source.data = { width: d.width, height: d.height };
+  if (d instanceof HTMLCanvasElement) d.width = d.height = 0; // Safari keeps a canvas's memory until it is swept up; this gives it back now
 }
 export function forgetAll(scene: THREE.Scene, init: (t: THREE.Texture) => void) {
-  const by = new Map<THREE.Source, Set<THREE.Texture>>();
-  scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if ((t as THREE.Texture | null)?.isTexture) by.set((t as THREE.Texture).source, (by.get((t as THREE.Texture).source) ?? new Set()).add(t as THREE.Texture)); });
-  for (const all of by.values()) { const list = [...all]; list.forEach((t) => init(t)); forget(list[0], init); } // one picture can serve several textures
+  const by = new Map<unknown, Set<THREE.Texture>>(), put = (t: THREE.Texture) => { const k = t.source.data; if (k) by.set(k, (by.get(k) ?? new Set()).add(t)); };
+  scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if ((t as THREE.Texture | null)?.isTexture) put(t as THREE.Texture); });
+  for (const all of by.values()) { const list = [...all]; list.forEach((t) => init(t)); const size = list[0].source.data as { width: number; height: number }, small = { width: size.width, height: size.height }; forget(list[0], init); if (list[0].source.data !== size) for (const t of list) t.source.data = small; } // one picture can serve several textures
 }
 
 /* ---------- paintings ---------- */

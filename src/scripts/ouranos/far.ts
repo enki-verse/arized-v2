@@ -48,22 +48,24 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     await nextFrame();
   }
 
+  await kit.rest(150);
+
   /* what people built */
   const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group);
   all.add(makeChains(kit)); await nextFrame();
   makeBenches(all, kit);
   const house = makeHouse(all, kit); await nextFrame();
   const library = await makeLibrary(all, kit);
-  await nextFrame();
+  await kit.rest(150);
   const stones = pave(kit); all.add(...stones.map((s) => s.m)); await nextFrame();
 
   /* what grows */
   const solid = (x: number, z: number, pad: number) => circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + pad);
   const rnd = kit.dice(41), spot = () => [MID.x + (rnd() * 2 - 1) * land.reach, MID.z + (rnd() * 2 - 1) * land.reach] as const;
   plant(kit, spot, rnd, solid);
-  await stoneField(kit, spot, rnd, solid);
+  await stoneField(kit, spot, rnd, solid); await kit.rest(150);
   const pond = makePond(kit), stage = makeJetty(kit); all.add(pond.mesh, stage.group); await nextFrame();
-  const wild = await makeWild(all, kit, solid);
+  const wild = await makeWild(all, kit, solid); await kit.rest(150);
   kit.flowers(fancy ? 2600 : 1200, {
     on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
     drift: (x, z) => farEdge(x, z) > 3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
@@ -85,7 +87,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
       loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house", all, "vRoom.y > 24.0", house.eye), on("wings", all, "vRoom.y > 24.0", house.eye), on("library"), on("study", library.room, "true", library.eye),
     ]).catch((e) => console.warn("Ouranos: baked light missing", e));
   };
-  await light();
+  await kit.rest(150); await light(); await kit.rest(150);
 
   /* the great room of the house: fetched as somebody comes near, and let go once they are far away */
   house.planted(); kit.grow({ laurel: house.trees });

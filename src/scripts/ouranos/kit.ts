@@ -38,6 +38,8 @@ export type Kit = {
   sway: (m: THREE.MeshStandardMaterial, amount: number, height: number) => THREE.MeshStandardMaterial;
   /** Whether the visitor asked for less movement. */
   calm: () => boolean;
+  /** Wait for a frame between two large pieces of work; on a phone, long enough to let go of what is held twice. */
+  rest: (ms?: number) => Promise<void>;
   /** Scanned boulders at these places. */
   boulders: (ms: THREE.Matrix4[], cs: THREE.Color[]) => Promise<unknown>;
   /** The first island's ground, for the model of it in the library. */

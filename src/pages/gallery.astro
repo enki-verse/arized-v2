@@ -1,6 +1,6 @@
 ---
 import { PRINTED } from "../lib/book";
-import { hangNow } from "../lib/data";
+import { artworksSorted, hangNow, imageUrl } from "../lib/data";
 import { hanging, missed, packs, plan } from "../lib/ouranos";
 import { asset } from "../lib/asset";
 import philosophy from "../content-html/philosophy.html?raw";
@@ -16,6 +16,22 @@ const part = (title: string) => philosophy.match(new RegExp(`<h[23]>${title}</h[
 const steps = [...philosophy.matchAll(/step-title">([^<]*)<\/div>\s*<div class="step-desc">([^<]*)</g)].map(([, name, text]) => `<li><b>${name}.</b> ${text}</li>`).join("");
 const ideas: [string, string, string][] = [["reality", "Consciousness as Primary Reality"], ["ground", "The Ground of Being"], ["castle", "The Castle"], ["magician", "The Magician"], ["theatre", "The Theatre"], ["avatars", "Avatars"], ["transformation", "Transformation"], ["imagination", "Ideal Active Imagination Process"], ["bridge", "Art as Consciousness Bridge"]]
   .map(([key, title]) => [key, title, key === "imagination" ? `<ol>${steps}</ol>` : key === "reality" ? part(title).replace(/<p>[^<]*interconnected metaphors[^<]*<\/p>/, "") : part(title)]);
+/** For the waiting screen: paintings to drift towards (with the point the eye is drawn to), and lines exactly as they stand on the Philosophy page. */
+const said = philosophy.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ");
+const slides = ([
+  ["i-of-the-storm-120x160cm", "55% 30%", "My art and worldview takes consciousness as primary, and the material world is its extrinsic appearance."],
+  ["wanderer", "68% 22%", "We are not biological machines struggling to understand an external universe, we are focal points where infinite consciousness gains perspective on itself."],
+  ["floating-castle-2", "48% 30%", "There are so many ways for the world to be understood."],
+  ["forever-through-this-mist-of-desire", "35% 26%", "Art becomes a bridge for consciousness expansion."],
+  ["armchair-traveler", "35% 48%", "Reality becomes malleable."],
+  ["the-tempest-after-giorgione-", "50% 45%", "Whole worlds may exist within this theatre which is vast and cavernous."],
+  ["post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history", "48% 55%", "When truth and morality become unclear, beauty provides reliable navigation toward expanded consciousness."],
+  ["the-fisher-king-esalan-institute", "60% 40%", "In this view of reality artwork is a bridge."],
+] as const).flatMap(([id, toward, line]) => {
+  if (!said.includes(line)) throw new Error(`Not on the Philosophy page, word for word: ${line}`);
+  const a = artworksSorted.find((x) => x.id === id && x.images?.medium);
+  return a ? [{ small: imageUrl(a.images.medium, 768), large: imageUrl(a.images.large ?? a.images.medium, 1600), title: a.title.replace(/\s*\d+x\d+cm$/, "").trim(), toward, line }] : [];
+});
 const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: hangNow?.title ?? "", words: hangNow?.words ?? "", plan, works: Object.fromEntries([...hanging].map((id) => [id, packs[id]])) };
 ---
 <!doctype html>
@@ -43,24 +59,38 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .hud-link:hover { background: rgba(20, 12, 40, 0.7); }
       .crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.8); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); z-index: 5; pointer-events: none; opacity: 0; transition: opacity .3s; }
       body.locked .crosshair { opacity: 1; }
-      .intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at center, rgba(30, 18, 60, 0.35), rgba(12, 8, 26, 0.75)); transition: opacity .6s ease, visibility .6s; }
+      .intro { --up: 0; position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; padding: max(22px, env(safe-area-inset-top)) 24px max(26px, env(safe-area-inset-bottom)); overflow: hidden; background: #1a1230; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .9s ease, visibility .9s; }
+      .drift, .intro::after { position: absolute; inset: 0; }
+      .drift img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.8s ease; animation: drift 16s linear both; will-change: transform, opacity; }
+      .drift img.on { opacity: 1; }
+      @keyframes drift { from { transform: scale(1.03); } to { transform: scale(1.3); } }
+      .intro::after { content: ""; background: linear-gradient(to bottom, rgba(12, 8, 26, 0.62), rgba(12, 8, 26, 0) 30%, rgba(12, 8, 26, 0) 42%, rgba(12, 8, 26, 0.72) 70%, rgba(12, 8, 26, 0.94)); pointer-events: none; }
+      .drift-line { min-height: 4.4em; display: flex; align-items: flex-end; justify-content: center; font: italic 400 clamp(1.15rem, 2.6vw, 1.55rem)/1.45 "Playfair Display", serif; text-wrap: balance; text-shadow: 0 1px 14px rgba(0,0,0,0.6); }
+      .drift-title { margin-top: 10px; font: 400 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.04em; color: rgba(255,255,255,0.72); }
+      .drift-line, .drift-title { opacity: 0; transition: opacity .6s ease; } .drift-line.on, .drift-title.on { opacity: 1; }
+      .intro.titled .drift-line { display: none; }
+      .dawn { position: relative; width: min(320px, 78vw); height: 64px; margin: 14px auto 0; clip-path: inset(-140px -60px 0 -60px); border-bottom: 1px solid rgba(255, 214, 140, 0.55); }
+      .dawn::before, .dawn::after { content: ""; position: absolute; left: 50%; bottom: 0; border-radius: 50%; transition: transform 1.4s ease-out, opacity 1.4s; }
+      .dawn::before { width: 220px; height: 220px; margin: 0 0 -96px -110px; background: radial-gradient(circle, rgba(255, 206, 120, 0.6), rgba(255, 170, 90, 0.16) 45%, rgba(255, 160, 80, 0) 68%); opacity: calc(0.15 + 0.85 * var(--up)); transform: translateY(calc((1 - var(--up)) * 60px)); }
+      .dawn::after { width: 44px; height: 44px; margin: 0 0 8px -22px; background: radial-gradient(circle at 50% 45%, #fff6dc, #ffd98a 60%, #f3b04f); transform: translateY(calc((1 - var(--up)) * 48px)); }
+      @media (prefers-reduced-motion: reduce) { .drift img { animation: none; } }
+      @media (pointer: coarse) { .intro .island, .intro .keys { display: none; } }
       .intro.hidden { opacity: 0; visibility: hidden; }
-      .intro-card { max-width: 520px; text-align: center; }
-      .intro-kicker { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
+      .intro-card { position: relative; z-index: 1; width: 100%; max-width: 620px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+      .intro-top { margin-bottom: auto; padding-top: 5vh; }
+      .intro-kicker { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #ffe9bd; text-shadow: 0 1px 10px rgba(12, 8, 26, 0.7); margin-bottom: 18px; }
       .intro h1 { font: 400 clamp(3rem, 9vw, 5.5rem)/1 "Playfair Display", serif; letter-spacing: -0.01em; text-shadow: 0 4px 30px rgba(0,0,0,0.4); }
-      .intro p { margin: 18px auto 0; max-width: 420px; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,0.82); }
+      .intro p { margin: 18px auto 0; max-width: 420px; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,0.92); text-shadow: 0 1px 12px rgba(12, 8, 26, 0.75); }
       .intro .showing { display: none; }
       .intro.titled .showing { display: block; } .intro.titled .island { display: none; }
       .intro .showing h2 { margin-top: 20px; font: 400 clamp(1.4rem, 4vw, 2rem)/1.25 "Playfair Display", serif; } .intro .showing p { white-space: pre-line; } .intro .showing p:empty { display: none; }
       .draft { position: fixed; z-index: 21; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px; background: #ffe2ad; color: #2c1810; font-size: 0.85rem; pointer-events: none; }
       .draft[hidden] { display: none; }
-      .intro .keys { margin-top: 22px; font: 400 0.78rem "Space Grotesk", sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.6); }
-      .intro .actions { margin-top: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+      .intro .keys { margin-top: 16px; font: 400 0.78rem "Space Grotesk", sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.6); }
+      .intro .actions { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
       .btn-gold { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 30px; border-radius: 999px; border: 0; cursor: pointer; color: #fff; background: linear-gradient(135deg, #DAA520, #B8860B); box-shadow: 0 10px 30px rgba(218,165,32,0.35); text-decoration: none; }
       .btn-gold:disabled { opacity: 0.6; cursor: progress; }
       .btn-ghost { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 26px; border-radius: 999px; color: #fff; border: 1px solid rgba(255,255,255,0.35); text-decoration: none; background: rgba(255,255,255,0.06); }
-      .progress { margin: 26px auto 0; width: 200px; height: 2px; background: rgba(255,255,255,0.15); border-radius: 2px; overflow: hidden; }
-      .progress span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s ease; }
       .label { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 8; min-width: 260px; max-width: min(420px, calc(100vw - 32px)); background: #fff; color: #333; border-radius: 8px; padding: 14px 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); opacity: 0; visibility: hidden; transition: opacity .25s ease, transform .25s ease, visibility .25s; }
       .label.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
       .label h2 { font: 400 1.1rem/1.3 "Playfair Display", serif; color: #333; }
@@ -256,17 +286,22 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       </div>
     </div>
     <div class="intro" id="intro">
+      <div class="drift" id="drift">{slides[0] && <picture><source media="(pointer: coarse)" srcset={slides[0].small} /><img class="on" src={slides[0].large} alt="" fetchpriority="high" style={`transform-origin:${slides[0].toward}`} /></picture>}</div>
       <div class="intro-card">
-        <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
-        <h1>Ouranos</h1>
-        <div class="showing"><h2 id="showTitle"></h2><p id="showWords"></p></div>
-        <p class="island">An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
-        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer · M for the map · T for a tour</div>
-        <div class="progress"><span id="progress"></span></div>
+        <div class="intro-top">
+          <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
+          <h1>Ouranos</h1>
+          <div class="showing"><h2 id="showTitle"></h2><p id="showWords"></p></div>
+          <p class="island">An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
+        </div>
+        <div class="drift-line on" id="driftLine">{slides[0]?.line}</div>
+        <div class="drift-title on" id="driftTitle">{slides[0]?.title}</div>
+        <div class="dawn" id="dawn" role="progressbar" aria-label="Preparing the island" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         <div class="actions">
           <button class="btn-gold" id="enter" disabled>Preparing the island…</button>
           <a class="btn-ghost" href="/artworks">Classic gallery</a>
         </div>
+        <div class="keys" id="keys">Move with W A S D or the arrow keys · look with the mouse · click a painting to look closer · M for the map · T for a tour</div>
       </div>
     </div>
 
@@ -282,6 +317,8 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
     <div class="joy" id="joy"><span></span></div>
     <div class="nowebgl" id="nowebgl"><div><h1 style="font:400 2rem 'Playfair Display',serif">Ouranos needs WebGL</h1><p style="margin:12px 0 24px;color:#ccc">Your browser can't show the 3D gallery. The classic gallery has every painting.</p><a class="btn-gold" href="/artworks">Classic gallery</a></div></div>
 
+    <script type="application/json" id="slides" set:html={JSON.stringify(slides).replace(/</g, "\\u003c")}></script>
+    <script>import "../scripts/ouranos/waiting";</script>
     <script type="application/json" id="works" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
     <script>
       import { start } from "../scripts/ouranos";

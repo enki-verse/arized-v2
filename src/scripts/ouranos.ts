@@ -30,12 +30,13 @@ import { makeCloseLook } from "./ouranos/closelook";
 import { acrossAt, inHouseAt, tourStops, walkOrder } from "./ouranos/walk-order";
 import { edge, HEADLAND_WALKS, inland, LOOKOUTS, landTop, landUnder, onHeadlandWalk, REACH, RIM, tower, WALK_HALF } from "./ouranos/land";
 import { makeWaters, waterTime } from "./ouranos/water";
-import { atOnce, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/scanned";
+import { atOnce, nextFrame, loadMeshes, plantScanned, shadowOnly, spread } from "./ouranos/scanned";
 import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
 import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
+import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
 import type { Kit } from "./ouranos/kit";
@@ -333,9 +334,9 @@ function scanTex(name: string, color = false) {
   if (!t) {
     let done: (v: unknown) => void = () => {};
     texWaits.push(new Promise((r) => { done = r; }));
-    t = texLoad.load(asset(`/tex/${name}${PHONE && name.endsWith("_nrm") ? "-s" : ""}.webp`), done, undefined, done);
+    t = PACKED ? loadPacked(`/tex/${name}`, done, done) : texLoad.load(asset(`/tex/${name}${PHONE && name.endsWith("_nrm") ? "-s" : ""}.webp`), done, undefined, done);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    if (name.startsWith("scan-")) t.flipY = false; // these sit on glTF UVs
+    if (PACKED || name.startsWith("scan-")) t.flipY = false; // these sit on glTF UVs
     t.anisotropy = 8;
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     scanCache.set(name, t);
@@ -2026,7 +2027,7 @@ function makeClouds(scene: THREE.Scene) {
     if (!t) {
       let done: (v: unknown) => void = () => {};
       waits.push(new Promise((res) => { done = res; }));
-      t = tl.load(asset(`/models/cumulus-${name}.webp`), done, undefined, done);
+      t = PACKED ? loadPacked(`/models/cumulus-${name}`, done, done) : tl.load(asset(`/models/cumulus-${name}.webp`), done, undefined, done);
       t.anisotropy = 4;
       texes.set(name, t);
     }
@@ -2242,6 +2243,7 @@ function makeWorm(scene: THREE.Scene, M: number) {
   geo.setIndex(idx);
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  for (const a of [geo.attributes.position, geo.attributes.normal]) (a as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage); // it never keeps still
   geo.setAttribute("along", new THREE.BufferAttribute(along, 1));
   geo.setAttribute("round", new THREE.BufferAttribute(round, 2));
   const mat = new THREE.ShaderMaterial({
@@ -2428,6 +2430,7 @@ export function start(data: Shown<Work>) {
   const fancy = settings.quality === "auto" ? !touch : settings.quality === "best";
   // the last visit ended without a goodbye: the phone closed the page, most likely for want of memory, so this time it gets a smaller one
   const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
+  if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
   if (lean) watchUploads();
   const sharpest = Math.min(devicePixelRatio, touch ? 1.6 : 2);
   const pace = makePace({ from: shotMode ? +(params.get("pace") ?? 0) : tight || settings.quality === "light" ? 2 : lean ? 1 : 0, fixed: shotMode || settings.quality !== "auto", show: (px) => reshow(px), easy: () => easyGoing() });
@@ -2493,7 +2496,7 @@ export function start(data: Shown<Work>) {
   const shadowT = shadowTex();
   const faces: THREE.Mesh[] = [], hung: Hung[] = [];
   let loaded = 0;
-  const progress = document.getElementById("progress")!;
+  const dawn = document.getElementById("dawn")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
   let readyResolve: () => void;
   const ready = new Promise<void>((r) => (readyResolve = r));
@@ -2508,6 +2511,8 @@ export function start(data: Shown<Work>) {
   islandUp.then(async () => {
     if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
     if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
+    // everything has been drawn once and the second copies are gone: only now is it safe to walk
+    if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
     enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
@@ -2556,7 +2561,7 @@ export function start(data: Shown<Work>) {
   {
     const first: Promise<unknown>[] = [treesReady, baked, cloudsReady, ...texWaits];
     let done = 0;
-    for (const p of first) p.catch(() => {}).then(() => { done++; progress.style.width = `${Math.round((done / first.length) * 100)}%`; if (done === first.length) begin(); });
+    for (const p of first) p.catch(() => {}).then(() => { done++; const up = done / first.length; document.getElementById("intro")!.style.setProperty("--up", up.toFixed(3)); dawn.setAttribute("aria-valuenow", String(Math.round(up * 100))); if (done === first.length) begin(); });
   }
 
   /* light from the sky itself: the cloud cocoon becomes an environment map */
@@ -2577,7 +2582,10 @@ export function start(data: Shown<Work>) {
   /** The device draws all this with time to spare: bring the finest leaves of the trees that visitors pass closest. */
   const easyGoing = () => { if (lean && !tight) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
   /** Once things have been drawn, a phone needs no second copy of them. */
-  const settleDown = (ms: number) => { if (lean) setTimeout(() => { letGo(scene); forgetAll(scene, (t) => renderer.initTexture(t)); }, ms); };
+  const shed = (last: boolean) => { letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
+  const settleDown = (ms: number) => { if (lean) setTimeout(() => shed(true), ms); };
+  /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. */
+  const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
@@ -2906,12 +2914,12 @@ export function start(data: Shown<Work>) {
   const busy = () => hud.shown || reader.shown;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
-    await (shotMode ? treesReady : islandUp.then(() => treesReady));
+    await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
     const { makeFar } = await import("./ouranos/far");
     const land = await makeFar({
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
     far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
@@ -2967,7 +2975,7 @@ export function start(data: Shown<Work>) {
   const intro = document.getElementById("intro")!;
   let started = false;
   enter.addEventListener("click", () => {
-    started = true; if (touch) watch();
+    started = true;
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);

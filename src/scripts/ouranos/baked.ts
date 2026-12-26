@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { between, sameShape, sortPlaces } from "./squares";
 import { asset } from "../../lib/asset";
+import { loadPacked, PACKED } from "./packed";
 import { loadMeshes, shadowOnly } from "./scanned";
 
 export const AREAS = ["court", "rotunda", "hall-e", "hall-w", "outer"] as const;
@@ -132,7 +133,7 @@ export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
 
 const loader = new THREE.TextureLoader();
 export async function loadLight(name: string) {
-  const t = await loader.loadAsync(asset(`/light/${name}.webp`));
+  const t = PACKED && name.endsWith("-s") ? await new Promise<THREE.Texture>((done, failed) => loadPacked(`/light/${name.slice(0, -2)}`, done, failed)) : await loader.loadAsync(asset(`/light/${name}.webp`));
   t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   return t;
 }
