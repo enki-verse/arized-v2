@@ -31,13 +31,12 @@ export function tidyPlan(p: any): PlanIds {
         })),
       };
     }),
-    library: LIBRARY_WALLS.map((_, i) => wall(p?.library?.[i])), ...(Array.isArray(p?.house) ? { house: row(p.house, HOUSE_PLACES) } : {}), ...(Array.isArray(p?.open) ? { open: row(p.open, OPEN_PLACES) } : {}),
+    library: LIBRARY_WALLS.map((_, i) => wall(p?.library?.[i])), ...(Array.isArray(p?.house) ? { house: row(p.house, HOUSE_PLACES) } : {}), ...(Array.isArray(p?.open) ? { open: row(p.open, p.open.length > CAVE_FROM ? OPEN_PLACES : CAVE_FROM) } : {}),
   };
 }
 /** A plan with paintings in the great room and out in the open, also when it is older than those. `size` knows how large each painting is, in metres. */
 export function complete(p: PlanIds, size: (id: string) => { w: number; h: number } | null | undefined): PlanIds & { house: (string | null)[]; open: (string | null)[] } {
-  if (p.house && p.open && p.open.slice(CAVE_FROM).some(Boolean)) return p as ReturnType<typeof complete>;
-  if (p.house && p.open) return below(p, size); // saved before the caverns and the glasshouse were there
+  if (p.house && p.open) return p.open.length > CAVE_FROM ? { ...p, house: p.house, open: p.open } : below({ ...p, house: p.house, open: p.open }, size); // a short row was saved before the caverns and the glasshouse were there; in a full one every painting stays where Ari put it
   const known = (id: string | null) => { const s = id ? size(id) : null; return s ? { id: id!, w: s.w, h: s.h } : null; }, now = structuredClone(p), ids = (row: ({ id: string } | null)[]) => row.map((x) => x?.id ?? null);
   const rotunda = p.rotunda.map(known), chapel = [known(p.chapel)], beside = now.halls.map((h) => ({ ahead: h.ahead.map(known), behind: h.behind.map(known) })), walls = [...now.halls.flatMap((h) => h.walls), ...now.library], sides = walls.map((w) => ({ group: w.group, set: w.set.map(known).filter((x) => !!x) }));
   const house = p.house?.map(known) ?? toHouse(rotunda, sides), moved = p.open ? null : toOpen([rotunda, chapel, house, ...beside.flatMap((b) => [b.ahead, b.behind])], sides), most = !!moved && moved.filter(Boolean).length > OPEN_PLACES / 2;
@@ -50,9 +49,9 @@ function below(p: PlanIds & { house: (string | null)[]; open: (string | null)[] 
   const known = (id: string | null) => { const s = id ? size(id) : null; return s ? { id: id!, w: s.w, h: s.h } : null; }, now = structuredClone(p), ids = (row: ({ id: string } | null)[]) => row.map((x) => x?.id ?? null);
   const rotunda = p.rotunda.map(known), chapel = [known(p.chapel)], house = p.house.map(known), beside = now.halls.map((h) => ({ ahead: h.ahead.map(known), behind: h.behind.map(known) })), walls = [...now.halls.flatMap((h) => h.walls), ...now.library], sides = walls.map((w) => ({ group: w.group, set: w.set.map(known).filter((x) => !!x) }));
   const moved = toOpen([rotunda, chapel, house, ...beside.flatMap((b) => [b.ahead, b.behind])], sides, 1, CAVE_FROM), found = moved.filter(Boolean).length;
-  if (!found) return { ...now, house: now.house, open: now.open };
+  if (!found) return { ...now, house: now.house, open: Array.from({ length: OPEN_PLACES }, (_, i) => now.open[i] ?? null) };
   walls.forEach((w, i) => { w.set = sides[i].set.map((x) => x.id); }); now.halls.forEach((h, k) => { h.ahead = ids(beside[k].ahead); h.behind = ids(beside[k].behind); });
-  const open = now.open.map((x, i) => (i >= CAVE_FROM ? moved[i]?.id ?? null : x));
+  const open = moved.map((x, i) => (i >= CAVE_FROM ? x?.id ?? null : now.open[i] ?? null));
   return { ...now, rotunda: ids(rotunda), chapel: chapel[0]?.id ?? null, house: ids(house), open };
 }
 export const all = (p: PlanIds) => [...p.rotunda, p.chapel, ...p.halls.flatMap((h) => [...h.ahead, ...h.behind, ...h.walls.flatMap((w) => w.set)]), ...p.library.flatMap((w) => w.set), ...(p.house ?? []), ...(p.open ?? [])].filter((x): x is string => !!x);
