@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
+import { byStream, MAZE, NEW_WALKS, onSlabs, PAVILION, SHELTERS, SLABS, inShelter, TELESCOPE, terraced } from "./garden-map";
 import { makeLand } from "./land";
 import { GREAT, HOUSE, HOUSE_STEPS, inHouse, offWing } from "./house-map";
 export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
@@ -54,7 +55,7 @@ export const GLADE = { x: -106, z: -205, r: 1.7 };
 export function sunk(x: number, z: number) {
   let d = 0;
   for (const b of BRIDGES) { const [s, o] = onBridge(b, x, z); if (s > -2 && s < b.len + 2) d = Math.max(d, 0.7 * S(-0.6, 0.6, Math.min(b.half + 0.4 - Math.abs(o), b.len - 0.6 - s))); }
-  if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 66) for (let i = 0; i < PATHS[0].pts.length; i += 2) { const [a, b] = PATHS[0].pts[i], r = Math.hypot(a - x, b - z); if (r < 2.2) d = Math.max(d, 0.35 * (1 - S(1.5, 2.2, r))); }
+  if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 66) for (const { pts, half, stairs } of PATHS) if (stairs) for (let i = 0; i < pts.length; i += 2) { const [a, b] = pts[i], r = Math.hypot(a - x, b - z); if (r < half + 0.7) d = Math.max(d, 0.35 * (1 - S(half, half + 0.7, r))); }
   return d;
 }
 
@@ -71,7 +72,11 @@ export function farGround(x: number, z: number) {
     // the turf stays under the last planks
     if (Math.hypot(x - b.b[0], z - b.b[1]) < 6) { const s = (x - b.a[0]) * b.dx + (z - b.a[1]) * b.dz, o = Math.abs((x - b.a[0]) * b.dz - (z - b.a[1]) * b.dx); if (s < b.len) h += (Math.min(h, deckY(b, s) - 0.05) - h) * (1 - S(b.half + 0.1, b.half + 1, o)); }
   }
+  h = terraced(x, z, h);
+  level(MAZE.x, MAZE.z, MAZE.y, MAZE.r + 1.6, MAZE.r + 5.5); level(PAVILION.x, PAVILION.z, PAVILION.y, PAVILION.r + 0.8, PAVILION.r + 5);
+  for (const s of SHELTERS) if (Math.abs(x - s.x) < 6 && Math.abs(z - s.z) < 6) level(s.x, s.z, s.y, 2, 4.6);
   if (Math.abs(x - POND.x) < 34 && Math.abs(z - POND.z) < 28) { const w = shore(x, z); h += (POND.y + 0.2 - h) * (1 - S(1, 14, w)); h -= 0.2 * (1 - S(0, 1.4, w)) + 0.5 * (1 - S(-3.4, 0.3, w)) + 0.2 * (1 - S(-7, -3, w)); }
+  { const [o, y] = byStream(x, z); if (o < 7) { const dry = S(0.4, 3, shore(x, z)); h += (y + 0.26 - h) * (1 - S(1.6, 7, o)) * dry; h -= (0.2 * (1 - S(0.9, 1.7, o)) + 0.42 * (1 - S(0.15, 1.15, o))) * S(-2.5, 0.5, shore(x, z)); } }
   return h;
 }
 
@@ -94,9 +99,10 @@ const WALKS: P2[][] = [
   [[23.4, -197.6], [25.6, -197], [29.6, -196.2]], // from the clearing to the pond
 ];
 export const curve = (w: P2[]) => { const c = new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"); return c.getSpacedPoints(Math.round(c.getLength() * 4)).map((p) => [p.x, p.z] as P2); };
-export type Path = { pts: P2[]; half: number; stairs: boolean; dirt: boolean };
+/** `later`: it came with the garden, when the trees had already been planted. */
+export type Path = { pts: P2[]; half: number; stairs: boolean; dirt: boolean; later?: boolean };
 /** Every walk as points a quarter of a metre apart. Stone leads from the chapel's bridge and the eastern one to the library; the rest is worn into the turf by feet. */
-export const PATHS: Path[] = [{ pts: curve(STAIRS), half: 1.5, stairs: true, dirt: false }, ...WALKS.map((w, i) => ({ pts: curve(w), half: i < 4 && i !== 1 ? 1.2 : 0.85, stairs: false, dirt: i > 3 || i === 1 }))];
+export const PATHS: Path[] = [{ pts: curve(STAIRS), half: 1.5, stairs: true, dirt: false }, ...WALKS.map((w, i) => ({ pts: curve(w), half: i < 4 && i !== 1 ? 1.2 : 0.85, stairs: false, dirt: i > 3 || i === 1 })), ...NEW_WALKS.map((w) => ({ pts: curve(w.pts), half: w.half, stairs: !!w.stairs, dirt: !w.stairs, later: true }))];
 
 const CELL = 0.75, REACH = 176, SIDE = Math.ceil((2 * REACH) / CELL) + 1, WIDE = 7;
 /** How far each spot is from the edge of the nearest of these paths and rounds, up to WIDE metres. */
@@ -114,12 +120,18 @@ function beside(paths: Path[], rounds: { x: number; z: number; r: number }[]) {
     return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + SIDE] * (1 - a) + f[k + SIDE + 1] * a) * b;
   };
 }
-const paving = beside(PATHS.filter((p) => !p.dirt), [...CLEARINGS, FORECOURT]);
+const paving = beside(PATHS.filter((p) => !p.dirt), [...CLEARINGS, FORECOURT, TELESCOPE]);
 /** Metres from the nearest worn path, negative on it. */
 export const offDirt = beside(PATHS.filter((p) => p.dirt), []);
 /** Metres from the nearest paving or floor, negative on it. */
-export const offStone = (x: number, z: number) => Math.min(paving(x, z), Math.hypot(x - HOUSE.x, z - HOUSE.z) - HOUSE.r - 0.3, octagon(x - LIBRARY.x, z - LIBRARY.z) - LIBRARY.out - 1.6, Math.max(Math.abs(x - LIBRARY.x) - 2.8, LIBRARY.z - z, z - LIBRARY.z - 13.4));
+export const offStone = (x: number, z: number) => Math.min(paving(x, z), built(x, z));
+const built = (x: number, z: number) => Math.min(Math.hypot(x - HOUSE.x, z - HOUSE.z) - HOUSE.r - 0.3, octagon(x - LIBRARY.x, z - LIBRARY.z) - LIBRARY.out - 1.6, Math.max(Math.abs(x - LIBRARY.x) - 2.8, LIBRARY.z - z, z - LIBRARY.z - 13.4));
 export const offPath = (x: number, z: number) => Math.min(offStone(x, z), offDirt(x, z));
+/** The same as it was before the garden came: the trees were planted by it, and stand where they stood. */
+export function offOldPath() {
+  const old = PATHS.filter((p) => !p.later), stone = beside(old.filter((p) => !p.dirt), [...CLEARINGS, FORECOURT]), dirt = beside(old.filter((p) => p.dirt), []);
+  return (x: number, z: number) => Math.min(stone(x, z), dirt(x, z), built(x, z));
+}
 /** Distance from the middle of an octagon measured square to its sides, which face the compass points. */
 export const octagon = (x: number, z: number) => { const a = Math.abs(x), b = Math.abs(z); return Math.max(a, b, (a + b) * Math.SQRT1_2); };
 
@@ -162,6 +174,9 @@ function houseFloor(x: number, z: number) {
 /** How far a built floor stands above the ground: the house's steps, the library's, the landing stage. */
 function raised(x: number, z: number) {
   if (onJetty(x, z)) return Math.max(0, JETTY.y - farGround(x, z)) * Math.min(1, Math.max(0, jettyAt(x, z)[0] / 0.5));
+  if (onSlabs(x, z)) return Math.max(0, SLABS.y - farGround(x, z));
+  if (Math.abs(x - PAVILION.x) < 6 && Math.abs(z - PAVILION.z) < 6) { const u = x - PAVILION.x, v = z - PAVILION.z, c = Math.cos(PAVILION.turn), s = Math.sin(PAVILION.turn), o = octagon(u * c - v * s, u * s + v * c); return PAVILION.up * Math.min(1, Math.max(0, (PAVILION.r + 0.75 - o) / 0.5)); }
+  for (let i = 0; i < SHELTERS.length; i++) { const q = SHELTERS[i]; if (Math.abs(x - q.x) > 3 || Math.abs(z - q.z) > 3) continue; const [u, v] = inShelter(i, x, z); return q.up * Math.min(1, Math.max(0, (Math.min(q.w / 2 + 0.2 - Math.abs(u), q.d / 2 + 0.2 - Math.abs(v))) / 0.25)); }
   const { n, up, from, run } = HOUSE_STEPS, r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
   if (r < 17) return houseFloor(x, z);
   if (r < 34 && offWing(x, z) < 0) return HOUSE.y + GREAT.floor - farGround(x, z);

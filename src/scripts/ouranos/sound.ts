@@ -3,12 +3,14 @@
  * wind in the trees, two fountains, now and then a bird, and footsteps that know what they are walking on.
  * Rooms are quiet, with a little echo.
  */
-export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood" };
+/** Falling water on the second land: how loud, and the note of its pond if it has one. */
+export type Fall = { x: number; z: number; gain: number; hz?: number };
+export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood"; /** The small birds about, and whether one is watching. */ birds?: { songs: { x: number; z: number; near: number }[]; quiet: boolean }; /** Metres to a clock. */ clock?: number };
 
-export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: { x: number; z: number; gain: number }[] }) {
-  let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode;
-  let noise: AudioBuffer, nextBird = 3, nextGust = 0, gust = 0.5, walked = 0, foot = 1;
-  const falls: { g: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode; x: number; z: number; gain: number }[] = [];
+export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: Fall[] }) {
+  let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode, loop: (type: BiquadFilterType, freq: number, q: number, to: AudioNode, rate?: number) => { b: BiquadFilterNode; g: GainNode };
+  let noise: AudioBuffer, nextBird = 3, nextSong = 1, nextTick = 0, nextGust = 0, gust = 0.5, walked = 0, foot = 1;
+  const falls: { g: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode; x: number; z: number; gain: number; hz?: number; ring?: BiquadFilterNode; next: number }[] = [];
 
   function build() {
     ac = new AudioContext();
@@ -27,21 +29,44 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     hall.buffer = ir; room = c.createGain(); room.gain.value = 0; room.connect(hall); hall.connect(out);
     // walls keep the high sounds of outdoors out
     duck = c.createBiquadFilter(); duck.type = "lowpass"; duck.frequency.value = 18000; duck.Q.value = 0.3; duck.connect(out);
-    const loop = (type: BiquadFilterType, freq: number, q: number, to: AudioNode, rate = 1) => {
+    loop = (type, freq, q, to, rate = 1) => {
       const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
       s.buffer = noise; s.loop = true; s.playbackRate.value = rate; b.type = type; b.frequency.value = freq; b.Q.value = q; g.gain.value = 0;
-      s.connect(b); b.connect(g); g.connect(to); s.start(t, Math.random() * 7); return { b, g };
+      s.connect(b); b.connect(g); g.connect(to); s.start(c.currentTime, Math.random() * 7); return { b, g };
     };
     const w = loop("lowpass", 380, 0.4, duck, 0.7); windGain = w.g; windTone = w.b;
     leaves = loop("bandpass", 3400, 0.5, duck).g;
-    for (const p of o.fountains) {
-      const pan = c.createStereoPanner(); pan.connect(duck);
-      const deep = loop("bandpass", 620, 0.6, pan, 0.9), bright = loop("bandpass", 2600, 0.5, pan, 1.13);
-      const g = c.createGain(); deep.g.disconnect(); bright.g.disconnect(); deep.g.gain.value = 0.7; bright.g.gain.value = 0.55; deep.g.connect(g); bright.g.connect(g); g.gain.value = 0; g.connect(pan);
-      falls.push({ g, pan, tone: bright.b, ...p });
-    }
+    for (const p of o.fountains) fall(p);
     birdsGain = c.createGain(); birdsGain.gain.value = 0; birdsGain.connect(duck);
   }
+  function fall(p: Fall) {
+    const c = ac!, pan = c.createStereoPanner(), g = c.createGain(); pan.connect(duck); g.gain.value = 0; g.connect(pan);
+    const deep = loop("bandpass", 620, 0.6, g, 0.9), bright = loop("bandpass", 2600, 0.5, g, 1.13); deep.g.gain.value = p.hz ? 0.3 : 0.7; bright.g.gain.value = p.hz ? 0.3 : 0.55;
+    if (p.hz) for (const [k, l] of [[1, 5.5], [2, 2.6], [3, 0.9]]) loop("bandpass", p.hz * k, 34, g).g.gain.value = l; // the hollow under it answers with its own note
+    falls.push({ g, pan, tone: bright.b, next: 0, ...p });
+  }
+  /** One drop into a pond, ringing on that pond's note. */
+  function drop(f: (typeof falls)[number]) {
+    const c = ac!, t = c.currentTime + 0.02, os = c.createOscillator(), e = c.createGain(), hz = f.hz! * (Math.random() < 0.3 ? 2 : 1);
+    os.frequency.setValueAtTime(hz * 1.05, t); os.frequency.exponentialRampToValueAtTime(hz, t + 0.05); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.1 + Math.random() * 0.12, t + 0.006); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.7 + Math.random() * 0.5);
+    os.connect(e); e.connect(f.g); os.start(t); os.stop(t + 1.3); os.onended = () => e.disconnect();
+  }
+  /** A small bird on a bough one could point to. */
+  function song(at: { x: number; z: number; near: number }, e: Ears) {
+    const c = ac!, pan = c.createStereoPanner(), g = c.createGain(), dx = at.x - e.x, dz = at.z - e.z, me = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2)), base = 2700 + 2300 * me, many = 2 + Math.floor(me * 37) % 5; let t = c.currentTime + 0.03; const t0 = t;
+    pan.pan.value = Math.max(-0.85, Math.min(0.85, (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / Math.max(at.near, 2))); g.gain.value = 0.9 / (1 + (at.near / 13) ** 1.7); g.connect(pan); pan.connect(birdsGain);
+    for (let i = 0; i < many; i++) { // each has a phrase of its own, and keeps to it
+      const os = c.createOscillator(), v = c.createGain(), k = Math.abs(Math.sin(i * 4.7 + me * 60)), len = 0.05 + 0.13 * k, f = base * [1, 1.125, 1.25, 1.5, 0.84][Math.floor(k * 4.99)];
+      os.frequency.setValueAtTime(f * 1.08, t); os.frequency.exponentialRampToValueAtTime(f * (0.8 + 0.35 * me), t + len); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(0.13, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0008, t + len); os.connect(v); v.connect(g); os.start(t); os.stop(t + len + 0.02); t += len + 0.03 + 0.05 * k;
+    }
+    setTimeout(() => pan.disconnect(), (t - t0 + 1) * 1000);
+  }
+  /** The clock in the library: a tick and a lower tock. */
+  function tick(level: number) {
+    const c = ac!, t = c.currentTime + 0.01, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); foot2 = -foot2; s.buffer = noise; b.type = "bandpass"; b.frequency.value = foot2 > 0 ? 2500 : 1750; b.Q.value = 7;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045); s.connect(b); b.connect(g); g.connect(out); g.connect(room); s.start(t, Math.random() * 7, 0.08); s.onended = () => g.disconnect();
+  }
+  let foot2 = 1;
   /** A short phrase of whistled notes from somewhere in the trees. */
   function bird() {
     const c = ac!, t0 = c.currentTime + 0.05, pan = c.createStereoPanner(), g = c.createGain(), base = 2300 + Math.random() * 1700, kind = Math.random(), notes = kind < 0.4 ? 2 : 3 + Math.floor(Math.random() * 4);
@@ -82,9 +107,13 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     to(duck.frequency, 18000 * Math.pow(0.05, e.indoors), 0.3); to(room.gain, e.indoors * 0.5); to(birdsGain.gain, 0.12 + 0.6 * open);
     for (const f of falls) {
       const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz), side = (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / Math.max(d, 1.5);
-      to(f.g.gain, 0.36 * f.gain / (1 + (d / 6.5) ** 1.8), 0.3); to(f.pan.pan, Math.max(-0.75, Math.min(0.75, side * 0.75)), 0.1); to(f.tone.frequency, 2200 - Math.min(900, d * 30), 0.3);
+      if (f.hz && d < 26 && (f.next -= dt) < 0) { f.next = 0.25 + Math.random() * 1.1; drop(f); }
+      to(f.g.gain, d > 110 ? 0 : 0.36 * f.gain / (1 + (d / (f.hz ? 4 : 6.5)) ** 1.8), 0.3); to(f.pan.pan, Math.max(-0.75, Math.min(0.75, side * 0.75)), 0.1); to(f.tone.frequency, 2200 - Math.min(900, d * 30), 0.3);
     }
-    if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; bird(); }
+    // birds near enough to notice the visitor fall silent; the others sing on until then
+    const near = e.birds; if (near && !near.quiet && near.songs.length && (nextSong -= dt) < 0) { nextSong = 0.5 + Math.random() * 2.6; const some = near.songs.filter((s) => s.near < 45); if (some.length) song(some[Math.floor(Math.random() * some.length)], e); }
+    if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; if (!near?.quiet) bird(); }
+    if (e.clock !== undefined && e.clock < 9 && (nextTick -= dt) < 0) { nextTick += 1; if (nextTick < 0) nextTick = 1; tick(0.5 / (1 + (e.clock / 2.5) ** 1.6)); }
     walked += moved;
     if (walked > 0.95) { walked = 0; step(e); }
     if (moved < 1e-4) walked = Math.min(walked, 0.6);
@@ -99,6 +128,10 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.14); g.gain.linearRampToValueAtTime(0.022, t + 0.45); g.gain.linearRampToValueAtTime(0.065, t + 0.72); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
       s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 6, 1); s.onended = () => g.disconnect();
     },
+    /** More falling water, on land that came later. */
+    add(more: Fall[]) { o.fountains.push(...more); if (ac) more.forEach(fall); },
+    /** The lamp's switch. */
+    click() { if (!ac || !o.on()) return; tick(0.8); setTimeout(() => tick(0.45), 70); },
     /** Small bells, one after another, for whoever steps into the ring of mushrooms. */
     bells() {
       if (!ac || !o.on()) return;

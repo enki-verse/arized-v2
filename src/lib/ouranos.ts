@@ -1,6 +1,6 @@
 import { artworksSorted, formatMoney, hangNow, imageUrl, onSale, parseSize, salePrice, status } from "./data";
 import { planHang } from "./hang";
-import { all, tidyPlan, type PlanIds } from "../../netlify/shared/hang";
+import { all, complete, tidyPlan, type PlanIds } from "../../netlify/shared/hang";
 
 /** Works that can hang in Ouranos: anything with a known size and a picture. They hang at true scale. */
 export const sized = artworksSorted
@@ -12,10 +12,10 @@ const id = (x: { id: string } | null | undefined) => x?.id ?? null;
 export const firstPlan: PlanIds = {
   rotunda: first.rotunda.map(id), chapel: id(first.chapel),
   halls: first.halls.map((h) => ({ ahead: h.ahead.map(id), behind: h.behind.map(id), walls: h.walls.map((w) => ({ ...w, set: w.set.map((x) => x.id) })) })),
-  library: first.library.map((w) => ({ ...w, set: w.set.map((x) => x.id) })), house: first.house.map(id),
+  library: first.library.map((w) => ({ ...w, set: w.set.map((x) => x.id) })), house: first.house.map(id), open: first.open.map(id),
 };
 export const missed = first.missed;
-export const plan = hangNow ? tidyPlan(hangNow.plan) : firstPlan;
+export const plan = hangNow ? complete(tidyPlan(hangNow.plan), (x) => { const s = sized.find((y) => y.a.id === x)?.size; return s && { w: s.w / 100, h: s.h / 100 }; }) : firstPlan;
 
 /** What the 3D gallery needs to know about a painting. */
 export const packs = Object.fromEntries(sized.map(({ a, size }) => {

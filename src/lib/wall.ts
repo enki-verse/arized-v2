@@ -3,13 +3,15 @@
  */
 export type Sized = { w: number; h: number; status?: string };
 /** Room for paintings in each kind of place. */
-export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, pier: { w: 2.7, h: 3.2 }, wall: { w: 6.42, h: 3.2 }, library: { w: 6, h: 2.2 }, house: { w: 3, h: 3.8 } };
+export const ROOM = { rotunda: { w: 2.9, h: 2.7 }, chapel: { w: 2.1, h: 2.1 }, pier: { w: 2.7, h: 3.2 }, wall: { w: 6.42, h: 3.2 }, library: { w: 6, h: 2.2 }, house: { w: 3, h: 3.8 }, open: { w: 1.9, h: 1.85 } };
 /** Places in the rotunda; rooms in each hall; places beside the arches as one walks in, and on the way out; the most on one wall. */
 export const PLACES = 15, ROOMS = 3, AHEAD = 6, BEHIND = 4, WALL_MOST = 24;
 /** The four walls of Vatel's library, as sides of its octagon counted from the door towards the east. */
 export const LIBRARY_WALLS = [5, 3, 1, 7];
 /** Places in the great room of the house on the hill, one large painting each, counted round from the door. */
 export const HOUSE_PLACES = 6;
+/** Places out in the open: five shelters by the paths, then the four walls of the pavilion (OUTSIDE in scripts/ouranos/garden-map.ts). */
+export const OPEN_PLACES = 9;
 
 type Wall<T> = { room: number; side: 1 | -1; group: boolean; set: T[] };
 type Hall<T> = { ahead: (T | null)[]; behind: (T | null)[]; walls: Wall<T>[] };
@@ -84,4 +86,21 @@ export function toHouse<T extends { id: string; w: number; h: number }>(rotunda:
   const [a, b, c, d, e, f] = taken, house = [a, b, rotunda[0], rotunda[2], c, d].map((x) => x ?? null);
   rotunda[0] = e ?? null; rotunda[2] = f ?? null;
   return house;
+}
+
+/** The two families that went out of doors, in the order of their places: the wanderers in the shelters, the works from Nyseion in the pavilion. */
+export const OUTDOORS = ["wanderer-in-the-ouranous-gardens", "wanderer", "red-wanderer", "wanderer-in-the-mist", "wanderer-in-arcadia", "nyseion-1", "nyseion-2", "nyseion-3", "improv-dance-on-nyseion-76-x-61cm"];
+/**
+ * Paintings for the places in the open, taken from where they hung before those were there. A place for one painting that is left empty
+ * gets the largest that fits it from the fullest side wall. `metre`: what a metre is in the sizes given.
+ */
+export function toOpen<T extends { id: string; w: number; h: number }>(singles: (T | null)[][], sides: { group: boolean; set: T[] }[], metre = 1): (T | null)[] {
+  const out: (T | null)[] = Array(OPEN_PLACES).fill(null), take = (x: T | null) => { const i = x ? OUTDOORS.indexOf(x.id) : -1; if (i >= 0) out[i] = x; return i >= 0; };
+  for (const s of sides) s.set = s.set.filter((x) => !take(x));
+  for (const row of singles) row.forEach((x, i) => {
+    if (!take(x)) return;
+    const from = sides.filter((s) => !s.group && s.set.length > 1).sort((a, b) => b.set.length - a.set.length)[0], best = from && [...from.set].filter((y) => y.w <= 1.3 * metre && y.h <= 1.9 * metre).sort((a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id))[0];
+    row[i] = best ?? null; if (best) from.set = from.set.filter((y) => y !== best);
+  });
+  return out;
 }

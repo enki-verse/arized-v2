@@ -13,9 +13,12 @@ import philosophy from "../content-html/philosophy.html?raw";
 if (!hangNow && missed.length) console.warn("Ouranos: no room for", missed.map((x) => x.id));
 /** The philosophy in its parts, as it stands on the Philosophy page: written on the blackboards in Ouranos, and to be read up close there. */
 const part = (title: string) => philosophy.match(new RegExp(`<h[23]>${title}</h[23]>([\\s\\S]*?)(?=<h[23]|</div>)`))?.[1] ?? "";
-const steps = [...philosophy.matchAll(/step-title">([^<]*)<\/div>\s*<div class="step-desc">([^<]*)</g)].map(([, name, text]) => `<li><b>${name}.</b> ${text}</li>`).join("");
+const five = [...philosophy.matchAll(/step-title">([^<]*)<\/div>\s*<div class="step-desc">([^<]*)</g)], steps = five.map(([, name, text]) => `<li><b>${name}.</b> ${text}</li>`).join("");
 const ideas: [string, string, string][] = [["reality", "Consciousness as Primary Reality"], ["ground", "The Ground of Being"], ["castle", "The Castle"], ["magician", "The Magician"], ["theatre", "The Theatre"], ["avatars", "Avatars"], ["transformation", "Transformation"], ["imagination", "Ideal Active Imagination Process"], ["bridge", "Art as Consciousness Bridge"]]
   .map(([key, title]) => [key, title, key === "imagination" ? `<ol>${steps}</ol>` : key === "reality" ? part(title).replace(/<p>[^<]*interconnected metaphors[^<]*<\/p>/, "") : part(title)]);
+/** Two paintings that are seen through something: a frame, and the telescope. */
+const seen = (id: string) => { const a = artworksSorted.find((x) => x.id === id)!; return imageUrl(a.images.large ?? a.images.medium, 1200); };
+ideas.push(...five.map(([, name, text], i): [string, string, string] => [`step${i + 1}`, name, `<p>${text}</p><p class="idea-more">${["The first", "The second", "The third", "The fourth", "The last"][i]} of five steps of active imagination. Each has its pond on the hill.</p>`]));
 /** For the waiting screen: paintings to drift towards (with the point the eye is drawn to), and lines exactly as they stand on the Philosophy page. */
 const said = philosophy.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ");
 const slides = ([
@@ -126,6 +129,11 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       @media (min-width: 860px) and (max-width: 1100px) { body.close #label .meta { display: none; } }
       .label .hear, .hear { display: none; }
       body.close .label .hear:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; padding: 0 14px; border: 1px solid #d9cfbd; border-radius: 999px; background: #fff; color: #333; font: 500 0.78rem "Space Grotesk", sans-serif; white-space: nowrap; cursor: pointer; }
+      .scope { position: fixed; inset: 0; z-index: 30; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.5s, visibility 0s 0.5s; background: radial-gradient(circle closest-side at 50% 50%, transparent 76%, rgb(8 6 4 / 0.55) 84%, #080604 86.4%, #080604 200%); }
+      .scope.show { opacity: 1; visibility: visible; transition: opacity 0.5s; }
+      .scope p { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; text-align: center; color: #f3ead8; font: 500 1rem "Playfair Display", Georgia, serif; padding: 0 130px; }
+      .scope button { position: absolute; right: 18px; bottom: max(12px, env(safe-area-inset-bottom)); pointer-events: auto; font: 500 0.8rem "Space Grotesk", sans-serif; color: #2a2118; background: #f3ead8; border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer; }
+      @media (orientation: portrait) { .scope p { bottom: 18%; padding: 0 24px; } .scope button { right: 50%; transform: translateX(50%); bottom: 10%; } }
       .label .steps { display: none; }
       body.close .label .steps { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
       .label .steps button { flex: 1; font: 500 0.75rem "Space Grotesk", sans-serif; color: #333; background: #f3efe6; border: 0; border-radius: 4px; padding: 11px 8px; cursor: pointer; white-space: nowrap; }
@@ -166,7 +174,15 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .map-art { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 14px 14px 0 0; background: #dfe6f2; }
       .map-art img { display: block; width: 100%; height: 100%; }
       .place { position: absolute; transform: translate(-50%, -50%); padding: 9px 13px; border: 0; border-radius: 999px; background: #fff; color: #333; font: 500 0.78rem "Space Grotesk", sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
-      .place:hover, .place:focus-visible { background: var(--gold); color: #fff; }
+      .place.told { background: rgb(255 253 248 / 0.35); color: #fff; box-shadow: inset 0 0 0 1.5px #fff; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+      .place.dot { width: 16px; height: 16px; padding: 0; background: var(--gold); box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(0,0,0,0.3); }
+      .place.dot::after, .place.unseen::after { content: ""; position: absolute; inset: -12px; }
+      .place.dot.told { background: rgb(255 253 248 / 0.35); }
+      .place.unseen { width: 22px; height: 22px; padding: 0; background: rgb(255 253 248 / 0.18); box-shadow: none; border: 2px dashed #fff; cursor: default; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+      .place.dot.unseen { width: 14px; height: 14px; }
+      .map-found { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 18px 0; font-size: 0.85rem; color: #555; min-height: 44px; }
+      .map-found button { font: 500 0.8rem "Space Grotesk", sans-serif; color: #333; background: #f3efe6; border: 0; border-radius: 999px; padding: 10px 15px; cursor: pointer; }
+      .place:is(:hover, :focus-visible):not(:disabled) { background: var(--gold); color: #fff; }
       .you { position: absolute; z-index: 2; width: 0; height: 0; border: 9px solid transparent; border-top: 0; border-bottom: 22px solid #c0392b; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); pointer-events: none; }
       .settings { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 14px 18px; font-size: 0.85rem; align-items: center; }
       .settings label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
@@ -255,6 +271,7 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       <div class="map-card">
         <button class="map-close" id="mapClose" type="button" aria-label="Close the map">×</button>
         <div class="map-art" id="mapArt"><img src="/map/ouranos.webp" alt="" width="1000" height="1000" loading="lazy" /><span class="you" id="mapYou" aria-label="You are here"></span></div>
+        <p class="map-found"><span id="mapFound"></span><button type="button" id="mapAll">Show everything</button></p>
         <div class="settings">
           <label><input type="checkbox" id="setSound" /> Sound</label>
           <label><input type="checkbox" id="setCalm" /> Less movement</label>
@@ -279,6 +296,8 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
         <div class="letter-text" id="letterText" tabindex="0"></div>
       </div>
     </div>
+    <div class="scope" id="scope"><p id="scopeSaid">Something is out there among the clouds</p><button type="button" id="scopeClose">Step back</button></div>
+    <div id="views" hidden data-frame={seen("ouranous")} data-castle={seen("floating-castle")}></div>
     <div id="ideas" hidden>{ideas.map(([key, title, html]) => <template data-idea={key}><h2>{title}</h2><Fragment set:html={html} /></template>)}</div>
     <div class="letter" id="idea" role="dialog" aria-labelledby="ideaTitle">
       <div class="letter-sheet idea">

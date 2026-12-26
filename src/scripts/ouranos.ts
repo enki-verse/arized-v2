@@ -13,7 +13,10 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { HallPlan } from "../lib/hang";
 import { hangWall, LIBRARY_WALLS, mid, ROOM } from "../lib/wall";
-import { makeReader } from "./ouranos/reader";
+import { makeReader, type Readable } from "./ouranos/reader";
+import { FRAME, makeCastle, makeFrame } from "./ouranos/glass";
+import { makeSpyglass } from "./ouranos/spyglass";
+import { ARCH, MAZE, OUTSIDE, PAVILION, POND_STEPS, PONDS, STATUE, TELESCOPE } from "./ouranos/garden-map";
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
@@ -2552,6 +2555,10 @@ export function start(data: Shown<Work>) {
   const inHouse = new THREE.Group(); inHouse.visible = false; inHouse.position.set(HOUSE.x, HOUSE.y + GREAT.floor, HOUSE.z); inHouse.rotation.y = HOUSE.turn; scene.add(inHouse);
   data.house.forEach((w, i) => { if (w) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
 
+  // out in the open on the second land: the shelters by the paths and the pavilion on the headland
+  const outdoors = new THREE.Group(); outdoors.visible = false; scene.add(outdoors);
+  data.open.forEach((w, i) => { const o = OUTSIDE[i]; if (w) hang(w, outdoors, o.x, o.y + mid(w.h), o.z, o.turn); });
+
   makeBlobs(scene);
 
   // light calculated in Blender: `raw` shows the scene without it (and is what gets sent to be baked)
@@ -2646,6 +2653,7 @@ export function start(data: Shown<Work>) {
   addEventListener("keydown", (e) => {
     if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); } return; } // typing, not walking
     keys.add(e.code);
+    if (spy?.on) { if (!e.repeat && /Escape|KeyE|Key[WASD]|Arrow/.test(e.code)) spy.shut(); return; }
     if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); else if (started && reader.near && !busy()) reader.open(); }
     if (!started || e.repeat) return;
     if (e.code === "Escape") { hud.shut(); reader.shut(); }
@@ -2658,12 +2666,14 @@ export function start(data: Shown<Work>) {
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
-  let locked = false;
+  let locked = false, spy = null as ReturnType<typeof makeSpyglass> | null; // the telescope, once the second land is there
   document.addEventListener("pointerlockchange", () => {
     locked = document.pointerLockElement === canvas;
     document.body.classList.toggle("locked", locked);
+    if (!locked) spy?.shut();
   });
   const look = (dx: number, dy: number, k: number) => {
+    if (spy?.on) { spy.look(-dx, -dy); return; }
     yaw -= dx * k * settings.speed;
     pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * k * settings.speed));
     turnTo = null;
@@ -2676,6 +2686,7 @@ export function start(data: Shown<Work>) {
   const knob = joyEl.firstElementChild as HTMLElement;
   const lock = () => { if (!touch) Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {}); }; // refused after Esc: a click then takes hold again
   canvas.addEventListener("pointerdown", (e) => {
+    if (spy?.on) { if (locked) spy.shut(); else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 9 }; return; }
     if (near.away || busy()) return;
     if (e.pointerType === "mouse" && !touch) {
       if (!locked) {
@@ -2831,7 +2842,7 @@ export function start(data: Shown<Work>) {
   /* moving from painting to painting, in the order they hang: Next and Previous pass every one, the tour stops at a few */
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
-  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY, house: HOUSE };
+  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY, house: HOUSE, open: OUTSIDE };
   const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()), facing: f.getWorldDirection(new THREE.Vector3()) })), HALLS);
   const forSale = (o: (typeof order)[number]) => +((o.f.userData.work as Work).status === "available"), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
   const highlights = tourStops(order, HALLS, (a, b) => forSale(b) - forSale(a) || size(b) - size(a));
@@ -2914,21 +2925,32 @@ export function start(data: Shown<Work>) {
   /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
   const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
-  const busy = () => hud.shown || reader.shown;
+  const busy = () => hud.shown || reader.shown || !!spy?.on;
+  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  /** Things that can be done rather than read. */
+  const deeds: Readable[] = [];
+  let frame: ReturnType<typeof makeFrame> | null = null;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
     const { makeFar } = await import("./ouranos/far");
-    const land = await makeFar({
+    const kit: Kit = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
       grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
-    }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    };
+    const views = document.getElementById("views")!.dataset, picture = makeFrame(scene, kit, views.frame!);
+    const land = await makeFar(kit, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    const castle = makeCastle(scene, land.scope.lens, asset("/models/floating-castle.webp"), views.castle!); frame = picture;
+    spy = makeSpyglass({ camera, lens: land.scope.lens, castle, aim: land.scope.aim, calm: () => settings.calm, found: () => {}, onOpen() { land.scope.hide(true); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose() { land.scope.hide(false); lock(); } });
+    deeds.push({ kind: "deed", say: "Look through the telescope", act: () => spy?.open(), x: TELESCOPE.x, z: TELESCOPE.z, y: land.scope.lens.y, near: 1.9 });
+    const lamp = land.readables.find((r) => r.kind === "deed"); if (lamp) lamp.act = () => { land.lamp(); sound.click(); };
+    sound.add([{ ...land.falls.rim, gain: 0.55 }, { ...land.falls.drips, gain: 0.05 }, ...land.falls.notes.map((n) => ({ ...n, gain: 0.3 }))]);
     far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
     farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
     nav.add(land.walks);
-    land.room.attach(inLibrary); inLibrary.visible = true;
+    land.room.attach(inLibrary); land.dims(inLibrary, 0.24); inLibrary.visible = outdoors.visible = true;
     renderer.shadowMap.needsUpdate = true;
     onFar();
   })().finally(() => { settleDown(4000); settleDown(15000); }).catch((e) => console.error("Ouranos: the second land is missing", e));
@@ -2936,7 +2958,11 @@ export function start(data: Shown<Work>) {
   function onFar() {
     hud.add([
       { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
-      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
+      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-150, -76] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
+      { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5 },
+      { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3 },
+      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 30.6, z: -176.5, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], find: 2.2 },
+      ...["Shelter by the maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond"].map((name, i): Place => { const o = OUTSIDE[i]; return { name, x: o.x + Math.sin(o.turn) * 2.6, z: o.z + Math.cos(o.turn) * 2.6, look: [o.x, o.z], at: [o.x, o.z], find: 4.5, dot: true }; }),
     ]);
   }
   document.getElementById("mapBtn")!.addEventListener("click", openMap);
@@ -3063,11 +3089,12 @@ export function start(data: Shown<Work>) {
 
   const sunDir = new THREE.Vector3();
   let sunInit = false;
+  const ahead = new THREE.Vector3(0, 0, -1); // the way the visitor looks
   const place = (t: number, dt = 0) => {
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     if (far && !settings.calm) { const [x, y, z, lean] = far.sway(pos.x, pos.z); camera.position.x += x * 0.8; camera.position.y += y; camera.position.z += z * 0.8; camera.rotation.z = lean * 0.4; } // the rope bridge carries the visitor along
-    near.update(dt);
+    near.update(dt); frame?.update(dt, camera.position); spy?.update(t, dt);
     sky.position.set(camera.position.x, 0, camera.position.z);
     const w = worm(t);
     // a fixed afternoon sun from the south-west: steady, believable shadows (the creature no longer drives the light)
@@ -3084,7 +3111,7 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
-    far?.update(t, dt, camera.position); inHouse.visible = !!far?.great;
+    far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
   };
@@ -3098,22 +3125,22 @@ export function start(data: Shown<Work>) {
   };
   addEventListener("resize", resize);
 
-  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
   for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_IN - 1, HALL_IN + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
   const live = (dt: number) => {
     if (started && !near.away && !busy()) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
+    if (started && far && !near.away) hud.visit(camera.position.x, camera.position.z);
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
-    const read = far?.readables.find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
+    const read = far && [...deeds, ...far.readables].find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
     reader.offer(read ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
@@ -3124,6 +3151,7 @@ export function start(data: Shown<Work>) {
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
+      get far() { return far; }, get spy() { return spy; }, get frame() { return frame; },
       ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
@@ -3162,7 +3190,7 @@ export function start(data: Shown<Work>) {
         c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
         place(40); bakeEnv(); scene.fog = null; sky.visible = false; scene.background = new THREE.Color(0xc9d6ea);
         scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
-        far?.update(40, 0, new THREE.Vector3(-42, 0, -130)); for (const f of flyers) f.visible = false;
+        far?.update(40, 0, new THREE.Vector3(-42, 0, -130), ahead); for (const f of flyers) f.visible = false;
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;
       },
@@ -3210,7 +3238,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position); } // from anywhere, not only where one can stand
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },
