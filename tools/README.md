@@ -24,7 +24,9 @@ All the buildings carry light calculated in Blender; the sun itself is drawn liv
 4. For each area: `~/bvenv/bin/python blender/bake.py <court|rotunda|hall-e|hall-w|outer|ground|columns> 1536 24`, and on the second land `<benches|house|wings|great|library|study|garden|far-ground>` (`outer` is the chapel, the two round temples and the lookout benches; `outer`, `ground`, `far-ground` and the rotunda are baked at 2048; `study` is the library's room, lit by its coloured windows) (about two minutes each on four cores).
 5. `PYTHON=~/bvenv/bin/python tools/finish-bake.sh` writes `public/light` and `public/models/baked-*.glbz`.
 
-`/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0). The rope and plank pictures of the bridges are written by `blender/rope.py`, the turf on the ground by `blender/turf.py`; the weeping willow by `blender/willow.py`, in a fine version for computers and a lighter one for phones.
+`/gallery?shot&raw` shows the scene without the baked light. The scans come from [Poly Haven](https://polyhaven.com) (CC0). The rope and plank pictures of the bridges are written by `blender/rope.py`, the turf on the ground by `blender/turf.py`; the weeping willow by `blender/willow.py`, in a fine version for computers and a lighter one for phones. The statue, the hooded figure, the heron and the small birds come from `blender/figures.py`.
+
+`node tools/garden.mjs [walk|live]` walks to every place of the garden with real collisions, and tries the frame, the telescope, the library's lamp and the map.
 
 ## Making the clouds
 

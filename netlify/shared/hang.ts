@@ -39,7 +39,8 @@ export function complete(p: PlanIds, size: (id: string) => { w: number; h: numbe
   if (p.house && p.open) return p as ReturnType<typeof complete>;
   const known = (id: string | null) => { const s = id ? size(id) : null; return s ? { id: id!, w: s.w, h: s.h } : null; }, now = structuredClone(p), ids = (row: ({ id: string } | null)[]) => row.map((x) => x?.id ?? null);
   const rotunda = p.rotunda.map(known), chapel = [known(p.chapel)], beside = now.halls.map((h) => ({ ahead: h.ahead.map(known), behind: h.behind.map(known) })), walls = [...now.halls.flatMap((h) => h.walls), ...now.library], sides = walls.map((w) => ({ group: w.group, set: w.set.map(known).filter((x) => !!x) }));
-  const house = p.house?.map(known) ?? toHouse(rotunda, sides), open = p.open?.map(known) ?? toOpen([rotunda, chapel, house, ...beside.flatMap((b) => [b.ahead, b.behind])], sides).map((x, i) => x ?? known(OUTDOORS[i])); // one of the family that hung nowhere comes too
+  const house = p.house?.map(known) ?? toHouse(rotunda, sides), moved = p.open ? null : toOpen([rotunda, chapel, house, ...beside.flatMap((b) => [b.ahead, b.behind])], sides), most = !!moved && moved.filter(Boolean).length > OPEN_PLACES / 2;
+  const open = p.open?.map(known) ?? moved!.map((x, i) => x ?? (most ? known(OUTDOORS[i]) : null)); // where most of the family hung, one that hung nowhere comes too; a small exhibition stays as it was chosen
   walls.forEach((w, i) => { w.set = sides[i].set.map((x) => x.id); }); now.halls.forEach((h, k) => { h.ahead = ids(beside[k].ahead); h.behind = ids(beside[k].behind); });
   return { ...now, rotunda: ids(rotunda), chapel: chapel[0]?.id ?? null, house: ids(house), open: ids(open) };
 }

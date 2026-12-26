@@ -48,7 +48,7 @@ const side = row.indexOf(mine) ? ["Move left", -1] : ["Move right", 1]; await pr
 await p.waitForFunction(() => document.getElementById("gState").textContent === "Saved");
 await press(p, "← All exhibitions"); await p.waitForSelector("#gOut .paper"); let h = (await get("/api/desk")).hangs[0];
 assert.equal(h.title, "The Sky Castle"); assert.equal(h.opens, null); assert.equal(await get("/api/hang"), null, "a draft is not public"); assert.equal((await get(`/api/hang?draft=${h.id}`)).id, h.id);
-const every = JSON.stringify(h.plan).match(/"[a-z0-9-]{3,}"/g).filter((x) => !/"(rotunda|chapel|halls|library|house|ahead|behind|walls|room|side|group|set)"/.test(x)); assert.equal(new Set(every).size, every.length, "each painting hangs once");
+const every = JSON.stringify(h.plan).match(/"[a-z0-9-]{3,}"/g).filter((x) => !/"(rotunda|chapel|halls|library|house|open|ahead|behind|walls|room|side|group|set)"/.test(x)); assert.equal(new Set(every).size, every.length, "each painting hangs once");
 // on a date, then now
 assert.equal((await ok("/api/desk/hang", { open: h.id, at: Date.now() + 1500 })).opens > Date.now(), true); assert.equal(await get("/api/hang"), null); await new Promise((r) => setTimeout(r, 1700)); assert.equal((await get("/api/hang")).title, "The Sky Castle");
 assert.equal((await post("/api/desk/hang", { remove: h.id }, H)).status, 409); await ok("/api/desk/hang", { open: h.id, at: null });

@@ -2959,9 +2959,9 @@ export function start(data: Shown<Work>) {
     hud.add([
       { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
       { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-150, -76] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
-      { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5 },
-      { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3 },
-      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 31.6, z: -177.4, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], find: 2.2 },
+      { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5, dot: true },
+      { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3, dot: true },
+      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 31.6, z: -177.4, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], at: [24, -64], find: 2.2, dot: true },
       ...["Shelter by the maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond"].map((name, i): Place => { const o = OUTSIDE[i]; return { name, x: o.x + Math.sin(o.turn) * 2.6, z: o.z + Math.cos(o.turn) * 2.6, look: [o.x, o.z], at: [o.x, o.z], find: 4.5, dot: true }; }),
     ]);
   }
