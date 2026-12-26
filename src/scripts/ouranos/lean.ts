@@ -17,10 +17,28 @@ const uploaded = new WeakSet<object>(), waiting = new WeakSet<object>();
 export function watchUploads() {
   for (const kind of [THREE.BufferAttribute, THREE.InterleavedBuffer]) (kind.prototype as { onUploadCallback: () => void }).onUploadCallback = function (this: object) { uploaded.add(this); };
 }
-/** Let go of our copy of all that is planted by the hundred. Of single pieces the bare shape is kept, since taps are tested against it. */
+const slimmed = new WeakSet<object>();
+/**
+ * Shapes in fewer bytes, before they are drawn for the first time: the way a surface faces in four bytes instead of twelve, places in a
+ * light map in four instead of eight, and corners counted in two bytes where that is enough. Nobody can see the difference.
+ */
+export function slim(scene: THREE.Scene) {
+  const still = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined | null): a is THREE.BufferAttribute => !!a && (a as THREE.BufferAttribute).isBufferAttribute && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && !uploaded.has(a) && (a as THREE.BufferAttribute).usage === THREE.StaticDrawUsage && (a as THREE.BufferAttribute).version === 0;
+  scene.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (!g || slimmed.has(g)) return; slimmed.add(g);
+    const { normal, uv1 } = g.attributes, index = g.index;
+    if (still(normal) && normal.array instanceof Float32Array && normal.itemSize === 3) {
+      const f = normal.array, b = new Int8Array(normal.count * 4); for (let i = 0, j = 0; i < f.length; i += 3, j += 4) { b[j] = Math.round(f[i] * 127); b[j + 1] = Math.round(f[i + 1] * 127); b[j + 2] = Math.round(f[i + 2] * 127); }
+      g.setAttribute("normal", new THREE.BufferAttribute(b, 4, true));
+    }
+    if (still(uv1) && uv1.array instanceof Float32Array && uv1.array.every((v) => v >= 0 && v <= 1)) g.setAttribute("uv1", new THREE.BufferAttribute(Uint16Array.from(uv1.array, (v) => Math.round(v * 65535)), 2, true));
+    if (still(index) && index.array instanceof Uint32Array && g.attributes.position?.count < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(index.array), 1));
+  });
+}
+/** Let go of our copy of all that is planted by the hundred. Of single pieces the bare shape is kept, since taps are tested against it, unless they are too airy to hide a painting. */
 export function letGo(scene: THREE.Scene) {
   const kept = new Set<object>(), parts = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index].filter((a) => !!a).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute[], many: THREE.InstancedMesh[] = [], single: THREE.BufferGeometry[] = [];
-  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else { single.push(m.geometry); const { position, uv } = m.geometry.attributes; for (const a of [position, uv, m.geometry.index]) if (a) kept.add((a as THREE.InterleavedBufferAttribute).data ?? a); } });
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh) return; if (m.isInstancedMesh) many.push(m); else { single.push(m.geometry); if (!m.userData.work && (!m.receiveShadow || m.userData.airy)) { m.raycast = () => {}; return; } const { position, uv } = m.geometry.attributes; for (const a of [position, uv, m.geometry.index]) if (a) kept.add((a as THREE.InterleavedBufferAttribute).data ?? a); } });
   let bytes = 0;
   const drop = (a: THREE.BufferAttribute) => { bytes += a.array.byteLength; a.array = new (a.array.constructor as Uint8ArrayConstructor)(0); Object.defineProperty(a, "needsUpdate", { set() { console.warn("Ouranos: a shape that was given up is asked to change; mark it as dynamic"); } }); };
   const offer = (a: THREE.BufferAttribute | null) => {

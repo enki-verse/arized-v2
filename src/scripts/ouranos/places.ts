@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { bakeLater } from "./baked";
 import { makeCloister } from "./cloister";
-import { BENCH, CLOISTER, outOf, STUDIO } from "./places-map";
+import { BENCH, CLOISTER, outOf, placeWalks, STUDIO } from "./places-map";
 import { makeStudio } from "./studio";
 import { makeTheatre } from "./theatre";
 import type { Kit } from "./kit";
@@ -36,7 +36,7 @@ export async function makePlaces(to: THREE.Object3D, kit: Kit, data: PlaceData, 
   dust.position.set(bx, CLOISTER.y, bz); dust.visible = false; dust.frustumCulled = false; to.add(dust); let still = 0;
 
   return {
-    readables: [...cloister.readables, ...theatre.readables, ...studio.readables, ...seats], stirred: studio.stirred, indoors: studio.indoors, theatre,
+    readables: [...cloister.readables, ...theatre.readables, ...studio.readables, ...seats], walks: placeWalks(), stirred: studio.stirred, indoors: studio.indoors, theatre,
     /** How still it has become, from 0 to 1, for whoever sits in the cloister. */
     get still() { return still; },
     /** How well the radio is heard from here, from 0 to 1. */

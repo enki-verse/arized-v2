@@ -75,3 +75,14 @@ export const PLACE_WALKS: { pts: P2[]; half: number }[] = [
   { pts: [[-125.2, -133.6], [-123.4, -140.6], [-127.9, -147.9]], half: 0.8 },
   { pts: [[-153.4, -88.6], [-149, -83.4], [-144.6, -79.6]], half: 0.8 },
 ];
+/** Points to walk between, for finding the way: along the paths, round the walk and through its arches, in at the studio's door, up the steps. */
+export function placeWalks(): P2[] {
+  const out: P2[] = [], C = CLOISTER, T = THEATRE, turn = (p: typeof C | typeof T, a: number, r: number) => out.push(outOf(p, Math.sin(a) * r, Math.cos(a) * r));
+  for (const w of PLACE_WALKS) w.pts.forEach(([x, z], i) => { out.push([x, z]); const n = w.pts[i + 1]; if (n) out.push([(x + n[0]) / 2, (z + n[1]) / 2]); });
+  for (let k = 0; k < C.bays; k++) turn(C, bayAt(k), 9.2);
+  for (let k = 0; k < C.inners; k++) for (const r of [8.2, 7.5, 6.6, 5.2]) turn(C, (k / C.inners) * Math.PI * 2, r);
+  for (const v of [11.8, 13]) turn(C, 0, v); for (const u of [-2.6, 0, 2.6]) for (const v of [-2.9, -0.4, 2.5]) out.push(outOf(C, u, v));
+  for (const v of [6.4, 5.5, 4.6, 3.7]) out.push(outOf(STUDIO, 0, v)); for (const u of [-2.7, -1.3, 0.2, 1.7]) for (const v of [2.6, 1.2, -0.3, -1.5, -3.3]) out.push(outOf(STUDIO, u, v));
+  for (let i = 0; i < 8; i++) turn(T, (i / 8) * Math.PI * 2, 2.9); for (const e of [-0.9, 0, 0.9]) for (let k = 0; k <= T.rows; k++) turn(T, Math.PI + e, T.first + (k + 0.5) * T.deep);
+  return out;
+}

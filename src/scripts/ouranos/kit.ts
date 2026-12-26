@@ -18,7 +18,7 @@ export type Kit = {
   nm: <T extends THREE.Material>(name: string, m: T) => T;
   surface: (m: THREE.MeshStandardMaterial, kind: "marble" | "plaster" | "rock" | "ground") => THREE.MeshStandardMaterial;
   scan: (name: string, color?: boolean) => THREE.Texture;
-  picture: (size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) => THREE.CanvasTexture;
+  picture: (size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, fine?: boolean) => THREE.CanvasTexture;
   shadowed: <T extends THREE.Object3D>(o: T) => T;
   pierced: (ri: number, ro: number, h: number, n: number, w: number, wh: number, y0: number) => { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry };
   arched: (w: number, h: number, depth: number, ow: number, oh: number, band?: number) => THREE.BufferGeometry;

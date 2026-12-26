@@ -38,7 +38,7 @@ import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
-import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
+import { forgetAll, letGo, lightShadow, makeWalls, slim, watchUploads, type Hung } from "./ouranos/lean";
 import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
@@ -76,10 +76,12 @@ const THOLOS = { x: 57, z: -15, h: [3.6, 3.2] }; // h for the west and east knol
 
 const rand = mulberry32(7);
 /* ---------- small canvas textures ---------- */
-function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
-  const c = document.createElement("canvas");
+/** On a phone the large ones are kept at half size, unless they are read or walked on (`fine`). */
+function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, fine = false) {
+  let c = document.createElement("canvas");
   c.width = c.height = size;
   draw(c.getContext("2d")!, size);
+  if (PHONE && !fine && size >= 1024) { const half = document.createElement("canvas"); half.width = half.height = size / 2; half.getContext("2d")!.drawImage(c, 0, 0, size / 2, size / 2); c.width = c.height = 0; c = half; }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -715,7 +717,7 @@ function makeRotunda(scene: THREE.Scene) {
     }
     c2.strokeStyle = "rgba(120,100,80,0.35)"; c2.lineWidth = 2;
     for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; c2.beginPath(); c2.moveTo(cx + Math.cos(a) * S * 0.31, cx + Math.sin(a) * S * 0.31); c2.lineTo(cx + Math.cos(a) * S * 0.45, cx + Math.sin(a) * S * 0.45); c2.stroke(); }
-  });
+  }, true);
   inlay.anisotropy = 8;
   const floorDisc = new THREE.Mesh(new THREE.CircleGeometry(ROT_R - 0.05, 96), nm("inlay", new THREE.MeshStandardMaterial({ map: inlay, roughness: 0.3, envMapIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));
   floorDisc.rotation.x = -Math.PI / 2; floorDisc.position.y = 0.095;
@@ -2552,7 +2554,8 @@ export function start(data: Shown<Work>) {
   /** The device draws all this with time to spare: bring the finest leaves of the trees that visitors pass closest. */
   const easyGoing = () => { if (lean && !tight) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
   /** Once things have been drawn, a phone needs no second copy of them. */
-  const shed = (last: boolean) => { letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
+  const shed = (last: boolean) => { slim(scene); letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
+  if (lean) scene.onBeforeRender = () => slim(scene); // until all is built, so that nothing reaches the graphics chip in full
   const settleDown = (ms: number) => { if (lean) setTimeout(() => shed(true), ms); };
   /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. */
   const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
@@ -2927,12 +2930,14 @@ export function start(data: Shown<Work>) {
   const placesUp = farUp.then(async () => {
     if (!far) return; if (!shotMode) await rest(1200); const { makePlaces } = await import("./ouranos/places");
     made = await makePlaces(scene, tools, JSON.parse(document.getElementById("places")!.textContent!), { sit(s) { stroll = null; seat = s; turnTo = s.look + Math.PI; }, seated: () => !!seat, mix() { halt(); mix.open(); }, play(what) { sound.play(what); sound.click(); } }, { baked: !params.has("raw") });
+    nav.add(made.walks);
     mirror?.look(fancy ? 256 : 96); settleDown(2500);
   }).catch((e) => console.error("Ouranos: the places are missing", e));
+  void placesUp.finally(() => { scene.onBeforeRender = () => {}; });
   /** The second land has arrived: put it on the map. */
   function onFar() {
     hud.add([
-      { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
+      { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [80, -190] },
       { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-150, -76] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
       { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5, dot: true },
       { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3, dot: true },
@@ -3194,7 +3199,8 @@ export function start(data: Shown<Work>) {
         const seen = new Set<object>(), out: [string, number][] = [];
         scene.traverse((ob) => {
           const m = ob as THREE.InstancedMesh; if (!m.isMesh) return; let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area || q.name;
-          let b = 0; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index, m.isInstancedMesh ? m.instanceMatrix : null, m.isInstancedMesh ? m.instanceColor : null]) { const d = a && ((a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute; if (d && !seen.has(d)) { seen.add(d); b += d.array.byteLength; } }
+          let b = 0; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index, m.isInstancedMesh ? m.instanceMatrix : null, m.isInstancedMesh ? m.instanceColor : null]) { const d = a && ((a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute; if (d && !seen.has(d)) { seen.add(d); b += d.count * ((d as unknown as THREE.InterleavedBuffer).stride ?? d.itemSize) * (d.array as Uint8Array).BYTES_PER_ELEMENT; // what the graphics chip holds, also when our own copy is gone
+            } }
           out.push([`shape ${area} ${m.name} ${(m.material as THREE.Material).name ?? ""}`, b / 1048576]);
           for (const mat of [m.material].flat()) for (const t of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (t?.isTexture && !seen.has(t.source)) { seen.add(t.source); const i = t.image ?? {}; out.push([`picture ${String(i.src ?? "drawn here").split("/").pop()} ${i.width}x${i.height}`, ((i.width ?? 0) * (i.height ?? 0) * 4 * 1.33) / 1048576]); }
         });

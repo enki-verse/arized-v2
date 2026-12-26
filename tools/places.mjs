@@ -10,7 +10,8 @@ const out = await p.evaluate(async () => {
   // on foot, from the foot of the house's hill, to everything that can be read or used, and back
   const all = o.made.readables; let at = [-34, -148]; const start = at, ways = {};
   for (const [name, x, z, near] of [...all.map((r) => [r.say || "radio", r.x, r.z, r.near]), ["the way back", ...start, 1]]) {
-    const way = o.route(at, [x, z]); if (!way) { bad.push(`no way to ${name}`); continue; }
+    // what is on a wall or a table is reached from somewhere before it
+    let way = null; for (const d of [0, 0.6, 0.9, 1.2]) { for (let a = 0; a < 6.28 && !way; a += 0.39) if (d < near) way = o.route(at, [x + Math.sin(a) * d, z + Math.cos(a) * d]); if (way) break; } if (!way) { bad.push(`no way to ${name}`); continue; }
     let q = at; for (const n of way) { const r = o.walk(q[0], q[1], n[0], n[1]); if (r[2] > 1.5) { bad.push(`${name}: stuck at ${r[0]}, ${r[1]}`); break; } q = [r[0], r[1]]; }
     const off = Math.hypot(q[0] - x, q[1] - z); if (off > near + 0.1) bad.push(`${name}: the way ends ${off.toFixed(1)} m short`); ways[name] = +off.toFixed(1); at = q;
   }

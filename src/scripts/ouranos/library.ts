@@ -422,7 +422,7 @@ export function roofMat(kit: Kit) {
 }
 /** The floor: dark stone laid in rounds, with a star of seven points, one towards each window and in its colour. */
 function starFloor(kit: Kit) {
-  const t = kit.picture(kit.fancy ? 2048 : 1536, (c, D) => {
+  const t = kit.picture(kit.fancy ? 2048 : 1024, (c, D) => {
     const r = kit.dice(77), m = D / (2 * (IN / Math.cos(Math.PI / 8))), at = (a: number, d: number): Pt => [D / 2 + Math.sin(a) * d * m, D / 2 + Math.cos(a) * d * m];
     c.fillStyle = "#2c2433"; c.fillRect(0, 0, D, D);
     for (let ring = 0; ring < 14; ring++) { // wedges of slate
@@ -443,7 +443,7 @@ function starFloor(kit: Kit) {
     }
     c.fillStyle = "#d9c08a"; c.beginPath(); c.arc(D / 2, D / 2, 0.34 * m, 0, 7); c.fill(); c.strokeStyle = "#8c6a2c"; c.stroke();
     c.lineWidth = 0.1 * m; c.strokeStyle = "#b08c50"; c.beginPath(); for (let k = 0; k < 9; k++) c.lineTo(...at((k + 0.5) * TURN, (IN - 0.75) / Math.cos(Math.PI / 8))); c.stroke();
-  });
+  }, true);
   t.anisotropy = 8; t.flipY = true;
   return t;
 }
@@ -491,7 +491,7 @@ function openBook(kit: Kit, loose: (m: THREE.MeshStandardMaterial) => THREE.Mesh
     for (const [x, y] of [[255, 470], [255, 560]]) { c.beginPath(); c.arc(x, y, 18, Math.PI, 0); c.lineTo(x + 18, y + 40); c.lineTo(x - 18, y + 40); c.closePath(); c.stroke(); }
     for (let i = 0; i < 60; i++) { const y = 400 + r() * 350; l(290 + r() * 12, y, 312, y + 8); }
     c.fillStyle = "rgba(60,40,20,0.16)"; const s = c.createLinearGradient(D * 0.44, 0, D * 0.56, 0); s.addColorStop(0, "rgba(60,40,20,0)"); s.addColorStop(0.5, "rgba(60,40,20,0.55)"); s.addColorStop(1, "rgba(60,40,20,0)"); c.fillStyle = s; c.fillRect(D * 0.44, 0, D * 0.12, D);
-  });
+  }, true);
   page.anisotropy = 8;
   const leaf = new THREE.PlaneGeometry(0.72, 0.5, 40, 1).rotateX(-Math.PI / 2), p = leaf.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = Math.abs(p.getX(i)) / 0.36; p.setY(i, 0.012 + 0.05 * Math.pow(Math.sin(Math.min(1, u * 1.05 + 0.02) * Math.PI * 0.62), 0.8) * (1 - 0.35 * u)); } leaf.computeVertexNormals();

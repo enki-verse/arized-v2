@@ -336,6 +336,7 @@ async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: 
 function walks(): P2[] {
   const out: P2[] = [];
   for (const p of PATHS) for (let i = 0; i < p.pts.length; i += 12) out.push(p.pts[i]);
+  for (const v of [-3, -1.5, 0, 1.5, 3]) out.push([SPAN.x + Math.sin(SPAN.turn) * v, SPAN.z + Math.cos(SPAN.turn) * v]); // over the arched bridge
   for (const l of LINKS) { const p = curve(l); for (let i = 0; i < p.length; i += 8) out.push(p[i]); } // on the first island, up to the bridges
   for (const b of BRIDGES) { const n = Math.ceil(b.len / 6); for (let i = 0; i <= n; i++) { const s = 0.8 + ((b.len - 1.6) * i) / n; out.push([b.a[0] + b.dx * s, b.a[1] + b.dz * s]); } }
   for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);

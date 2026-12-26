@@ -74,6 +74,7 @@ export function streamStones(kit: Kit, ms: THREE.Matrix4[], cs: THREE.Color[]) {
 function bridge(kit: Kit) {
   const { long: L, half: H, y: y0 } = SPAN, g = new THREE.Group(), rnd = kit.dice(91), { stone, whitewash } = kit.mats, add = (geo: THREE.BufferGeometry, m: THREE.Material) => { const q = new THREE.Mesh(geo, m); g.add(q); return q; }, top = (v: number) => spanTop(v) - y0;
   g.position.set(SPAN.x, y0, SPAN.z); g.rotation.y = SPAN.turn; g.userData.area = "garden"; // x across the walk, z along it, y from the top at either end
+  { const c = Math.cos(SPAN.turn), n = Math.sin(SPAN.turn); for (const e of [-1, 1]) { const o = e * (H + 0.02), at = (v: number) => [SPAN.x + o * c + v * n, SPAN.z - o * n + v * c]; const [a, b] = [at(-L), at(L)]; kit.segs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r: 0.06 }); } } // nobody steps off it into the stream, or climbs up from it
   const R = 1.42, foot = -0.62, rise = 0.74, skew = 0.52, mid = -0.05, arc = (a: number, k = 1): [number, number] => [Math.cos(a) * R * k, foot + Math.sin(a) * rise * (k + (k - 1) * 0.6)], N = 11;
   for (const e of [-1, 1]) { // each face: a wall with the arch left out, and the arch stones proud of it
     const s = new THREE.Shape(), c = mid + e * H * skew; s.moveTo(-L, -1.3); for (let i = 0; i <= 14; i++) { const v = -L + (i / 14) * 2 * L; s.lineTo(v, top(v) - 0.03); } s.lineTo(L, -1.3); s.lineTo(c + R, -1.3); for (let i = 0; i <= 20; i++) { const [v, y] = arc((i / 20) * Math.PI); s.lineTo(c + v, y); } s.lineTo(c - R, -1.3); s.closePath();
