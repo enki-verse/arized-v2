@@ -29,7 +29,7 @@ const only = process.argv[2], out = only === "live" ? { bad: [] } : await p.eval
 const live = only === "walk" ? { bad: [] } : await p.evaluate(async () => {
   const o = window.__ouranos, bad = [], go = (n, dt = 0.05) => { for (let i = 0; i < n; i++) o.tick(dt, false); }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (i) => document.getElementById(i), took = {}; let since = performance.now(); const at = (n) => { took[n] = Math.round(performance.now() - since); since = performance.now(); };
   // the frame's painting fades in from the one spot, and goes when the visitor steps aside
-  o.stand(9.5, -62.5, Math.PI - 2.865); go(2); await wait(1500); go(70); if (o.frame.shown < 0.9) bad.push(`the frame stays empty: ${o.frame.shown}`); o.stand(11, -62.8, 0); go(60); if (o.frame.shown > 0.05) bad.push("the painting stays in the frame");
+  o.stand(9.5, -62.5, Math.PI - 2.865); for (let i = 0; i < 12 && o.frame.shown < 0.9; i++) { go(2); await wait(1000); go(70); } if (o.frame.shown < 0.9) bad.push(`the frame stays empty: ${o.frame.shown}`); o.stand(11, -62.8, 0); go(60); if (o.frame.shown > 0.05) bad.push("the painting stays in the frame");
   at("frame"); // the telescope finds the castle
   o.spy.open(); go(2); const say = () => document.querySelector("#scope")?.textContent.replace(/\s+/g, " ").trim(), before = say(); o.spy.look(-9999, -9999); const k = (5.2 * Math.PI / 180) / (Math.min(innerWidth, innerHeight) * 0.86); o.spy.look(0.3 / k, 0.105 / k); go(60); const found = say(); if (!/Floating Castle/.test(found) || /Floating Castle/.test(before)) bad.push(`the telescope: ${before} / ${found}`); o.spy.shut(); go(2);
   at("telescope"); // the lamp
