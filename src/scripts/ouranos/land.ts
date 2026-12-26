@@ -42,45 +42,130 @@ function shape(x: number, z: number) {
   return d;
 }
 
+/** How far down the cliffs go before the root of the island takes over. */
+const DROP = 19;
+export type Rim = { x: number; z: number; ix: number; iz: number }[];
+/**
+ * A floating piece of land from a rough distance function, negative inside. It lives in the square of half-width `reach` around (0, 0);
+ * `from` is any point near its rim.
+ */
+export function makeLand(shape: (x: number, z: number) => number, reach: number, from: [number, number]) {
+  /** The rim as a closed ring of evenly spaced points, anticlockwise seen from above, with the direction pointing inland at each. */
+  const rim: Rim = (() => {
+    // walk along the zero line of shape()
+    const g = (x: number, z: number) => { const e = 0.2, a = shape(x + e, z) - shape(x - e, z), b = shape(x, z + e) - shape(x, z - e), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+    const settle = (p: number[]) => { for (let i = 0; i < 6; i++) { const [a, b] = g(p[0], p[1]), d = shape(p[0], p[1]); p[0] -= a * d * 0.8; p[1] -= b * d * 0.8; } return p; };
+    const pts = [settle([...from])];
+    for (let i = 0; i < 6000; i++) {
+      const p = pts[pts.length - 1], [a, b] = g(p[0], p[1]);
+      const q = settle([p[0] - b * 1.4, p[1] + a * 1.4]);
+      if (i > 20 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 1.2) break;
+      pts.push(q);
+    }
+    return pts.map(([x, z]) => { const [a, b] = g(x, z); return { x, z, ix: -a, iz: -b }; });
+  })();
+
+  const CELL = 2, SIDE = (2 * reach) / CELL + 1;
+  const field = (() => {
+    const f = new Float32Array(SIDE * SIDE);
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+      const x = i * CELL - reach, z = j * CELL - reach, s = shape(x, z);
+      let d = 1e9;
+      for (const p of rim) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) d = e; }
+      f[j * SIDE + i] = Math.sqrt(d) * (s < 0 ? 1 : -1);
+    }
+    return f;
+  })();
+  /** Metres to the island's edge: positive on land, negative in the air. */
+  function edge(x: number, z: number) {
+    const u = Math.min(SIDE - 1.001, Math.max(0, (x + reach) / CELL)), v = Math.min(SIDE - 1.001, Math.max(0, (z + reach) / CELL));
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * SIDE + i;
+    return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + SIDE] * (1 - a) + field[k + SIDE + 1] * a) * b;
+  }
+  /** Which way is inland. */
+  function inland(x: number, z: number) {
+    const e = 1, a = edge(x + e, z) - edge(x - e, z), b = edge(x, z + e) - edge(x, z - e), l = Math.hypot(a, b) || 1;
+    return [a / l, b / l];
+  }
+
+  /** The top of the island as an even net, its border drawn exactly onto the rim. */
+  function landTop(height: (x: number, z: number) => number, cell: number) {
+    const n = Math.ceil((2 * reach) / cell), id = new Int32Array((n + 1) * (n + 1)).fill(-1), P: number[] = [], I: number[] = [];
+    const at = (i: number) => i * cell - reach;
+    const on = new Uint8Array((n + 1) * (n + 1));
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) on[j * (n + 1) + i] = edge(at(i), at(j)) > cell * 0.35 ? 1 : 0;
+    const vert = (i: number, j: number) => {
+      const k = j * (n + 1) + i;
+      if (id[k] < 0) {
+        let x = at(i), z = at(j);
+        if (!on[k]) for (let s = 0; s < 4; s++) { const d = edge(x, z), [a, b] = inland(x, z); x -= a * d; z -= b * d; }
+        id[k] = P.length / 3; P.push(x, height(x, z), z);
+      }
+      return id[k];
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
+      if (!q.some(([a, b]) => on[b * (n + 1) + a])) continue;
+      const [a, b, c, d] = q.map(([x, y]) => vert(x, y));
+      I.push(a, d, b, b, d, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    g.setIndex(I); g.computeVertexNormals();
+    return g;
+  }
+
+  /** A place on the cliff nearest to (x, z), `down` metres under its lip, and the way the rock faces there. */
+  function cliff(height: (x: number, z: number) => number, x: number, z: number, down: number) {
+    let at = 0, near = 1e9; rim.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < near) { near = d; at = i; } });
+    const spot = (i: number, y0: number) => { const p = rim[(i + rim.length) % rim.length], t = y0 / DROP, y = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4) - 0.5 - y0, back = 9 * t ** 2.2 - worn(p.x, y, p.z, 2.6).out * step(0, 0.08, t) - 0.15; return new THREE.Vector3(p.x + p.ix * back, y, p.z + p.iz * back); };
+    const o = spot(at, down), n = spot(at + 1, down).sub(spot(at - 1, down)).cross(spot(at, down + 0.9).sub(spot(at, down - 0.9))).normalize(), p = rim[at];
+    if (n.x * p.ix + n.z * p.iz > 0) n.negate();
+    return { at: o, out: n };
+  }
+
+  /** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. */
+  function landUnder(height: (x: number, z: number) => number, detail: number) {
+    const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
+    // cliffs: from a turfy lip, down and then back in under the island
+    const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, ring = rim.filter((_, i) => i % skip === 0), n = ring.length;
+    const rows = Math.round(30 * detail), D = DROP;
+    for (let j = 0; j <= rows + 2; j++) {
+      const t = Math.max(0, (j - 2) / rows);
+      for (let i = 0; i <= n; i++) {
+        const p = ring[i % n], top = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4);
+        if (j < 2) { // turf rolling over the edge
+          const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.22 : 0.06), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
+        }
+        const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), back = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15;
+        P.push(p.x + p.ix * back, y, p.z + p.iz * back);
+        const g = 0.55 * (1 - step(0, 0.07, t)), lit = 1 - 0.25 * t; // earth just below the grass
+        C.push((w.c[0] * (1 - g) + 0.25 * g) * lit, (w.c[1] * (1 - g) + 0.17 * g) * lit, (w.c[2] * (1 - g) + 0.09 * g) * lit);
+      }
+    }
+    for (let j = 0; j < rows + 2; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
+    const cliffs = finish(P, C, I, n);
+    // the root: a net hung from beneath, its ragged border hidden behind the cliffs
+    const cell = 1.9 / detail, m = Math.ceil((2 * reach) / cell), id = new Map<number, number>(), P2: number[] = [], C2: number[] = [], I2: number[] = [], at = (i: number) => i * cell - reach;
+    const vert = (i: number, j: number) => {
+      const k = j * (m + 1) + i, had = id.get(k); if (had !== undefined) return had;
+      const x = at(i), z = at(j), e = Math.max(0, edge(x, z)), y = -depth(x, z, e), w = worn(x, y, z, 2.4);
+      id.set(k, P2.length / 3); P2.push(x + w.out * 0.4, y - w.out * 0.9, z + w.out * 0.4); C2.push(w.c[0] * 0.8, w.c[1] * 0.78, w.c[2] * 0.8);
+      return P2.length / 3 - 1;
+    };
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      if (edge(at(i), at(j)) < 1.5 || edge(at(i + 1), at(j)) < 1.5 || edge(at(i), at(j + 1)) < 1.5 || edge(at(i + 1), at(j + 1)) < 1.5) continue;
+      const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+      I2.push(a, b, d, b, c, d);
+    }
+    return { cliffs, root: finish(P2, C2, I2), depth };
+  }
+  return { rim, reach, edge, inland, cliff, landTop, landUnder };
+}
+
 /** Half the width of the square the island fits in. */
 export const REACH = 136;
-/** The rim as a closed ring of evenly spaced points, anticlockwise seen from above, with the direction pointing inland at each. */
-export const RIM = (() => {
-  // walk along the zero line of shape()
-  const g = (x: number, z: number) => { const e = 0.2, a = shape(x + e, z) - shape(x - e, z), b = shape(x, z + e) - shape(x, z - e), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
-  const settle = (p: number[]) => { for (let i = 0; i < 6; i++) { const [a, b] = g(p[0], p[1]), d = shape(p[0], p[1]); p[0] -= a * d * 0.8; p[1] -= b * d * 0.8; } return p; };
-  const pts = [settle([30, 58])];
-  for (let i = 0; i < 4000; i++) {
-    const p = pts[pts.length - 1], [a, b] = g(p[0], p[1]);
-    const q = settle([p[0] - b * 1.4, p[1] + a * 1.4]);
-    if (i > 20 && Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 1.2) break;
-    pts.push(q);
-  }
-  return pts.map(([x, z]) => { const [a, b] = g(x, z); return { x, z, ix: -a, iz: -b }; });
-})();
-
-const CELL = 2, SIDE = (2 * REACH) / CELL + 1;
-const field = (() => {
-  const f = new Float32Array(SIDE * SIDE);
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const x = i * CELL - REACH, z = j * CELL - REACH, s = shape(x, z);
-    let d = 1e9;
-    for (const p of RIM) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) d = e; }
-    f[j * SIDE + i] = Math.sqrt(d) * (s < 0 ? 1 : -1);
-  }
-  return f;
-})();
-/** Metres to the island's edge: positive on land, negative in the air. */
-export function edge(x: number, z: number) {
-  const u = Math.min(SIDE - 1.001, Math.max(0, (x + REACH) / CELL)), v = Math.min(SIDE - 1.001, Math.max(0, (z + REACH) / CELL));
-  const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * SIDE + i;
-  return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + SIDE] * (1 - a) + field[k + SIDE + 1] * a) * b;
-}
-/** Which way is inland. */
-export function inland(x: number, z: number) {
-  const e = 1, a = edge(x + e, z) - edge(x - e, z), b = edge(x, z + e) - edge(x, z - e), l = Math.hypot(a, b) || 1;
-  return [a / l, b / l];
-}
+export const { rim: RIM, edge, inland, cliff, landTop, landUnder } = makeLand(shape, REACH, [30, 58]);
 
 /** Each headland walk as evenly spaced points, one every quarter metre. */
 export const HEADLAND_WALKS = WALKS.map((w) => new THREE.CatmullRomCurve3(w.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"))
@@ -151,68 +236,4 @@ function finish(P: number[], C: number[], I: number[], wrap = 0) {
     for (let j = 0; j < n.count; j += wrap + 1) { v.fromBufferAttribute(n, j); u.fromBufferAttribute(n, j + wrap); v.add(u).normalize(); n.setXYZ(j, v.x, v.y, v.z); n.setXYZ(j + wrap, v.x, v.y, v.z); }
   }
   return g;
-}
-
-/** The top of the island as an even net, its border drawn exactly onto the rim. */
-export function landTop(height: (x: number, z: number) => number, cell: number) {
-  const n = Math.ceil((2 * REACH) / cell), id = new Int32Array((n + 1) * (n + 1)).fill(-1), P: number[] = [], I: number[] = [];
-  const at = (i: number) => i * cell - REACH;
-  const on = new Uint8Array((n + 1) * (n + 1));
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) on[j * (n + 1) + i] = edge(at(i), at(j)) > cell * 0.35 ? 1 : 0;
-  const vert = (i: number, j: number) => {
-    const k = j * (n + 1) + i;
-    if (id[k] < 0) {
-      let x = at(i), z = at(j);
-      if (!on[k]) for (let s = 0; s < 4; s++) { const d = edge(x, z), [a, b] = inland(x, z); x -= a * d; z -= b * d; }
-      id[k] = P.length / 3; P.push(x, height(x, z), z);
-    }
-    return id[k];
-  };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
-    if (!q.some(([a, b]) => on[b * (n + 1) + a])) continue;
-    const [a, b, c, d] = q.map(([x, y]) => vert(x, y));
-    I.push(a, d, b, b, d, c);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-}
-
-/** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. */
-export function landUnder(height: (x: number, z: number) => number, detail: number) {
-  const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
-  // cliffs: from a turfy lip, down and then back in under the island
-  const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, ring = RIM.filter((_, i) => i % skip === 0), n = ring.length;
-  const rows = Math.round(30 * detail), D = 19;
-  for (let j = 0; j <= rows + 2; j++) {
-    const t = Math.max(0, (j - 2) / rows);
-    for (let i = 0; i <= n; i++) {
-      const p = ring[i % n], top = height(p.x + p.ix * 0.4, p.z + p.iz * 0.4);
-      if (j < 2) { // turf rolling over the edge
-        const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.22 : 0.06), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
-      }
-      const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), back = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15;
-      P.push(p.x + p.ix * back, y, p.z + p.iz * back);
-      const g = 0.55 * (1 - step(0, 0.07, t)), lit = 1 - 0.25 * t; // earth just below the grass
-      C.push((w.c[0] * (1 - g) + 0.25 * g) * lit, (w.c[1] * (1 - g) + 0.17 * g) * lit, (w.c[2] * (1 - g) + 0.09 * g) * lit);
-    }
-  }
-  for (let j = 0; j < rows + 2; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
-  const cliffs = finish(P, C, I, n);
-  // the root: a net hung from beneath, its ragged border hidden behind the cliffs
-  const cell = 1.9 / detail, m = Math.ceil((2 * REACH) / cell), id = new Map<number, number>(), P2: number[] = [], C2: number[] = [], I2: number[] = [], at = (i: number) => i * cell - REACH;
-  const vert = (i: number, j: number) => {
-    const k = j * (m + 1) + i, had = id.get(k); if (had !== undefined) return had;
-    const x = at(i), z = at(j), e = Math.max(0, edge(x, z)), y = -depth(x, z, e), w = worn(x, y, z, 2.4);
-    id.set(k, P2.length / 3); P2.push(x + w.out * 0.4, y - w.out * 0.9, z + w.out * 0.4); C2.push(w.c[0] * 0.8, w.c[1] * 0.78, w.c[2] * 0.8);
-    return P2.length / 3 - 1;
-  };
-  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-    if (edge(at(i), at(j)) < 1.5 || edge(at(i + 1), at(j)) < 1.5 || edge(at(i), at(j + 1)) < 1.5 || edge(at(i + 1), at(j + 1)) < 1.5) continue;
-    const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
-    I2.push(a, b, d, b, c, d);
-  }
-  return { cliffs, root: finish(P2, C2, I2), depth };
 }

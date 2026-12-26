@@ -1,0 +1,305 @@
+/*
+ * The second land: a hill with a house on it, meadows, crags and a library, across the clouds to the north.
+ * It is built after the first island is up and running, a piece at a time, so nobody waits for it at the door.
+ */
+import * as THREE from "three";
+import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./baked";
+import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bridges";
+import { makeChains } from "./chains";
+import { makeFarGround } from "./far-ground";
+import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offPath, offStone, onJetty, PATHS, POND, shore, sunk, WILLOW } from "./far-map";
+import { makeHouse } from "./house";
+import { EYE, fromWing, offWing, WING } from "./house-map";
+import type { HouseRoom } from "./house-room";
+import type { Kit } from "./kit";
+import { makeLibrary } from "./library";
+import { makeJetty, makePond } from "./pond";
+import { makeRopeBridges } from "./rope-bridge";
+import { tower } from "./land";
+import { nextFrame } from "./scanned";
+import { makeWild } from "./wild";
+
+const S = THREE.MathUtils.smoothstep;
+/** Rock towers: x, z, height, radius. They stand near the rim, and lead the eye from place to place. */
+const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-152, -146, 22, 7], [-206, -60, 18, 6], [-122, -164, 16, 5.5], [-30, -243, 15, 5], [-96, -116, 13, 4.5], [118, -160, 14, 5], [-190, -84, 13, 5]];
+
+/** Metres from the house at which its great room is fetched, and at which it is let go again. */
+const FETCH = 80, LEAVE = 125;
+
+/** `whole`: have the great room there from the start. `settled` is told whenever something large has been added. */
+export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: boolean; whole: boolean; settled: () => void }) {
+  const { scene, fancy, mats, circs } = kit, all = new THREE.Group(), local = new THREE.Group();
+  local.position.set(MID.x, 0, MID.z); scene.add(all, local);
+  const here = (x: number, z: number) => farGround(x + MID.x, z + MID.z), turf = (x: number, z: number) => here(x, z) - sunk(x + MID.x, z + MID.z);
+  await nextFrame();
+
+  /* the land itself */
+  local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35), kit)); await nextFrame();
+  const under = land.landUnder(here, fancy ? 0.9 : 0.6);
+  { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
+  await nextFrame();
+  for (const [i, [cx, cz, h, r]] of CRAGS.entries()) {
+    let x = cx, z = cz; // set back from the rim as far as its foot needs
+    for (let k = 0; k < 40 && farEdge(x, z) < r * 0.85; k++) { const [a, b] = land.inland(x - MID.x, z - MID.z); x += a * 0.8; z += b * 0.8; }
+    if (offPath(x, z) < r) { console.warn("Ouranos: no room for a crag at", cx, cz); continue; }
+    const m = new THREE.Mesh(tower(h, r, 300 + i, fancy ? 0.8 : 0.55), mats.rock);
+    m.position.set(x, farGround(x, z) - 1.2, z); m.castShadow = m.receiveShadow = true;
+    all.add(m); circs.push({ x, z, r: r * 0.95 });
+    await nextFrame();
+  }
+
+  await kit.rest(150);
+
+  /* what people built */
+  const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group);
+  all.add(makeChains(kit)); await nextFrame();
+  makeBenches(all, kit);
+  const house = makeHouse(all, kit); await nextFrame();
+  const library = await makeLibrary(all, kit);
+  await kit.rest(150);
+  const stones = pave(kit); all.add(...stones.map((s) => s.m)); await nextFrame();
+
+  /* what grows */
+  const solid = (x: number, z: number, pad: number) => circs.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + pad);
+  const rnd = kit.dice(41), spot = () => [MID.x + (rnd() * 2 - 1) * land.reach, MID.z + (rnd() * 2 - 1) * land.reach] as const;
+  const grown = plant(kit, spot, rnd, solid);
+  await stoneField(kit, spot, rnd, solid); await kit.rest(150);
+  const pond = makePond(kit), stage = makeJetty(kit); all.add(pond.mesh, stage.group); await nextFrame();
+  const wild = await makeWild(all, kit, solid); await kit.rest(150);
+  kit.flowers(fancy ? 2600 : 1200, {
+    on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
+    drift: (x, z) => farEdge(x, z) > 3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
+    one: (x, z) => farEdge(x, z) > 0.6 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.8 && !solid(x, z, 0),
+  });
+  await nextFrame();
+  const hue = new THREE.Color();
+  const grass = await kit.grass({
+    on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 85,
+    bare: (x, z) => offStone(x, z) < 0.05 || offWing(x, z) < 0.3 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || underBridge(x, z) || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
+    tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)), // trodden short beside the paths
+    tint: (x, z, c) => { const g = gold(x, z), k = turfAt(x, z); c.lerp(hue.setRGB(...k.hue), k.dye); if (g > 0) c.lerp(hue.setRGB(2.5, 1.45, 0.75), g * 0.9); },
+  });
+
+  const light = async () => {
+    if (!baked) return;
+    const on = (area: string, parent: THREE.Object3D = all, room?: string, eye?: string) => bakeLater(scene, parent, area, !fancy, room, eye);
+    await Promise.all([
+      loadLight(FAR_GROUND.name + (kit.fancy ? "" : "-s")).then((t) => { FAR_GROUND.light.value = t; }), on("benches"), on("house", all, "vRoom.y > 24.0", house.eye), on("wings", all, "vRoom.y > 24.0", house.eye), on("library"), on("study", library.room, "true", library.eye),
+    ]).catch((e) => console.warn("Ouranos: baked light missing", e));
+  };
+  await kit.rest(150); await light(); await kit.rest(150);
+
+  /* the great room of the house: fetched as somebody comes near, and let go once they are far away */
+  house.planted(); kit.grow({ laurel: house.trees });
+  for (const [x, z] of FELLED.splice(0)) { const i = circs.findIndex((c) => Math.hypot(c.x - x, c.z - z) < 0.01); if (i >= 0) circs.splice(i, 1); }
+  let great: HouseRoom | null = null, coming: Promise<void> | null = null, held = 0, swung = false;
+  const fetchRoom = () => (coming ??= (async () => {
+    const { makeHouseRoom } = await import("./house-room"), r = await makeHouseRoom(kit); r.room.visible = false; all.add(r.room); r.room.updateMatrixWorld(true);
+    if (baked) await bakeLater(scene, r.room, "great", !fancy, "true", EYE).catch((e) => console.warn("Ouranos: the great room has no baked light", e));
+    great = r; settled();
+  })().catch((e) => { console.error("Ouranos: the great room is missing", e); setTimeout(() => { coming = null; }, 15000); }));
+  const leaveRoom = () => {
+    if (!great) return;
+    great.room.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m as THREE.InstancedMesh).isInstancedMesh && (m as THREE.InstancedMesh).dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k.lightMap) { k.lightMap.dispose(); k.dispose(); } });
+    great.wipe(); great.room.removeFromParent(); house.plug.visible = true; great = coming = null; kit.reshade();
+  };
+  if (whole) await fetchRoom();
+  await grown; library.frost(); pond.mirror();
+
+  return {
+    edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
+    floor: farFloor,
+    /** Paved, for the sound of steps. */
+    paved: (x: number, z: number) => offStone(x, z) < 0 && !hung.over(x, z),
+    /** On planks. */
+    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z),
+    /** How far a swinging bridge carries whoever stands on it, and how it leans. */
+    sway: hung.sway,
+    homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
+    indoors: (x: number, z: number) => library.indoors(x, z) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 14.6 || offWing(x, z) < 0,
+    walks: walks(),
+    get readables() { return great ? [...library.readables, ...great.readables] : library.readables; },
+    /** Have the great room ready although nobody is near yet, because somebody is on their way. */
+    expect() { held = performance.now() + 60000; void fetchRoom(); },
+    /** Light a point of the star in the library for an idea that has been found. */
+    shine: library.shine,
+    /** Whether the great room is there, for the paintings in it. */
+    get great() { return !!great?.room.visible; },
+    /** Where paintings in the library hang; hidden while nobody is near. */
+    room: library.room,
+    update(t: number, dt: number, cam: THREE.Vector3) {
+      grass(cam);
+      for (const s of stones) s.m.visible = Math.hypot(cam.x - s.x, cam.z - s.z) < s.r + 120;
+      const d = Math.hypot(cam.x - HOUSE.x, cam.z - HOUSE.z); house.wings.loose.visible = d < 70;
+      if (d < FETCH) void fetchRoom(); else if (d > LEAVE && great && !fancy && !whole && performance.now() > held) leaveRoom(); // a computer has room for it, and only stops drawing it
+      const shown = d < LEAVE; if (great && great.room.visible !== shown) { great.room.visible = shown; house.plug.visible = !shown; kit.reshade(); }
+      great?.update(t);
+      const [lx, lz] = inHouse(cam.x, cam.z), turning = house.swing(!!great && (d < 16 || Math.hypot(lx, lz - 17.5) < 13), dt);
+      if (turning ? fancy : swung) kit.reshade(); swung = turning; // a phone draws the shadows anew once the doors stand still
+      library.update(t, cam); wild.update(cam); stage.update(t); hung.update(t, cam, kit.calm());
+    },
+  };
+}
+export type Far = Awaited<ReturnType<typeof makeFar>>;
+
+/** Where a pine would have stood too close to the house. */
+const FELLED: P2[] = [];
+
+/** What the grass is like in each kind of country: how thick, how tall, and its colour over the usual green, with how much of that. */
+const TURF: Record<Country, { thick: number; tall: number; hue: [number, number, number]; dye: number }> = {
+  wood: { thick: 0.22, tall: 0.75, hue: [0.62, 0.7, 0.5], dye: 0.8 }, wet: { thick: 1, tall: 1.65, hue: [0.72, 1.12, 0.62], dye: 0.8 }, scrub: { thick: 0.42, tall: 0.6, hue: [2.0, 1.5, 1.35], dye: 0.75 },
+  heath: { thick: 1, tall: 0.5, hue: [1.12, 1.12, 0.95], dye: 0.7 }, blossom: { thick: 1, tall: 0.85, hue: [0.78, 1.02, 0.95], dye: 0.7 }, grove: { thick: 0.9, tall: 1.15, hue: [1.65, 1.25, 0.7], dye: 0.6 },
+};
+const turfAt = (() => {
+  const now = { x: NaN, z: NaN, thick: 1, tall: 1, dye: 0, hue: [1, 1, 1] as [number, number, number] };
+  return (x: number, z: number) => {
+    if (x === now.x && z === now.z) return now;
+    Object.assign(now, { x, z, thick: 1, tall: 1, dye: 0 }); let most = 0;
+    for (const k of COUNTRIES) { const w = country(k, x, z), t = TURF[k]; if (w <= 0) continue; now.thick += (t.thick - now.thick) * w; now.tall += (t.tall - now.tall) * w; if (w > most) { most = w; now.hue = t.hue; now.dye = t.dye * w; } }
+    return now;
+  };
+})();
+/** A steady chance number for a place, from 0 to 1. */
+const chance = (x: number, z: number) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/* ---------- benches ---------- */
+/** A bench on each clearing, set to face the best of the view. */
+function makeBenches(to: THREE.Object3D, kit: Kit) {
+  const face: P2[] = [[-60, -60], [-60, -90], [0, -80], [41, -194]]; // towards the first island, or over the pond
+  CLEARINGS.forEach((c, i) => {
+    const turn = Math.atan2(face[i][0] - c.x, face[i][1] - c.z), g = new THREE.Group(), bx = c.x - Math.sin(turn) * 2.6, bz = c.z - Math.cos(turn) * 2.6;
+    g.position.set(bx, farGround(bx, bz), bz); g.rotation.y = turn; g.userData.area = "benches";
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.62), kit.mats.marble).translateY(0.48));
+    for (const e of [-0.85, 0.85]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.5), kit.mats.stone).translateY(0.21).translateX(e));
+    to.add(kit.shadowed(g));
+    const s = Math.cos(turn), n = Math.sin(turn); kit.segs.push({ ax: bx - s * 1.1, az: bz + n * 1.1, bx: bx + s * 1.1, bz: bz - n * 1.1, r: 0.4 });
+  });
+}
+
+/* ---------- paths ---------- */
+/** Flagstones along every walk, and real steps on the stairs. In lengths, so that far ones can be left out. */
+function pave(kit: Kit) {
+  const out: { m: THREE.Mesh; x: number; z: number; r: number }[] = [], rnd = kit.dice(44);
+  const built = (x: number, z: number) => Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOUSE.r + 0.2 || octagon(x - LIBRARY.x, z - LIBRARY.z) < LIBRARY.out + 1 || (Math.abs(x - LIBRARY.x) < 2.4 && z > LIBRARY.z && z < LIBRARY.z + LIBRARY.out + 3);
+  const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
+  const crossed: P2[][] = [];
+  for (const p of PATHS) {
+    if (p.dirt) continue;
+    const k = kit.mason(farGround, rnd, built), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
+    let row = 0, last = NaN;
+    const skip = (x: number, z: number) => built(x, z) || [...CLEARINGS, FORECOURT].some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 0.1) || crossed.some((c) => c.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 1.1));
+    for (let d = k.SD / 2; d < (p.pts.length - 2) / 4; d += k.SD) {
+      const i = Math.floor(d * 4), t = d * 4 - i, [ox, oz] = p.pts[i], [ax, az] = p.pts[i + 1], x = ox + (ax - ox) * t, z = oz + (az - oz) * t, b = p.pts[Math.max(0, i - 2)], e = p.pts[Math.min(p.pts.length - 1, i + 3)];
+      const h = Math.atan2(e[0] - b[0], e[1] - b[1]), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / k.SD; last = h;
+      const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
+      let o = -p.half;
+      for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; o += c; if (!skip(sx, sz)) { if (p.stairs) tread(k, sx, sz, x, z, h, c, rnd); else k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006); } } // courses fan out around a bend
+    }
+    crossed.push(p.pts.filter((_, i) => i % 3 === 0));
+    const mid = p.pts[p.pts.length >> 1]; done(k, mid[0], mid[1], Math.max(...p.pts.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]))));
+  }
+  { const k = kit.mason(farGround, rnd, () => false); for (const c of [...CLEARINGS, FORECOURT]) k.round(c.x, c.z, 0, c.r); done(k, -50, -130, 160); }
+  { // on the first island, up to the bridges
+    const k = kit.mason(kit.homeGround, rnd, () => false);
+    for (const l of LINKS) { const p = curve(l); let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), [x, z] = p[i], h = Math.atan2(p[i + 1][0] - x, p[i + 1][1] - z), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; k.lay(x + Math.cos(h) * m, z - Math.sin(h) * m, h, c, k.SD, 0.012); } } }
+    for (const m of kit.paving(k.ms, k.cs, k.cut, HOME_GROUND)) if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x: -10, z: -40, r: 130 });
+  }
+  return out;
+}
+/** One stone of a stair: level, thick enough to show its riser, at the height of the slope beneath its middle line. */
+function tread(k: ReturnType<Kit["mason"]>, x: number, z: number, cx: number, cz: number, turn: number, w: number, rnd: () => number) {
+  const l = 0.74 + rnd() * 0.18, y = farGround(cx, cz);
+  k.ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.28, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn + (rnd() - 0.5) * 0.02), new THREE.Vector3(w - 0.02 - rnd() * 0.02, 12, k.SD + 0.02)));
+  k.cs.push(new THREE.Color().setRGB(l, l * (0.79 + rnd() * 0.05), l * (0.5 + rnd() * 0.08)));
+}
+
+/* ---------- plants and stones ---------- */
+/** From the landing stage across the water to the library: kept open. */
+const jettyView = (x: number, z: number) => { const [s, o] = jettyAt(x, z); return s > 0 && s < 40 && Math.abs(o) < 3 + s * 0.17; };
+const byWillow = (x: number, z: number, r: number) => Math.hypot(x - WILLOW.x, z - WILLOW.z) < r;
+function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
+  const olive: THREE.Matrix4[] = [], fig: THREE.Matrix4[] = [], pine: THREE.Matrix4[] = [], laurel: THREE.Matrix4[] = [], violet: THREE.Matrix4[] = [], spots: P2[] = [];
+  const foot = (x: number, z: number, r: number) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => farGround(x + Math.sin(k * 0.785) * r, z + Math.cos(k * 0.785) * r)));
+  const put = (list: THREE.Matrix4[], x: number, z: number, s: number, y = foot(x, z, 0.32 * s) - 0.06) => {
+    list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28), new THREE.Vector3(s, s * (0.95 + rnd() * 0.15), s)));
+  };
+  /** Slopes and level places that should stay open, so that the house and the library show from afar. */
+  const open = (x: number, z: number) => {
+    const d = Math.hypot(x - HOUSE.x, z - HOUSE.z), a = Math.cos(Math.atan2(x - HOUSE.x, z - HOUSE.z) - HOUSE.turn);
+    return d < 27 || (a > 0.6 && d < 62) || octagon(x - LIBRARY.x, z - LIBRARY.z) < 15 || (Math.abs(x - LIBRARY.x) < 9 && z > LIBRARY.z && z < LIBRARY.z + 34) || CLEARINGS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 3.5) || bridgeEdge(x, z) > -5;
+  };
+  /** Trees of one kind of country, `apart` metres from each other. */
+  const stand = (where: Country, n: number, apart: number, one: (x: number, z: number, k: number) => void) => {
+    let k = 0;
+    for (let i = 0; i < 16000 && k < n; i++) {
+      const [x, z] = spot();
+      if (country(where, x, z) < 0.35 + rnd() * 0.4 || farEdge(x, z) < 4 || offPath(x, z) < 1.7 || shore(x, z) < 2.5 || (where !== "wood" && open(x, z)) || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 28 || Math.hypot(x - GLADE.x, z - GLADE.z) < 5.5 || jettyView(x, z) || byWillow(x, z, 9) || solid(x, z, 1.5) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < apart)) continue;
+      spots.push([x, z]); one(x, z, k++);
+    }
+  };
+  stand("wood", 44, 5.2, (x, z) => put(pine, x, z, 0.85 + rnd() * 0.6));
+  stand("blossom", 21, 7, (x, z) => put(violet, x, z, 0.46 + rnd() * 0.2));
+  stand("grove", 25, 6.8, (x, z) => put(olive, x, z, 1.9 + rnd() * 1.0));
+  stand("scrub", 5, 14, (x, z) => put(olive, x, z, 1.15 + rnd() * 0.4)); // a few, stunted by the wind
+  stand("wet", 4, 8, (x, z) => put(fig, x, z, 2.2 + rnd() * 0.6));
+  for (let i = 0, k = 0; i < 20000 && k < 34; i++) {
+    const [x, z] = spot();
+    if (farEdge(x, z) < 4.5 || offPath(x, z) < 1.9 || open(x, z) || solid(x, z, 2) || shore(x, z) < 4 || jettyView(x, z) || byWillow(x, z, 10) || COUNTRIES.some((c) => country(c, x, z) > 0.15) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5)) continue;
+    // elsewhere they gather in groves, with meadow between them
+    if (Math.sin(x * 0.055 + 1.3) * Math.cos(z * 0.06 + x * 0.02) < -0.25 + rnd() * 0.3) continue;
+    spots.push([x, z]); k++;
+    if (k % 6 === 1) put(pine, x, z, 0.95 + rnd() * 0.4); else put(k % 2 ? olive : fig, x, z, 1.6 + rnd() * 1.1);
+  }
+  // a pair of old pines beside the house, and one by the library, to give them their scale
+  const by = (cx: number, cz: number, a: number, d: number, s: number) => { const x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (farEdge(x, z) > 3) { put(pine, x, z, s); spots.push([x, z]); } };
+  by(HOUSE.x, HOUSE.z, HOUSE.turn + 2.25, 31, 1.5); by(HOUSE.x, HOUSE.z, HOUSE.turn - 2.4, 31, 1.35); by(LIBRARY.x, LIBRARY.z, 2.2, 17.5, 1.3); by(LIBRARY.x, LIBRARY.z, -1.25, 18, 1.15);
+  for (const [x, z] of spots) kit.circs.push({ x, z, r: 0.7 });
+  // the row of little round bushes along the house's terrace, as Ari painted it
+  for (let i = -9; i <= 9; i++) {
+    if (Math.abs(i) < 2) continue;
+    const a = HOUSE.turn + i * 0.105, x = HOUSE.x + Math.sin(a) * (HOUSE.r + 1.7), z = HOUSE.z + Math.cos(a) * (HOUSE.r + 1.7);
+    if (offPath(x, z) < 0.3 && Math.hypot(x - HOUSE.x, z - HOUSE.z) < HOUSE.r + 0.6) continue;
+    put(laurel, x, z, 0.62 + rnd() * 0.12); kit.circs.push({ x, z, r: 0.5 });
+  }
+  // and a few by the library's door
+  for (const e of [-1, 1]) for (const d of [3.4, 5.2]) { const x = LIBRARY.x + e * d, z = LIBRARY.z + LIBRARY.out + 1.6; put(laurel, x, z, 0.75 + rnd() * 0.15); kit.circs.push({ x, z, r: 0.6 }); }
+  // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
+  for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
+  for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
+  const willow = [new THREE.Matrix4().compose(new THREE.Vector3(WILLOW.x, foot(WILLOW.x, WILLOW.z, 0.8) + 0.05, WILLOW.z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, WILLOW.turn), new THREE.Vector3(WILLOW.s, WILLOW.s, WILLOW.s))];
+  kit.circs.push({ x: WILLOW.x, z: WILLOW.z, r: 0.75 }); kit.planted.willow = willow;
+  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
+}
+async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
+  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
+  for (let i = 0; i < 9000 && ms.length < 190; i++) {
+    const [x, z] = spot(), dry = country("scrub", x, z), big = rnd() < 0.2, s = big ? 0.9 + rnd() * 1.2 : 0.2 + rnd() * 0.5;
+    if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || byWillow(x, z, 1.6) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
+    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, farGround(x, z) - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6.28, (rnd() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
+    cs.push(new THREE.Color(1.35, 1.35, 1.35).lerp(new THREE.Color(2.1, 2.05, 2.0), dry).multiplyScalar(0.9 + rnd() * 0.35));
+    if (big) kit.circs.push({ x, z, r: s * 1.1 });
+  }
+  (kit.planted.rock ??= []).push(...ms);
+  await kit.boulders(ms, cs);
+}
+
+/** Bends, branches and doorways for finding the way on foot. */
+function walks(): P2[] {
+  const out: P2[] = [];
+  for (const p of PATHS) for (let i = 0; i < p.pts.length; i += 12) out.push(p.pts[i]);
+  for (const l of LINKS) { const p = curve(l); for (let i = 0; i < p.length; i += 8) out.push(p[i]); } // on the first island, up to the bridges
+  for (const b of BRIDGES) { const n = Math.ceil(b.len / 6); for (let i = 0; i <= n; i++) { const s = 0.8 + ((b.len - 1.6) * i) / n; out.push([b.a[0] + b.dx * s, b.a[1] + b.dz * s]); } }
+  for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);
+  for (let i = 0; i < 24; i++) out.push([HOUSE.x + Math.sin(i * 0.2618) * (HOUSE.r + 0.9), HOUSE.z + Math.cos(i * 0.2618) * (HOUSE.r + 0.9)], [HOUSE.x + Math.sin(i * 0.2618) * 19, HOUSE.z + Math.cos(i * 0.2618) * 19]);
+  const inside = (a: number, r: number) => out.push([HOUSE.x + Math.sin(a + HOUSE.turn) * r, HOUSE.z + Math.cos(a + HOUSE.turn) * r]);
+  for (const r of [20.5, 18.6, 17, 15.4, 13.8, 12.2, 10.6]) inside(0, r);
+  for (const [r, n] of [[2.6, 8], [4.6, 12], [8.4, 20], [9.9, 24]]) for (let i = 0; i < n; i++) inside((i / n) * Math.PI * 2, r);
+  for (const e of [-1, 1]) for (const [u, v] of [[WING.door.u, 5.1], [WING.door.u, 3.75], [WING.door.u, 2.6], [-3.6, 1.2], [-3.6, -0.6], [-4.6, -1.9], [-2.6, -1.7], [-0.8, -1.7], [1, -1.7], [3, -1.7], [4.9, -1.7], [4.9, 0.6], [4.6, 2.3], [2.6, 2.3], [0.6, 2.3], [-1.2, 2.3]]) { const [lx, lz] = fromWing(e, u, v), c = Math.cos(HOUSE.turn), s = Math.sin(HOUSE.turn); out.push([HOUSE.x + lx * c + lz * s, HOUSE.z - lx * s + lz * c]); } // the rooms in the wings
+  const door = (Math.PI * 2) / GREAT.sides; for (const r of [10.9, 11.7, 12.5, 13.3]) inside(door, r);
+  for (let a = door + 0.09; a < GREAT.end - 0.06; a += 0.09) inside(a, 13.3); // up the stair, and round the balcony
+  for (let i = 0; i < 12; i++) { out.push([LIBRARY.x + Math.sin(i * 0.5236) * 13.4, LIBRARY.z + Math.cos(i * 0.5236) * 13.4]); }
+  for (const s of [-1.2, 0.4, 2, 3.6, JETTY.long - 0.4]) out.push([POND.x + Math.sin(JETTY.turn) * (JETTY.back - s), POND.z + Math.cos(JETTY.turn) * (JETTY.back - s)]);
+  for (const d of [12.6, 11, 9.2, 7.4, 5, 2.5]) out.push([LIBRARY.x, LIBRARY.z + d]);
+  for (const r of [3, 5.4]) for (let i = 0; i < 12; i++) out.push([LIBRARY.x + Math.sin(i * 0.5236) * r, LIBRARY.z + Math.cos(i * 0.5236) * r]);
+  return out;
+}

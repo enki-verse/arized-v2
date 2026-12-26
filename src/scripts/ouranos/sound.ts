@@ -91,6 +91,23 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
   }
   return {
     /** Browsers only allow sound after a click or tap. */
+    /** A sheet of paper, turned or unfolded. */
+    paper() {
+      if (!ac || !o.on()) return;
+      const t = ac.currentTime + 0.02, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noise; b.type = "bandpass"; b.Q.value = 0.7; b.frequency.setValueAtTime(1500, t); b.frequency.linearRampToValueAtTime(4200, t + 0.35); b.frequency.linearRampToValueAtTime(1900, t + 0.85);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.14); g.gain.linearRampToValueAtTime(0.022, t + 0.45); g.gain.linearRampToValueAtTime(0.065, t + 0.72); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 6, 1); s.onended = () => g.disconnect();
+    },
+    /** Small bells, one after another, for whoever steps into the ring of mushrooms. */
+    bells() {
+      if (!ac || !o.on()) return;
+      [0, 4, 7, 11, 14, 11, 19].forEach((n, i) => [1, 2.76, 5.4].forEach((over, k) => { // a small bell's overtones, the high ones gone first
+        const t = ac!.currentTime + 0.05 + i * 0.21 + Math.random() * 0.03, s = ac!.createOscillator(), g = ac!.createGain(), long = 2.6 / (1 + k * 1.4);
+        s.frequency.value = 622 * 2 ** (n / 12) * over; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022 / (1 + k * 2.2), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+        s.connect(g); g.connect(out); s.start(t); s.stop(t + long + 0.05); s.onended = () => g.disconnect();
+      }));
+    },
     start() { if (!o.on()) return; if (!ac) build(); if (ac!.state === "suspended") ac!.resume(); },
     update,
     /** For checks: how loud it is now, between 0 and 1. */

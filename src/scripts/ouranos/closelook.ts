@@ -34,7 +34,7 @@ export function makeCloseLook(o: {
   /** Walking or gliding on to another painting without stepping back first. */
   let trip: { at: (s: number, out: THREE.Vector3) => THREE.Vector3; len: number; s: number; secs: number; walk: boolean; spin: number; now: THREE.Quaternion; from: THREE.Quaternion; pos: THREE.Vector3; q: THREE.Quaternion; zoom: number } | null = null;
   const calm = o.calm;
-  const usual = renderer.getPixelRatio(), crisp = Math.min(devicePixelRatio, 2.5);
+  const crisp = Math.min(devicePixelRatio, 2); let usual = renderer.getPixelRatio();
   const c = new THREE.Vector3(), q = new THREE.Quaternion(), v = new THREE.Vector3(), spot = new THREE.Vector3();
 
   const size = () => (face!.geometry as THREE.PlaneGeometry).parameters;
@@ -108,7 +108,7 @@ export function makeCloseLook(o: {
       curve.arcLengthDivisions = 400; curve.updateArcLengths();
       // at walking height on the way, easing from the height it starts at to the height of the painting
       const at = (s: number, v: THREE.Vector3) => { curve.getPointAt(s, v); const y = o.eye(v.x, v.z), a = s * len, b = (1 - s) * len; v.y = y + (start.y - o.eye(start.x, start.z)) * (1 - THREE.MathUtils.smoothstep(a, 0, 2.5)) + (end.y - o.eye(end.x, end.z)) * (1 - THREE.MathUtils.smoothstep(b, 0, 3)); return v; };
-      trip = { at, len, s: 0, secs: clamp(len / 6.5, 1.8, 13), walk: true, spin: 0, now: from.clone(), from, pos: start, q: from.clone(), zoom: was };
+      trip = { at, len, s: 0, secs: clamp(len / 6.5, 1.8, 13 + Math.max(0, len - 85) / 12), walk: true, spin: 0, now: from.clone(), from, pos: start, q: from.clone(), zoom: was };
     }
     if (calm()) { trip.secs = 0.01; trip.walk = false; }
     k = 1; settledAt = 0;
@@ -154,7 +154,7 @@ export function makeCloseLook(o: {
     const mat = face.material as THREE.MeshStandardMaterial;
     if (on && k === 1) {
       settledAt += dt;
-      if (!arrived) { arrived = true; if (touch && crisp > usual) renderer.setPixelRatio(crisp); }
+      if (!arrived) { arrived = true; usual = renderer.getPixelRatio(); if (touch && crisp > usual) renderer.setPixelRatio(crisp); }
       if (fine && !plain) { renderer.initTexture(fine); plain = mat.map; mat.map = fine; }
     }
     if (!on && arrived) { arrived = false; if (touch && crisp > usual) renderer.setPixelRatio(usual); }
@@ -218,5 +218,5 @@ export function makeCloseLook(o: {
   });
   addEventListener("resize", () => { if (on) { keep = o.margins(); settle(); } });
 
-  return { open, go, close, update, get face() { return on ? face : null; }, get travelling() { return !!trip; }, get rested() { return on && !trip && tz <= 1.02 ? settledAt : 0; }, get on() { return on; }, get away() { return on || k > 0; }, get state() { return { on, k, zoom, tz, tx, ty, sharp: !!plain }; } };
+  return { open, go, close, update, get face() { return on ? face : null; }, /** The painting whose picture is in use here, until the visitor is back on their feet. */ get held() { return face; }, get travelling() { return !!trip; }, get rested() { return on && !trip && tz <= 1.02 ? settledAt : 0; }, get on() { return on; }, get away() { return on || k > 0; }, get state() { return { on, k, zoom, tz, tx, ty, sharp: !!plain }; } };
 }

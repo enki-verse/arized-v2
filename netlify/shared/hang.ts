@@ -2,36 +2,50 @@
  * Exhibitions in Ouranos, as Ari arranges them: which painting hangs in which place. Each is a paper of its own,
  * `hang/<id>`; the one with the latest opening time that has passed is what visitors see. None is a draft until it is given a time.
  */
-import { PIERS, PLACES, WALL_MOST } from "../../src/lib/wall.ts";
-export type HallIds = { end: string | null; ahead: (string | null)[]; behind: (string | null)[]; walls: { room: number; side: 1 | -1; group: boolean; set: string[] }[] };
-export type PlanIds = { rotunda: (string | null)[]; chapel: string | null; halls: HallIds[] };
+import { AHEAD, BEHIND, HOUSE_PLACES, LIBRARY_WALLS, openEnds, PLACES, ROOMS, WALL_MOST, toHouse } from "../../src/lib/wall.ts";
+export type HallIds = { ahead: (string | null)[]; behind: (string | null)[]; walls: { room: number; side: 1 | -1; group: boolean; set: string[] }[] };
+export type PlanIds = { rotunda: (string | null)[]; chapel: string | null; halls: HallIds[]; library: { group: boolean; set: string[] }[]; /** Not there in a plan from before the great room was open; `housed` fills it. */ house?: (string | null)[] };
 export type Hanging = { title: string; words: string; made: number; changed: number; opens: number | null; plan: PlanIds };
 export type Kept = Hanging & { id: string };
 export const HANG_ID = /^[a-z0-9]{8}$/;
 const ID = /^[a-z0-9-]{1,240}$/;
 
-/** A plan with every place accounted for, whatever was sent. A painting hangs in one place only: its first. */
+/** A plan with every place accounted for, whatever was sent. One from before the halls had terraces is brought up to date. A painting hangs in one place only: its first. */
 export function tidyPlan(p: any): PlanIds {
   const used = new Set<string>(), one = (v: unknown) => { if (typeof v !== "string" || !ID.test(v) || used.has(v)) return null; used.add(v); return v; };
   const row = (v: any, n: number) => Array.from({ length: n }, (_, i) => one(Array.isArray(v) ? v[i] : null));
+  const wall = (w: any) => ({ group: w?.group === true, set: (Array.isArray(w?.set) ? w.set.slice(0, WALL_MOST).map(one).filter(Boolean) : []) as string[] });
+  if (p && !Array.isArray(p.library)) {
+    const list = (v: any) => (Array.isArray(v) ? v : []);
+    p = { ...p, ...openEnds<any>([0, 1].map((k) => { const h = p.halls?.[k]; return { end: h?.end ?? null, ahead: list(h?.ahead), behind: list(h?.behind), walls: list(h?.walls).filter(Boolean).map((w: any) => ({ ...w, set: list(w.set) })) }; })) };
+  }
   return {
     rotunda: row(p?.rotunda, PLACES), chapel: one(p?.chapel),
     halls: [0, 1].map((k) => {
       const h = p?.halls?.[k];
       return {
-        end: one(h?.end), ahead: row(h?.ahead, PIERS), behind: row(h?.behind, PIERS),
-        walls: [0, 1, 2, 3].flatMap((room) => ([1, -1] as const).map((side) => {
+        ahead: row(h?.ahead, AHEAD), behind: row(h?.behind, BEHIND),
+        walls: Array.from({ length: ROOMS }, (_, i) => i).flatMap((room) => ([1, -1] as const).map((side) => {
           const w = Array.isArray(h?.walls) ? h.walls.find((x: any) => x?.room === room && x?.side === side) : null;
-          return { room, side, group: w?.group === true, set: (Array.isArray(w?.set) ? w.set.slice(0, WALL_MOST).map(one).filter(Boolean) : []) as string[] };
+          return { room, side, ...wall(w) };
         })),
       };
     }),
+    library: LIBRARY_WALLS.map((_, i) => wall(p?.library?.[i])), ...(Array.isArray(p?.house) ? { house: row(p.house, HOUSE_PLACES) } : {}),
   };
 }
-export const all = (p: PlanIds) => [...p.rotunda, p.chapel, ...p.halls.flatMap((h) => [h.end, ...h.ahead, ...h.behind, ...h.walls.flatMap((w) => w.set)])].filter((x): x is string => !!x);
+/** A plan with paintings in the great room, also when it is older than that room. `size` knows how large each painting is. */
+export function housed(p: PlanIds, size: (id: string) => { w: number; h: number } | null | undefined): PlanIds & { house: (string | null)[] } {
+  if (p.house) return p as PlanIds & { house: (string | null)[] };
+  const known = (id: string | null) => { const s = id ? size(id) : null; return s ? { id: id!, w: s.w, h: s.h } : null; }, now = structuredClone(p);
+  const rotunda = p.rotunda.map(known), walls = [...now.halls.flatMap((h) => h.walls), ...now.library], sides = walls.map((w) => ({ group: w.group, set: w.set.map(known).filter((x) => !!x) }));
+  const house = toHouse(rotunda, sides); walls.forEach((w, i) => { w.set = sides[i].set.map((x) => x.id); });
+  return { ...now, rotunda: rotunda.map((x) => x?.id ?? null), house: house.map((x) => x?.id ?? null) };
+}
+export const all = (p: PlanIds) => [...p.rotunda, p.chapel, ...p.halls.flatMap((h) => [...h.ahead, ...h.behind, ...h.walls.flatMap((w) => w.set)]), ...p.library.flatMap((w) => w.set), ...(p.house ?? [])].filter((x): x is string => !!x);
 export const showing = <T extends { opens: number | null }>(list: T[], now = Date.now()) => list.filter((h) => h.opens !== null && h.opens <= now).sort((a, b) => b.opens! - a.opens!)[0] ?? null;
 type Shelf = { list(o: { prefix: string }): Promise<{ blobs: { key: string }[] }>; get(k: string, o: { type: "json" }): Promise<any> };
 export async function hangings(store: Shelf): Promise<Kept[]> {
   const keys = (await store.list({ prefix: "hang/" })).blobs.map((b) => b.key);
-  return (await Promise.all(keys.map(async (k) => { const v = await store.get(k, { type: "json" }); return v && { ...v, id: k.slice(5) }; }))).filter(Boolean);
+  return (await Promise.all(keys.map(async (k) => { const v = await store.get(k, { type: "json" }); return v && { ...v, plan: tidyPlan(v.plan), id: k.slice(5) }; }))).filter(Boolean);
 }

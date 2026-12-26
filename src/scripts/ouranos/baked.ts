@@ -6,7 +6,9 @@
  * Every surface to bake sits under a group with userData.area and wears a material with a name.
  */
 import * as THREE from "three";
+import { between, sameShape, sortPlaces } from "./squares";
 import { asset } from "../../lib/asset";
+import { loadPacked, PACKED } from "./packed";
 import { loadMeshes, shadowOnly } from "./scanned";
 
 export const AREAS = ["court", "rotunda", "hall-e", "hall-w", "outer"] as const;
@@ -73,6 +75,16 @@ function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: 
   m.customProgramCacheKey = () => src.customProgramCacheKey() + "|map" + (room ? "|room" + eye : "");
   return m;
 }
+/** For things in a room that move, or are too many to bake: their general light is worked out from `irradiance`, a GLSL expression that may use vRoomN, the way a surface faces. */
+export function roomLit(m: THREE.MeshStandardMaterial, irradiance: string) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient(`{ vec3 vRoomN = inverseTransformDirection(normal, viewMatrix); irradiance = ${irradiance}; }`));
+  };
+  m.customProgramCacheKey = () => key + "|room" + irradiance;
+  return m;
+}
 /** Columns share one shape and one picture: each has a strip of light, angle across and height upward. */
 function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, count: number, height: number) {
   const m = src.clone();
@@ -93,14 +105,16 @@ function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, 
 /** Light falling on the ground, seen from above: shared by the meadow, its paths, grass and flowers. */
 const evenLight = new THREE.DataTexture(new Uint8Array([118, 122, 130, 255]), 1, 1);
 evenLight.colorSpace = THREE.SRGBColorSpace; evenLight.needsUpdate = true;
-export const groundLight = { value: evenLight as THREE.Texture };
-export const GROUND_SPAN = 272;
+/** A square of ground and the picture of its light: the middle and the width in metres (GROUNDS in blender/bake.py). */
+export type Ground = { name: string; x: number; z: number; span: number; light: { value: THREE.Texture } };
+export const HOME_GROUND: Ground = { name: "ground", x: 0, z: 0, span: 272, light: { value: evenLight } };
+export const FAR_GROUND: Ground = { name: "far-ground", x: -42, z: -130, span: 352, light: { value: evenLight } };
 /** Make a material take its general light from the ground's light map at its place in the world. */
-export function groundLit(m: THREE.MeshStandardMaterial) {
+export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
-    sh.uniforms.tGround = groundLight;
+    sh.uniforms.tGround = on.light;
     sh.vertexShader = "varying vec2 vGL;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       {
         #ifdef USE_INSTANCING
@@ -108,18 +122,18 @@ export function groundLit(m: THREE.MeshStandardMaterial) {
         #else
           vec4 gw = modelMatrix * vec4(position, 1.0);
         #endif
-        vGL = gw.xz / ${GROUND_SPAN.toFixed(1)} + 0.5;
+        vGL = (gw.xz - vec2(${on.x.toFixed(1)}, ${on.z.toFixed(1)})) / ${on.span.toFixed(1)} + 0.5;
       }`);
     sh.fragmentShader = "uniform sampler2D tGround; varying vec2 vGL;\n" + sh.fragmentShader
       .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};`));
   };
-  m.customProgramCacheKey = () => key + "|ground";
+  m.customProgramCacheKey = () => key + "|" + on.name;
   return m;
 }
 
 const loader = new THREE.TextureLoader();
 export async function loadLight(name: string) {
-  const t = await loader.loadAsync(asset(`/light/${name}.webp`));
+  const t = PACKED && name.endsWith("-s") ? await new Promise<THREE.Texture>((done, failed) => loadPacked(`/light/${name.slice(0, -2)}`, done, failed)) : await loader.loadAsync(asset(`/light/${name}.webp`));
   t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   return t;
 }
@@ -134,12 +148,13 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
   for (const list of rows.values()) {
     const one = columns[list[0]].m;
     one.geometry.computeBoundingBox();
-    const g = one.geometry.clone();
-    g.setAttribute("strip", new THREE.InstancedBufferAttribute(new Float32Array(list), 1));
-    const im = new THREE.InstancedMesh(g, columnMaterial(one.material as THREE.MeshStandardMaterial, strips, columns.length, one.geometry.boundingBox!.max.y), list.length);
-    list.forEach((i, k) => im.setMatrixAt(k, columns[i].m.matrixWorld));
-    im.receiveShadow = true;
-    scene.add(im);
+    const mat = columnMaterial(one.material as THREE.MeshStandardMaterial, strips, columns.length, one.geometry.boundingBox!.max.y), plain = one.geometry.userData.plain as THREE.BufferGeometry;
+    for (const some of sortPlaces(list.map((i) => columns[i].m.matrixWorld), 30)) for (const [shape, from, to] of [[one.geometry, 0, 36], [plain, 36, Infinity]] as const) {
+      const g = sameShape(shape); g.setAttribute("strip", new THREE.InstancedBufferAttribute(new Float32Array(some.map((k) => list[k])), 1));
+      const im = new THREE.InstancedMesh(g, mat, some.length);
+      some.forEach((k, n) => im.setMatrixAt(n, columns[list[k]].m.matrixWorld));
+      im.receiveShadow = true; im.name = "columns"; scene.add(im); between(im, from, to, "trees");
+    }
     // the shadow comes from a slimmer stand-in, so the fine flutes are not speckled by their own shadow
     const slim = new THREE.InstancedMesh(one.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), list.length), m4 = new THREE.Matrix4();
     list.forEach((i, k) => slim.setMatrixAt(k, m4.copy(columns[i].m.matrixWorld).scale(new THREE.Vector3(0.5, 1, 0.5))));
@@ -147,22 +162,28 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
     scene.add(slim); shadowOnly.push(slim);
     for (const i of list) columns[i].m.removeFromParent();
   }
-  await Promise.all(AREAS.map(async (area) => {
-    const pieces = all.filter((a) => a.area === area && !a.m.userData.column && matOf(a.m).type === "MeshStandardMaterial");
-    const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`baked-${area}`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
-    if (!got) return; // keep the pieces built in code
-    const [map, meshes] = got, swapped = new Set<string>();
-    map.channel = 1;
-    for (const [name, geo] of meshes) {
-      const src = pieces.find((p) => name.includes(`_${matOf(p.m).name}_`))?.m.material as THREE.MeshStandardMaterial | undefined;
-      if (!src) { console.warn("Ouranos: no material for", name); continue; }
-      swapped.add(src.name);
-      // glass and gilding are all reflection, so they keep mirroring the sky
-      const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE));
-      m.castShadow = m.receiveShadow = true;
-      scene.add(m);
-    }
-    for (const p of pieces) if (swapped.has(matOf(p.m).name)) p.m.removeFromParent();
-      else console.warn("Ouranos: kept unbaked", area, matOf(p.m).name); // better plainly lit than missing
-  }));
+  await Promise.all(AREAS.map((area) => swapArea(scene, all, area, small, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE)));
+}
+/** Put one area's baked pieces in place of those built in code. They go where the code-built ones hung. */
+async function swapArea(scene: THREE.Object3D, all: ReturnType<typeof bakeable>, area: string, small: boolean, room?: string, eye?: string) {
+  const pieces = all.filter((a) => a.area === area && !a.m.userData.column && matOf(a.m).type === "MeshStandardMaterial");
+  const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`baked-${area}`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
+  if (!got) return; // keep the pieces built in code
+  const [map, meshes] = got, swapped = new Set<string>();
+  map.channel = 1;
+  for (const [name, geo] of meshes) {
+    const src = pieces.find((p) => name.includes(`_${matOf(p.m).name}_`))?.m.material as THREE.MeshStandardMaterial | undefined;
+    if (!src) { console.warn("Ouranos: no material for", name); continue; }
+    swapped.add(src.name);
+    // glass and gilding are all reflection, so they keep mirroring the sky
+    const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, room, eye));
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+  }
+  for (const p of pieces) if (swapped.has(matOf(p.m).name)) p.m.removeFromParent();
+    else console.warn("Ouranos: kept unbaked", area, matOf(p.m).name); // better plainly lit than missing
+}
+/** The same for one building of the second land, which comes later. `parent` lets a room be hidden when nobody is near. */
+export async function bakeLater(scene: THREE.Scene, parent: THREE.Object3D, area: string, small: boolean, room?: string, eye?: string) {
+  await swapArea(parent, bakeable(scene).filter((a) => a.area === area), area, small, room, eye);
 }

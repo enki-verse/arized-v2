@@ -22,6 +22,6 @@ npm run build
 
 ## Pages
 
-`/`, `/artworks`, `/artworks/<id>` (one per work), `/exhibitions`, `/exhibitions/<id>`, `/worlds`, `/philosophy`, `/process`, `/about`, `/artist`, `/cv`, `/contact`, `/selection` (paintings a visitor has collected, kept in their browser, to save as a PDF), `/auction` (Imagined Worlds archive), `/magicians-castle/` (static export).
+`/`, `/artworks`, `/artworks/<id>` (one per work), `/exhibitions`, `/exhibitions/<id>`, `/worlds`, `/philosophy`, `/process`, `/about`, `/artist`, `/cv`, `/contact`, `/selection` (paintings a visitor has collected, kept in their browser, to save as a PDF), `/auction` (Imagined Worlds archive), `/magicians-castle` and `/magicians-castle/<chapter>` (the book; its chapters are listed in `src/lib/book.ts`).
 
 Text pages are kept as HTML fragments in `src/content-html/`, extracted from the original site.

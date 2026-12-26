@@ -23,7 +23,7 @@ def fill(x, mask):
     i = distance_transform_edt(~mask, return_distances=False, return_indices=True); return x[i[0], i[1]]
 srgb = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-8) ** (1 / 2.4) - .055)
 
-for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground"):
+for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "benches", "house", "wings", "great", "library", "study", "far-ground"):
     f = f"{DIR}/{area}_sun.npy"
     if not os.path.exists(f): continue
     sky, sun = np.load(f"{DIR}/{area}_sky.npy"), np.load(f)
@@ -35,7 +35,7 @@ for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground"):
     v = srgb(np.clip(x / RANGE, 0, 1)) * 255 + np.random.default_rng(1).uniform(-.5, .5, x.shape[:2])[..., None]
     im = Image.fromarray(np.clip(v + .5, 0, 255).astype(np.uint8))
     im.save(f"{PUB}/light/{area}.webp", quality=88, method=6)
-    if area != "ground": im.resize((im.width // 2,) * 2, Image.BOX).save(f"{PUB}/light/{area}-s.webp", quality=88, method=6)
+    im.resize((im.width // 2,) * 2, Image.BOX).save(f"{PUB}/light/{area}-s.webp", quality=88, method=6)
     print(area, "mean light", x[mask].mean(0).round(2), "brightest", np.percentile(x[mask], 99.5).round(2), os.path.getsize(f"{PUB}/light/{area}.webp") // 1024, "KB")
 if os.path.exists(f"{DIR}/columns_sun.npy"):
     # each column's light becomes a small strip: angle across, height upward; strips are stacked in one picture

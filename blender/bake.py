@@ -5,7 +5,7 @@ calculates two kinds of light on every surface with Cycles: light from the open 
 sunlight bounced off everything around it. Direct sun is left out: the website draws that live.
 
   python bake.py court [size] [samples] [folder, default /tmp/bake]
-      areas: court rotunda hall-e hall-w outer ground columns
+      areas: court rotunda hall-e hall-w outer ground columns, and on the second land benches house wings great library study far-ground
   python bake_pack.py          mixes the two lights and writes public/light and public/models/baked-*.glb
 """
 import bpy, bmesh, sys, os, json, math, time
@@ -17,14 +17,18 @@ SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
 SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 DIR = sys.argv[4] if len(sys.argv) > 4 else "/tmp/bake"
 HERE = os.path.dirname(os.path.abspath(__file__))
-GROUND_SPAN = 272
+GROUND = {"ground": (0, 0, 272), "far-ground": (-42, -130, 352)}       # x and z of the middle, and the width, as in src/scripts/ouranos/baked.ts
+HOME, FAR = ("court", "rotunda", "hall-e", "hall-w", "outer"), ("benches", "house", "wings", "great", "library", "study")
 SUN_DIR = Vector((-0.55, -0.52, 0.66)).normalized()       # the website's sun, in Blender's axes
 ALBEDO = {"marble": (.78, .72, .62), "stone": (.55, .45, .32), "wall": (.83, .80, .74), "plaster": (.80, .74, .65), "gold": (.65, .38, .06),
           "roof": (.42, .16, .07), "slabs": (.52, .42, .30), "hallfloor": (.36, .20, .10), "paintred": (.32, .07, .04), "paintgreen": (.09, .16, .11), "paintblue": (.045, .10, .19), "paintochre": (.48, .25, .065), "paintrose": (.55, .25, .15), "frieze": (.74, .68, .56),
           "coffer": (.70, .64, .52), "inlay": (.68, .60, .48), "glass": (.02, .02, .03),
-          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30)}
-EMIT = {"skylight": (11.0, 11.0, 11.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
-BEVEL = {"marble", "stone", "wall", "plaster", "paintred", "paintgreen", "paintblue", "paintochre", "paintrose", "frieze", "slabs", "whitewash", "blue"}
+          "whitewash": (.86, .84, .79), "lining": (.72, .76, .80), "blue": (.08, .17, .27), "dark": (.03, .03, .05), "tiles": (.62, .58, .50), "stars": (.06, .14, .30),
+          "dusk": (.36, .24, .37), "bronze": (.06, .13, .15), "niche": (.3, .22, .2), "timber": (.30, .20, .12), "slate": (.028, .037, .032), "teal": (.048, .127, .162), "plum": (.15, .10, .19), "coral": (.48, .21, .15), "violet": (.13, .067, .19), "rosestone": (.46, .13, .08), "roomstone": (.48, .35, .25), "oak": (.36, .13, .03), "walnut": (.11, .035, .015),
+          "brass": (.55, .33, .07), "vault": (.09, .03, .09), "starfloor": (.11, .075, .09), "rosecloth": (.33, .05, .035), "quilt": (.42, .11, .03), "sofabase": (.05, .035, .1), "rug": (.2, .22, .05), "shade": (.05, .3, .18)}
+EMIT = {"skylight": (11.0, 11.0, 11.0), "oculus": (62.0, 62.0, 66.0), "lamp": (46.0, 30.0, 15.0), "glow": (6.5, 6.2, 5.8)}       # brighter than the eye sees them, so the rooms feel day-lit
+EMIT.update({"pane7": (5.6, 4.6, 1.3), "pane6": (4.6, 3.5, .8), "pane5": (3.5, 2.2, .4), "pane4": (2.7, 1.2, .23), "pane3": (2.3, .65, .2), "pane2": (2.0, .38, .17), "pane1": (1.6, .2, .2)})   # the library's windows, from yellow round to red
+BEVEL = {"marble", "stone", "wall", "plaster", "paintred", "paintgreen", "paintblue", "paintochre", "paintrose", "frieze", "slabs", "whitewash", "blue", "rosestone", "roomstone", "oak", "walnut"}
 t0 = time.time()
 say = lambda *a: print(f"[{time.time() - t0:5.0f}s]", *a, flush=True)
 
@@ -95,6 +99,8 @@ def stand(src, wanted, mats_, kind):
         M = C @ Matrix([el[i::4] for i in range(4)]) @ C.inverted()
         for me in ms: i = bpy.data.objects.new(kind, me); i.matrix_world = M; sc.collection.objects.link(i)
 for k in ("olive", "fig", "laurel", "pine"): stand(f"{DIR}/scan-{k}.glb", ["leaves1", "bark1"], [leaf, bark], k)
+if planted.get("willow"): stand(f"{DIR}/scan-willow.glb", ["leaves1", "bark1"], [leaf, bark], "willow")
+if planted.get("violet"): stand(f"{DIR}/scan-blossom.glb", ["leaves1", "bark1"], [material("petal", (.36, .22, .55), through=.35), bark], "violet")
 stand(f"{DIR}/scan-rocks.glb", ["r1"], [rock], "rock")
 
 # ---- light: a bright cloudy sky all around (the island floats among clouds) and a warm sun
@@ -111,7 +117,7 @@ sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 4; sc.cycles.transparent_
 sc.render.bake.margin = 6
 
 for ar, lst in groups.items():
-    if ar in ("court", "rotunda", "hall-e", "hall-w", "outer"):
+    if (ar == area and ar != "columns") or (ar in HOME and area not in FAR):                    # what stands on the other land only casts its shade, and can stay as it is
         for _, o, mat in lst: soften(o, mat)
 say("scene ready,", len(bpy.data.objects), "objects")
 
@@ -145,12 +151,12 @@ if area == "columns":
         np.save(f"{DIR}/columns_{tag}.npy", np.concatenate(res)); say(tag, sum(map(len, res)), "points")
     two_lights(run); sys.exit()
 
-if area == "ground":
-    ob = groups["ground"][0][1]; me = ob.data; me.transform(ob.matrix_world); ob.parent = None; ob.matrix_world = Matrix()
+if area in GROUND:
+    cx, cz, span = GROUND[area]; ob = groups[area][0][1]; me = ob.data; me.transform(ob.matrix_world); ob.parent = None; ob.matrix_world = Matrix()
     uv = me.uv_layers.new(name="Light"); co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     vi = np.zeros(len(me.loops), int); me.loops.foreach_get("vertex_index", vi)
     # image row 0 is the top in the website, where v runs with +z, that is with Blender's -y
-    uv.data.foreach_set("uv", np.c_[co[vi, 0] / GROUND_SPAN + .5, .5 + co[vi, 1] / GROUND_SPAN].ravel())
+    uv.data.foreach_set("uv", np.c_[(co[vi, 0] - cx) / span + .5, .5 + (co[vi, 1] + cz) / span].ravel())
 else:
     only([o for _, o, _ in groups[area]]); bpy.ops.object.join(); ob = bpy.context.view_layer.objects.active; ob.name = area
     mod = ob.modifiers.new("wn", "WEIGHTED_NORMAL"); mod.keep_sharp = True; mod.weight = 60; bpy.ops.object.modifier_apply(modifier="wn")
@@ -186,7 +192,7 @@ def run(tag):
     px = np.zeros(SIZE * SIZE * 4, np.float32); img.pixels.foreach_get(px); np.save(f"{DIR}/{area}_{tag}.npy", px.reshape(SIZE, SIZE, 4)[::-1])
 two_lights(run)
 
-if area != "ground":
+if area not in GROUND:
     me.uv_layers.active = me.uv_layers[0]; me.uv_layers[0].active_render = True
     only([ob]); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.separate(type="MATERIAL"); bpy.ops.object.mode_set(mode="OBJECT")
     parts = list(bpy.context.selected_objects)

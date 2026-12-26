@@ -4,7 +4,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ "$(curl -s -o /dev/null -w '%{http_code}' -m 5 localhost:4321/gallery)" != "200" ]; then
   cd "$HERE/.." && (npx astro dev stop >/dev/null 2>&1; true); (nohup npx astro dev --port 4321 > /tmp/astro-dev.log 2>&1 &); sleep 10
 fi
-cd "$HERE" && mkdir -p /tmp/o && rm -f /tmp/o/o-*; timeout 600 node ouranos.mjs http://localhost:4321 /tmp/o "$1" ${2:-1440x900} 2>&1 | grep -v "GPU stall" | grep -iA5 "error\|exception" | head -12
+cd "$HERE" && mkdir -p /tmp/o && rm -f /tmp/o/o-*; timeout 580 node ouranos.mjs http://localhost:4321 /tmp/o "$1" ${2:-1440x900} 2>&1 | grep -v "GPU stall" | grep -iA5 "error\|exception" | head -12
 cd /tmp/o && python3 -c "
 from PIL import Image
 import glob

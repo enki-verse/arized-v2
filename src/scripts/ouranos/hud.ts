@@ -2,7 +2,7 @@
 export type Place = { name: string; x: number; z: number; look: [number, number]; at?: [number, number] };
 export type Settings = { calm: boolean; speed: number; quality: "auto" | "light" | "best"; sound: boolean };
 /** What the map picture covers: its middle and its width in metres (see `map` in the test view). */
-export const MAP = { x: -11, z: -13, span: 236 };
+export const MAP = { x: -42, z: -92, span: 350 };
 
 const KEY = "ouranos-settings";
 export function loadSettings(): Settings {
@@ -14,12 +14,13 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 export function makeHud(o: { settings: Settings; places: Place[]; where: () => { x: number; z: number; yaw: number }; goTo: (p: Place) => void; onOpen: () => void; onClose: () => void; changed: (s: Settings) => void }) {
   const panel = $("map"), art = $("mapArt"), you = $("mapYou"), veil = $("veil"), s = o.settings;
   const pct = (x: number, z: number) => [50 + ((x - MAP.x) / MAP.span) * 100, 50 + ((z - MAP.z) / MAP.span) * 100];
-  for (const p of o.places) {
+  const add = (more: Place[]) => { for (const p of more) {
     const b = document.createElement("button"), [l, t] = pct(...(p.at ?? [p.x, p.z] as [number, number]));
     b.type = "button"; b.className = "place"; b.style.left = l + "%"; b.style.top = t + "%"; b.textContent = p.name;
     b.addEventListener("click", () => { shut(); fade(() => o.goTo(p)); });
     art.append(b);
-  }
+  } };
+  add(o.places);
   /** Close the eyes for a moment while something jumps. */
   const fade = (then: () => void) => { veil.classList.add("on"); setTimeout(() => { then(); setTimeout(() => veil.classList.remove("on"), 120); }, 320); };
   const open = () => {
@@ -50,5 +51,5 @@ export function makeHud(o: { settings: Settings; places: Place[]; where: () => {
     tip.classList.toggle("show", !busy && now > shown);
     if (!busy && now > shown && tip.textContent !== steps[0].text) tip.textContent = steps[0].text;
   };
-  return { open, shut, fade, hints, tick, get shown() { return panel.classList.contains("show"); } };
+  return { open, shut, add, fade, hints, tick, get shown() { return panel.classList.contains("show"); } };
 }
