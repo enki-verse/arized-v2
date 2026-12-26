@@ -46,6 +46,10 @@ import type { Far } from "./ouranos/far";
 import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
 import { makeMason, roundEdge } from "./ouranos/mason";
+import { makeMix, makePost } from "./ouranos/desk-things";
+import { makeLetterbox, makeMirrorOfLight } from "./ouranos/letterbox";
+import type { Places, Seat } from "./ouranos/places";
+import { CLOISTER, STUDIO, THEATRE } from "./ouranos/places-map";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
 import { GREAT, HOUSE, HOUSE_SIDES, onSide } from "./ouranos/house-map";
 import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
@@ -1497,6 +1501,7 @@ function makePaving(scene: THREE.Scene) {
   const walk = (at: (u: number) => [number, number], u0: number, u1: number, half: number) => {
     const n = Math.round((2 * half) / SW), w = (2 * half) / n, du = Math.sign(u1 - u0) * 0.02;
     let [px, pz] = at(u0), run = SD / 2, row = 0, last = NaN;
+    let end = null as { x: number; z: number; h: number } | null;
     for (let u = u0; (u1 - u) * du > 0; u += du) {
       const [x, z] = at(u), [ax, az] = at(u + du);
       run += Math.hypot(x - px, z - pz); px = x; pz = z;
@@ -1510,6 +1515,13 @@ function makePaving(scene: THREE.Scene) {
         if (inCourt(sx, sz) || inHall(sx, sz, 0.4)) continue;
         lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006, rounds.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1)); // courses fan out around a bend
       }
+      end = { x, z, h };
+    }
+    // where it stops just short of a round, more courses, cut to the curve, until none of the ground shows
+    const l = end && rounds.find((c) => { const d = Math.hypot(end!.x - c.x, end!.z - c.z) - c.r; return d > -0.6 && d < 2.6; });
+    if (end && l) for (let k = 1; k < 7; k++) {
+      const x = end.x + Math.sin(end.h) * SD * k, z = end.z + Math.cos(end.h) * SD * k, cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w); let o = -half;
+      for (const c of cells) { const m = o + c / 2; o += c; const sx = x + Math.cos(end.h) * m, sz = z - Math.sin(end.h) * m; if (Math.hypot(sx - l.x, sz - l.z) > l.r - 0.7 && !inCourt(sx, sz) && !inHall(sx, sz, 0.4)) lay(sx, sz, end.h, c, SD, 0.006, true); }
     }
   };
   walk((u) => [0, u], HALL_Z + 12, 60, 1.9);
@@ -1763,7 +1775,7 @@ function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
 
 let plantUpdate: (cam: THREE.PerspectiveCamera, all?: boolean) => void = () => {};
 let growTrees: Kit["grow"] = () => {};
-let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {};
+let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {}, growCedar: Kit["cedar"] = async () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
 function makePlants(scene: THREE.Scene, fancy: boolean) {
@@ -1848,6 +1860,10 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
       trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
     };
     growWillow = async (ms) => { trees.push(await plantWillow(scene, ms, { fancy, foliage: foliageMaterial, white, bark: pineBark })); };
+    growCedar = async (ms) => {
+      const needles = foliageMaterial(white, 0.0012); needles.alphaTest = 0; needles.vertexColors = true; needles.roughness = 0.62; needles.color.setRGB(0.085, 0.145, 0.095);
+      const t = await plantScanned(scene, { model: "scan-cedar", ms, leaf: needles, bark: pineBark, radius: 6, finest: 2 }, fancy ? 24 : 8, fancy ? 75 : 26); trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer cedars missing", e));
+    };
     growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
     return async (first: number = trees.length) => { for (const t of trees.slice(0, first)) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
@@ -2596,12 +2612,12 @@ export function start(data: Shown<Work>) {
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
   addEventListener("keydown", (e) => {
-    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); } return; } // typing, not walking
+    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); post.shut(); } return; } // typing, not walking
     keys.add(e.code);
     if (spy?.on) { if (!e.repeat && /Escape|KeyE|Key[WASD]|Arrow/.test(e.code)) spy.shut(); return; }
     if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); else if (started && reader.near && !busy()) reader.open(); }
     if (!started || e.repeat) return;
-    if (e.code === "Escape") { hud.shut(); reader.shut(); }
+    if (e.code === "Escape") { hud.shut(); reader.shut(); post.shut(); mix.shut(); }
     if (reader.shown) return; // only reading
     if (e.code === "KeyM") { if (hud.shown) hud.shut(); else openMap(); }
     if (e.code === "KeyT") startTour();
@@ -2811,7 +2827,7 @@ export function start(data: Shown<Work>) {
   }
   function startTour() {
     if (tour || !started) return;
-    hud.shut(); reader.shut();
+    hud.shut(); reader.shut(); post.shut(); mix.shut(); seat = null;
     opening?.own();
     const stops = highlights.filter(standing).map((o) => o.f);
     count.add("tours");
@@ -2864,28 +2880,36 @@ export function start(data: Shown<Work>) {
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
   const hud = makeHud({
     settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
-    goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
+    goTo(p) { stroll = null; seat = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
   /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
   const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
-  const busy = () => hud.shown || reader.shown || !!spy?.on;
+  const busy = () => hud.shown || reader.shown || post.shown || mix.shown || !!spy?.on;
   const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  const halt = () => { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); };
+  let made: Places | null = null, seat: Seat | null = null;
+  const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
+  /** Get up from a bench, a step in front of it. */
+  const rise = () => { if (!seat) return; pos.x += Math.sin(seat.look) * 0.75; pos.z += Math.cos(seat.look) * 0.75; seat = null; };
   /** Things that can be done rather than read. */
   const deeds: Readable[] = [];
-  let frame: ReturnType<typeof makeFrame> | null = null;
+  let frame: ReturnType<typeof makeFrame> | null = null, tools!: Kit, letterbox: ReturnType<typeof makeLetterbox> | null = null, mirror: ReturnType<typeof makeMirrorOfLight> | null = null;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
     const { makeFar } = await import("./ouranos/far");
-    const kit: Kit = {
+    const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     };
+    { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
+    mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);
     const views = document.getElementById("views")!.dataset, picture = makeFrame(scene, kit, views.frame!);
     const land = await makeFar(kit, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    if (!shotMode) await rest(400); // the land's shapes are on the graphics chip now: let go of ours before the paths are worked out
     const castle = makeCastle(scene, land.scope.lens, asset("/models/floating-castle.webp"), views.castle!); frame = picture;
     spy = makeSpyglass({ camera, lens: land.scope.lens, castle, aim: land.scope.aim, calm: () => settings.calm, found: () => {}, onOpen() { land.scope.hide(true); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose() { land.scope.hide(false); lock(); } });
     deeds.push({ kind: "deed", say: "Look through the telescope", act: () => spy?.open(), x: TELESCOPE.x, z: TELESCOPE.z, y: land.scope.lens.y, near: 1.9 });
@@ -2899,6 +2923,12 @@ export function start(data: Shown<Work>) {
     renderer.shadowMap.needsUpdate = true;
     onFar();
   })().finally(() => { settleDown(4000); settleDown(15000); }).catch((e) => console.error("Ouranos: the second land is missing", e));
+  /* the other pages of the website as places, once everybody is well inside: they are small, and can wait */
+  const placesUp = farUp.then(async () => {
+    if (!far) return; if (!shotMode) await rest(1200); const { makePlaces } = await import("./ouranos/places");
+    made = await makePlaces(scene, tools, JSON.parse(document.getElementById("places")!.textContent!), { sit(s) { stroll = null; seat = s; turnTo = s.look + Math.PI; }, seated: () => !!seat, mix() { halt(); mix.open(); }, play(what) { sound.play(what); sound.click(); } }, { baked: !params.has("raw") });
+    mirror?.look(fancy ? 256 : 96); settleDown(2500);
+  }).catch((e) => console.error("Ouranos: the places are missing", e));
   /** The second land has arrived: put it on the map. */
   function onFar() {
     hud.add([
@@ -2906,7 +2936,8 @@ export function start(data: Shown<Work>) {
       { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-150, -76] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
       { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5, dot: true },
       { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3, dot: true },
-      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 31.6, z: -177.4, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], at: [24, -64], find: 2.2, dot: true },
+      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 31.6, z: -177.4, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Cloister of years", x: 88.2, z: -146.4, look: [CLOISTER.x, CLOISTER.z], at: [CLOISTER.x, CLOISTER.z], find: 11 }, { name: "Studio", x: -137.6, z: -141.8, look: [STUDIO.x, STUDIO.z], at: [STUDIO.x, STUDIO.z], find: 5 }, { name: "Sky theatre", x: THEATRE.x - 9.4, z: THEATRE.z - 1, look: [THEATRE.x, THEATRE.z], at: [THEATRE.x, THEATRE.z], find: 9 }, { name: "Letterbox", x: LOOKOUTS[0].x + 0.9, z: LOOKOUTS[0].z + 1.9, look: [LOOKOUTS[0].x + 1.3, LOOKOUTS[0].z + 3.55], find: 2.6, dot: true },
+      { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], at: [24, -64], find: 2.2, dot: true },
       ...["Shelter by the maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond"].map((name, i): Place => { const o = OUTSIDE[i]; return { name, x: o.x + Math.sin(o.turn) * 2.6, z: o.z + Math.cos(o.turn) * 2.6, look: [o.x, o.z], at: [o.x, o.z], find: 4.5, dot: true }; }),
     ]);
   }
@@ -3014,8 +3045,10 @@ export function start(data: Shown<Work>) {
         f = Math.cos(turn) * go; s = -Math.sin(turn) * go;
       }
     }
+    if (seat && (f || s || stroll)) rise();
     if (turnTo !== null) { const d = Math.atan2(Math.sin(turnTo - yaw), Math.cos(turnTo - yaw)); yaw += d * (1 - Math.exp(-dt * 2.5)); if (Math.abs(d) < 0.02 || stroll || f || s) turnTo = null; }
     marker.visible = !!stroll && !stroll.quiet;
+    if (seat) { const k = 1 - Math.exp(-dt * 4); pos.x += (seat.x - pos.x) * k; pos.z += (seat.z - pos.z) * k; pos.y += (seat.y - pos.y) * k; return; }
     const l = Math.hypot(f, s);
     if (l > 1) { f /= l; s /= l; }
     const speed = run ? 8 : 4;
@@ -3056,6 +3089,7 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
+    made?.update(t, dt, camera.position); letterbox?.update(dt); mirror?.update(t, camera.position);
     far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
@@ -3075,7 +3109,7 @@ export function start(data: Shown<Work>) {
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_IN - 1, HALL_IN + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) || made?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, still: made?.still, radio: made?.near(x, z), clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
@@ -3085,7 +3119,8 @@ export function start(data: Shown<Work>) {
     if (started && far && !near.away) hud.visit(camera.position.x, camera.position.z);
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
-    const read = far && [...deeds, ...far.readables].find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
+    const from = (b: Readable) => Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) - 0.12 * Math.hypot(b.x - camera.position.x, b.z - camera.position.z); // of several, the one looked at
+    const read = seat ? null : [...deeds, ...(far?.readables ?? []), ...(made?.readables ?? [])].sort((a, b) => from(b) - from(a)).find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
     reader.offer(read ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
@@ -3097,7 +3132,8 @@ export function start(data: Shown<Work>) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
       get far() { return far; }, get spy() { return spy; }, get frame() { return frame; },
-      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, ...texWaits]),
+      get made() { return made; }, get seat() { return seat; }, get mirror() { return mirror; }, post, mix, sit(s: Seat | null) { seat = s; if (s) pos.set(s.x, s.y, s.z); }, reader,
+      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, placesUp, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
       walk(x: number, z: number, tx: number, tz: number, secs = 60) {
@@ -3183,7 +3219,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); made?.update(o.t ?? 40, 0, camera.position); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },

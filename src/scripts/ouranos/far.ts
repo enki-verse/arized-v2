@@ -18,6 +18,7 @@ import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, 
 import { makeHouse } from "./house";
 import { EYE, fromWing, offWing, WING } from "./house-map";
 import type { HouseRoom } from "./house-room";
+import { CEDARS, CLOISTER, outOf, underfoot, offPlaces } from "./places-map";
 import type { Kit } from "./kit";
 import { makeLibrary } from "./library";
 import { makeJetty, makePond } from "./pond";
@@ -130,9 +131,9 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z)),
     floor: farFloor,
     /** Paved, for the sound of steps. */
-    paved: (x: number, z: number) => offStone(x, z) < 0 && !hung.over(x, z),
+    paved: (x: number, z: number) => (offStone(x, z) < 0 && !hung.over(x, z)) || underfoot(x, z) === "stone",
     /** On planks. */
-    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z),
+    planks: (x: number, z: number) => hung.over(x, z) || onJetty(x, z) || underfoot(x, z) === "wood",
     /** How far a swinging bridge carries whoever stands on it, and how it leans. */
     sway: hung.sway,
     homes: wild.homes, glade: GLADE, blossoming: (x: number, z: number) => country("blossom", x, z),
@@ -305,15 +306,16 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   for (const e of [-1, 1]) for (const d of [3.4, 5.2]) { const x = LIBRARY.x + e * d, z = LIBRARY.z + LIBRARY.out + 1.6; put(laurel, x, z, 0.75 + rnd() * 0.15); kit.circs.push({ x, z, r: 0.6 }); }
   // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
   for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
-  makeRoom({ olive, fig, pine, violet }, { olive: 1.9, fig: 1.6, pine: 2.6, violet: 2.6 }, 1.0);
+  const cedar = CEDARS.map(([u, v, s, turn]) => { const [x, z] = outOf(CLOISTER, u, v); kit.circs.push({ x, z, r: 0.75 * s }); return new THREE.Matrix4().compose(new THREE.Vector3(x, foot(x, z, 0.6) - 0.02, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn), new THREE.Vector3(s, s, s)); }); kit.planted.cedar = cedar;
+  makeRoom({ olive, fig, pine, violet }, { olive: 1.9, fig: 1.6, pine: 2.6, violet: 2.6 }, 1.0, 2);
   for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
   const willow = [new THREE.Matrix4().compose(new THREE.Vector3(WILLOW.x, foot(WILLOW.x, WILLOW.z, 0.8) + 0.05, WILLOW.z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, WILLOW.turn), new THREE.Vector3(WILLOW.s, WILLOW.s, WILLOW.s))];
   kit.circs.push({ x: WILLOW.x, z: WILLOW.z, r: 0.75 }); kit.planted.willow = willow;
-  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
+  kit.grow({ olive, fig, pine, laurel }); return kit.blossom(violet).then(() => kit.willow(willow)).then(() => kit.cedar(cedar)).catch((e) => console.warn("Ouranos: trees missing on the second land", e));
 }
 /** Take out what stands closer to the garden, or to one of its paths, than it may. */
-function makeRoom<K extends string>(all: Record<K, THREE.Matrix4[]>, need: Record<K, number>, path: number) {
-  for (const k in all) for (let i = all[k].length - 1; i >= 0; i--) { const [x, z] = [all[k][i].elements[12], all[k][i].elements[14]]; if (taken(x, z) < need[k] || offPath(x, z) < path) { all[k].splice(i, 1); FELLED.push([x, z]); } }
+function makeRoom<K extends string>(all: Record<K, THREE.Matrix4[]>, need: Record<K, number>, path: number, crown = 0) {
+  for (const k in all) for (let i = all[k].length - 1; i >= 0; i--) { const [x, z] = [all[k][i].elements[12], all[k][i].elements[14]]; if (taken(x, z) < need[k] || offPath(x, z) < path || offPlaces(x, z) < need[k] + crown) { all[k].splice(i, 1); FELLED.push([x, z]); } }
 }
 async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: () => number, solid: (x: number, z: number, pad: number) => boolean) {
   const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [], offPath = offOldPath();

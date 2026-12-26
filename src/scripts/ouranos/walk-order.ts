@@ -3,7 +3,7 @@
  * when paintings move or a hall changes length. Always clockwise: facing a painting, Next is the one to its right.
  * A hall is one loop: in along the wall on the left as far as the terrace, and back along the other wall to the door.
  * On the second land the walk goes from the long bridge round by the west, through the shelters and the pavilion, to the house on the hill,
- * and past the pond to Vatel's library.
+ * and past the pond and the cloister to Vatel's library.
  */
 import { HOUSE } from "./house-map";
 
@@ -21,7 +21,7 @@ const round = (x: number, z: number) => (TURN - Math.atan2(x, z)) % TURN; // clo
 
 export function walkOrder<T extends { at: Spot }>(hung: T[], halls: Halls): T[] {
   const place = ({ x, y, z }: Spot): number[] => {
-    const out = openAt({ x, y, z }, halls.open); if (out >= 0) return out === 4 ? [6, 0, 0] : [4, WEST.indexOf(out), 0];
+    const out = openAt({ x, y, z }, halls.open); if (out >= 0) return out >= 9 ? [6, 1, out] : out === 4 ? [6, 0, 0] : [4, WEST.indexOf(out), 0];
     if (inHouseAt({ x, y, z })) return [5, 100 * ((round(x - halls.house.x, z - halls.house.z) + halls.house.turn) % TURN), -y];
     if (acrossAt({ x, y, z })) return [7, Math.round(round(x - halls.library.x, z - halls.library.z) * 100), -y];
     const deep = Math.abs(x) - halls.x, across = (z - halls.z) * Math.sign(x); // negative on the left, walking in
@@ -38,7 +38,7 @@ const ROOM = 7.625; // from one arch of a hall to the next
 /**
  * The guided tour: a few of those paintings, in the same order, spread evenly so the walk never skips far or turns back.
  * One from each side of every hall room, every third in the rotunda, the chapel, half of the great room, and one on each wall of the library,
- * and out in the open the two that lie on the way; the others are for those who explore.
+ * and out in the open the two that lie on the way and one in the cloister; the others are for those who explore.
  * `facing` is the way a painting looks; those only seen by turning round on the way are left to visitors on their own.
  */
 export function tourStops<T extends { at: Spot; facing: Spot }>(order: T[], halls: Halls, better: (a: T, b: T) => number): T[] {
@@ -47,8 +47,8 @@ export function tourStops<T extends { at: Spot; facing: Spot }>(order: T[], hall
   for (const o of order) {
     const { x, z } = o.at, deep = Math.abs(x) - halls.x, across = (z - halls.z) * Math.sign(x);
     let key: string; const out = openAt(o.at, halls.open);
-    if (out >= 0 && out !== 2 && out !== 4) continue;
-    if (out >= 0) key = `open ${out}`;
+    if (out >= 0 && out !== 2 && out !== 4 && out < 9) continue;
+    if (out >= 0) key = out >= 9 ? "cloister" : `open ${out}`;
     else if (inHouseAt(o.at)) key = `house ${Math.floor(great++ / 2)}`;
     else if (acrossAt(o.at)) key = `library ${Math.floor(round(x - halls.library.x, z - halls.library.z) / (TURN / 4))}`;
     else if (deep < -1 || Math.abs(across) > halls.w / 2 + 0.1) key = z < CHAPEL_Z ? "chapel" : `rotunda ${Math.floor(nth++ / 3)}`;

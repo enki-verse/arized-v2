@@ -37,6 +37,8 @@ export type Kit = {
   blossom: (ms: THREE.Matrix4[]) => Promise<void>;
   /** Plant the weeping willow by the pond. */
   willow: (ms: THREE.Matrix4[]) => Promise<void>;
+  /** Plant the cedars of the cloister. */
+  cedar: (ms: THREE.Matrix4[]) => Promise<void>;
   /** Make small plants sway in the wind: how far, at what height. */
   sway: (m: THREE.MeshStandardMaterial, amount: number, height: number) => THREE.MeshStandardMaterial;
   /** Whether the visitor asked for less movement. */

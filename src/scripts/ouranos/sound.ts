@@ -5,7 +5,7 @@
  */
 /** Falling water on the second land: how loud, and the note of its pond if it has one. */
 export type Fall = { x: number; z: number; gain: number; hz?: number };
-export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood"; /** The small birds about, and whether one is watching. */ birds?: { songs: { x: number; z: number; near: number }[]; quiet: boolean }; /** Metres to a clock. */ clock?: number };
+export type Ears = { x: number; z: number; yaw: number; indoors: number; height: number; ground: "grass" | "stone" | "wood"; /** The small birds about, and whether one is watching. */ birds?: { songs: { x: number; z: number; near: number }[]; quiet: boolean }; /** Metres to a clock. */ clock?: number; /** How still somebody has become who sits and listens, from 0 to 1. */ still?: number; /** How well the radio in the studio is heard. */ radio?: number };
 
 export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: Fall[] }) {
   let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode, loop: (type: BiquadFilterType, freq: number, q: number, to: AudioNode, rate?: number) => { b: BiquadFilterNode; g: GainNode };
@@ -53,11 +53,11 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
   }
   /** A small bird on a bough one could point to. */
   function song(at: { x: number; z: number; near: number }, e: Ears) {
-    const c = ac!, pan = c.createStereoPanner(), g = c.createGain(), dx = at.x - e.x, dz = at.z - e.z, me = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2)), base = 2700 + 2300 * me, many = 2 + Math.floor(me * 37) % 5; let t = c.currentTime + 0.03; const t0 = t;
+    const c = ac!, pan = c.createStereoPanner(), g = c.createGain(), dx = at.x - e.x, dz = at.z - e.z, me = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2)), base = 2700 + 2300 * me, many = 2 + Math.floor(me * 37) % 5, slow = 1 + 2.4 * (e.still ?? 0), low = 1 - 0.28 * (e.still ?? 0); let t = c.currentTime + 0.03; const t0 = t;
     pan.pan.value = Math.max(-0.85, Math.min(0.85, (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / Math.max(at.near, 2))); g.gain.value = 0.9 / (1 + (at.near / 13) ** 1.7); g.connect(pan); pan.connect(birdsGain);
     for (let i = 0; i < many; i++) { // each has a phrase of its own, and keeps to it
-      const os = c.createOscillator(), v = c.createGain(), k = Math.abs(Math.sin(i * 4.7 + me * 60)), len = 0.05 + 0.13 * k, f = base * [1, 1.125, 1.25, 1.5, 0.84][Math.floor(k * 4.99)];
-      os.frequency.setValueAtTime(f * 1.08, t); os.frequency.exponentialRampToValueAtTime(f * (0.8 + 0.35 * me), t + len); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(0.13, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0008, t + len); os.connect(v); v.connect(g); os.start(t); os.stop(t + len + 0.02); t += len + 0.03 + 0.05 * k;
+      const os = c.createOscillator(), v = c.createGain(), k = Math.abs(Math.sin(i * 4.7 + me * 60)), len = (0.05 + 0.13 * k) * slow, f = base * low * [1, 1.125, 1.25, 1.5, 0.84][Math.floor(k * 4.99)];
+      os.frequency.setValueAtTime(f * 1.08, t); os.frequency.exponentialRampToValueAtTime(f * (0.8 + 0.35 * me), t + len); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(0.13, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0008, t + len); os.connect(v); v.connect(g); os.start(t); os.stop(t + len + 0.02); t += len + (0.03 + 0.05 * k) * slow;
     }
     setTimeout(() => pan.disconnect(), (t - t0 + 1) * 1000);
   }
@@ -111,14 +111,32 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
       to(f.g.gain, d > 110 ? 0 : 0.36 * f.gain / (1 + (d / (f.hz ? 4 : 6.5)) ** 1.8), 0.3); to(f.pan.pan, Math.max(-0.75, Math.min(0.75, side * 0.75)), 0.1); to(f.tone.frequency, 2200 - Math.min(900, d * 30), 0.3);
     }
     // birds near enough to notice the visitor fall silent; the others sing on until then
-    const near = e.birds; if (near && !near.quiet && near.songs.length && (nextSong -= dt) < 0) { nextSong = 0.5 + Math.random() * 2.6; const some = near.songs.filter((s) => s.near < 45); if (some.length) song(some[Math.floor(Math.random() * some.length)], e); }
+    const near = e.birds; if (near && !near.quiet && near.songs.length && (nextSong -= dt) < 0) { nextSong = (0.5 + Math.random() * 2.6) * (1 + 1.6 * (e.still ?? 0)); const some = near.songs.filter((s) => s.near < 45); if (some.length) song(some[Math.floor(Math.random() * some.length)], e); }
     if ((nextBird -= dt) < 0) { nextBird = 3 + Math.random() * 11; if (!near?.quiet) bird(); }
+    if (radio) to(radio.g.gain, playing === "off" ? 0 : (e.radio ?? 0) * (playing === "noise" ? 0.16 : 0.5), 0.4);
+    if (radio && playing !== "off") to(radio.hush.gain, playing === "noise" ? 1 : 0, 0.3);
+    if (radio && playing === "music" && (e.radio ?? 0) > 0.02 && t > radio.next - 0.5) chord();
     if (e.clock !== undefined && e.clock < 9 && (nextTick -= dt) < 0) { nextTick += 1; if (nextTick < 0) nextTick = 1; tick(0.5 / (1 + (e.clock / 2.5) ** 1.6)); }
     walked += moved;
     if (walked > 0.95) { walked = 0; step(e); }
     if (moved < 1e-4) walked = Math.min(walked, 0.6);
   }
+  /** The radio in the studio: the hush of white noise, or slow music made on the spot. */
+  let playing: "off" | "noise" | "music" = "off", radio: { g: GainNode; hush: GainNode; keys: GainNode; next: number; at: number } | null = null;
+  const CHORDS = [[0, 7, 12, 16, 23], [-3, 4, 12, 16, 19], [-7, 5, 9, 12, 16], [-5, 2, 7, 14, 17], [-8, 4, 8, 11, 19], [-3, 4, 9, 12, 21]];
+  function wire() {
+    const c = ac!, g = c.createGain(), speaker = c.createBiquadFilter(), hush = c.createGain(), keys = c.createGain(); g.gain.value = hush.gain.value = 0; speaker.type = "lowpass"; speaker.frequency.value = 5200; speaker.connect(g); g.connect(out); g.connect(room); hush.connect(speaker); keys.connect(speaker);
+    const s = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.5; s.buffer = b; s.loop = true; s.connect(hush); s.start(); return { g, hush, keys, next: c.currentTime + 0.2, at: 0 };
+  }
+  function chord() {
+    const c = ac!, r = radio!, t = Math.max(r.next, c.currentTime + 0.05), long = 6.5, notes = CHORDS[r.at++ % CHORDS.length]; r.next = t + long;
+    const note = (semi: number, when: number, length: number, level: number, soft: number) => [1, 2.001, 3.003].forEach((k, i) => { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = 146.83 * 2 ** (semi / 12) * k; e.gain.setValueAtTime(0.0001, when); e.gain.linearRampToValueAtTime(level / (1 + i * 2.6), when + soft); e.gain.exponentialRampToValueAtTime(0.0001, when + length); o.connect(e); e.connect(r.keys); o.start(when); o.stop(when + length + 0.05); o.onended = () => e.disconnect(); });
+    notes.forEach((n) => note(n, t, long + 2.5, 0.05, 2.2)); // held softly, and over it a few single notes that are never the same twice
+    for (let i = 0, w = t + 0.4 + Math.random(); w < t + long - 0.4; i++, w += [0.55, 0.8, 1.1, 1.65][Math.floor(Math.random() * 4)]) note(notes[1 + Math.floor(Math.random() * 4)] + 12, w, 2.6, 0.075, 0.012);
+  }
   return {
+    /** Turn the radio to something. */
+    play(what: typeof playing) { playing = what; if (ac && !radio) radio = wire(); if (radio) radio.next = Math.max(radio.next, ac!.currentTime); },
     /** Browsers only allow sound after a click or tap. */
     /** A sheet of paper, turned or unfolded. */
     paper() {

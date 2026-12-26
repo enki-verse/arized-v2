@@ -10,8 +10,10 @@ export const PLACES = 15, ROOMS = 3, AHEAD = 6, BEHIND = 4, WALL_MOST = 24;
 export const LIBRARY_WALLS = [5, 3, 1, 7];
 /** Places in the great room of the house on the hill, one large painting each, counted round from the door. */
 export const HOUSE_PLACES = 6;
-/** Places out in the open: five shelters by the paths, then the four walls of the pavilion (OUTSIDE in scripts/ouranos/garden-map.ts). */
-export const OPEN_PLACES = 9;
+/** Places out in the open: five shelters by the paths, then the four walls of the pavilion, then eight small ones side by side in the cloister (OUTSIDE in scripts/ouranos/garden-map.ts). */
+export const OPEN_PLACES = 17;
+/** The first of the small ones, and how large a painting may be there. */
+export const SMALL_FROM = 9, SMALL_ROOM = { w: 0.42, h: 0.62 };
 
 type Wall<T> = { room: number; side: 1 | -1; group: boolean; set: T[] };
 type Hall<T> = { ahead: (T | null)[]; behind: (T | null)[]; walls: Wall<T>[] };
@@ -88,8 +90,8 @@ export function toHouse<T extends { id: string; w: number; h: number }>(rotunda:
   return house;
 }
 
-/** The two families that went out of doors, in the order of their places: the wanderers in the shelters, the works from Nyseion in the pavilion. */
-export const OUTDOORS = ["wanderer-in-the-ouranous-gardens", "wanderer", "red-wanderer", "wanderer-in-the-mist", "wanderer-in-arcadia", "nyseion-1", "nyseion-2", "nyseion-3", "improv-dance-on-nyseion-76-x-61cm"];
+/** The three families that went out of doors, in the order of their places: the wanderers in the shelters, the works from Nyseion in the pavilion, the dreamers in the cloister. */
+export const OUTDOORS = ["wanderer-in-the-ouranous-gardens", "wanderer", "red-wanderer", "wanderer-in-the-mist", "wanderer-in-arcadia", "nyseion-1", "nyseion-2", "nyseion-3", "improv-dance-on-nyseion-76-x-61cm", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `dreamer-${n}`)];
 /**
  * Paintings for the places in the open, taken from where they hung before those were there. A place for one painting that is left empty
  * gets the largest that fits it from the fullest side wall. `metre`: what a metre is in the sizes given.

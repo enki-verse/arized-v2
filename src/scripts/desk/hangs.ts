@@ -1,7 +1,7 @@
 /** Exhibitions in Ouranos: arrange paintings on its walls, walk through the draft, and choose when it opens. */
 import { all, complete, showing, type Kept, type PlanIds } from "../../../netlify/shared/hang";
 import { stateOf } from "../../../netlify/shared/site";
-import { AHEAD, BEHIND, fits, hangWall, HOUSE_PLACES, LIBRARY_WALLS, mid, OPEN_PLACES, PLACES, ROOM, ROOMS, WALL_MOST, type Spot } from "../../lib/wall";
+import { AHEAD, BEHIND, fits, hangWall, HOUSE_PLACES, LIBRARY_WALLS, mid, OPEN_PLACES, PLACES, ROOM, ROOMS, SMALL_FROM, SMALL_ROOM, WALL_MOST, type Spot } from "../../lib/wall";
 import { parseSize } from "../../lib/picture";
 import { $, built, button, choose, desk, el, field, move, pic, say, send, twice, work } from "./ui";
 
@@ -59,7 +59,7 @@ function walls(p: PlanIds, at: string): Wall[] {
   if (at === "rotunda") return p.rotunda.map((_, i) => ({ name: i === 0 ? "1, beside the door" : i === PLACES - 1 ? `${PLACES}, beside the door` : i === 7 ? "8, facing the door" : String(i + 1), get: () => [p.rotunda[i]], set: (v) => { p.rotunda[i] = v[0] ?? null; }, room: ROOM.rotunda, most: 1, colour: "#e9e2d6" }));
   if (at === "chapel") return [{ name: "The one painting", get: () => [p.chapel], set: (v) => { p.chapel = v[0] ?? null; }, room: ROOM.chapel, most: 1, colour: "#eceae4" }];
   if (at === "house") return (p.house ??= Array(HOUSE_PLACES).fill(null)).map((_, i) => ({ name: ["1, first on the right", "2, on the right", "3, facing the door", "4, facing the door", "5, on the left", "6, beside the door"][i], get: () => [p.house![i]], set: (v) => { p.house![i] = v[0] ?? null; }, room: ROOM.house, most: 1, colour: "#54727b" }));
-  if (at === "open") return (p.open ??= Array(OPEN_PLACES).fill(null)).map((_, i) => ({ name: ["Shelter by the leaf maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond", "Pavilion, 1", "Pavilion, 2", "Pavilion, 3", "Pavilion, 4"][i], get: () => [p.open![i]], set: (v) => { p.open![i] = v[0] ?? null; }, room: ROOM.open, most: 1, colour: i < 5 ? "#7199a6" : "#9a7f9c" }));
+  if (at === "open") return (p.open ??= Array(OPEN_PLACES).fill(null)).map((_, i) => ({ name: ["Shelter by the leaf maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond", "Pavilion, 1", "Pavilion, 2", "Pavilion, 3", "Pavilion, 4"][i] ?? `In the cloister, ${i - SMALL_FROM + 1} of ${OPEN_PLACES - SMALL_FROM} (small works)`, get: () => [p.open![i]], set: (v) => { p.open![i] = v[0] ?? null; }, room: i < SMALL_FROM ? ROOM.open : SMALL_ROOM, most: 1, colour: i < 5 ? "#7199a6" : "#9a7f9c" }));
   const long = (w: { group: boolean; set: string[] }, name: string, room: Wall["room"], colour: string, flip = false): Wall => ({ name, get: () => w.set, set: (v) => { w.set = v.filter((x): x is string => !!x); }, room, most: WALL_MOST, colour, flip, group: { get: () => w.group, set: (v) => { w.group = v; } } });
   if (at === "library") return p.library.map((w, i) => long(w, ["Ahead on the left, by the model of Ouranos", "Ahead on the right, over the sofa", "Behind you, right of the door as you come in", "Behind you, left of the door as you come in"][i], ROOM.library, "#8d6e5c"));
   const [k, r] = [Number(at[1]), Number(at[2])], h = p.halls[k], colour = COLOURS[HALLS[k][1][r]], single = (name: string, list: (string | null)[], i: number): Wall => ({ name, get: () => [list[i]], set: (v) => { list[i] = v[0] ?? null; }, room: ROOM.pier, most: 1, colour });

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { BRIDGES, deckY, LIBRARY, onBridge, type P2 } from "./bridges";
 import { byStream, MAZE, NEW_WALKS, onSpan, PAVILION, SHELTERS, SPAN, spanTop, inShelter, TELESCOPE, terraced } from "./garden-map";
 import { makeLand } from "./land";
+import { placed, stands } from "./places-map";
 import { GREAT, HOUSE, HOUSE_STEPS, inHouse, offWing } from "./house-map";
 export { GREAT, HOUSE, HOUSE_STEPS, inHouse };
 
@@ -74,6 +75,7 @@ export function farGround(x: number, z: number) {
   }
   h = terraced(x, z, h);
   level(MAZE.x, MAZE.z, MAZE.y, MAZE.r + 1.6, MAZE.r + 5.5); level(PAVILION.x, PAVILION.z, PAVILION.y, PAVILION.r + 0.8, PAVILION.r + 5);
+  h = placed(x, z, h);
   for (const s of SHELTERS) if (Math.abs(x - s.x) < 6 && Math.abs(z - s.z) < 6) level(s.x, s.z, s.y, 2, 4.6);
   if (Math.abs(x - POND.x) < 34 && Math.abs(z - POND.z) < 28) { const w = shore(x, z); h += (POND.y + 0.2 - h) * (1 - S(1, 14, w)); h -= 0.2 * (1 - S(0, 1.4, w)) + 0.5 * (1 - S(-3.4, 0.3, w)) + 0.2 * (1 - S(-7, -3, w)); }
   { const [o, y] = byStream(x, z); if (o < 7) { const dry = S(0.4, 3, shore(x, z)); h += (y + 0.26 - h) * (1 - S(1.6, 7, o)) * dry; h -= (0.2 * (1 - S(0.9, 1.7, o)) + 0.42 * (1 - S(0.15, 1.15, o))) * S(-2.5, 0.5, shore(x, z)); } }
@@ -177,6 +179,7 @@ function raised(x: number, z: number) {
   if (Math.abs(x - SPAN.x) < 4 && Math.abs(z - SPAN.z) < 4) { const [v, u] = onSpan(x, z); if (Math.abs(v) < SPAN.long && Math.abs(u) < SPAN.half) return Math.max(0, spanTop(v) - farGround(x, z)); }
   if (Math.abs(x - PAVILION.x) < 6 && Math.abs(z - PAVILION.z) < 6) { const u = x - PAVILION.x, v = z - PAVILION.z, c = Math.cos(PAVILION.turn), s = Math.sin(PAVILION.turn), o = octagon(u * c - v * s, u * s + v * c); return PAVILION.up * Math.min(1, Math.max(0, (PAVILION.r + 0.75 - o) / 0.5)); }
   for (let i = 0; i < SHELTERS.length; i++) { const q = SHELTERS[i]; if (Math.abs(x - q.x) > 3 || Math.abs(z - q.z) > 3) continue; const [u, v] = inShelter(i, x, z); return q.up * Math.min(1, Math.max(0, (Math.min(q.w / 2 + 0.2 - Math.abs(u), q.d / 2 + 0.2 - Math.abs(v))) / 0.25)); }
+  const place = stands(x, z); if (place) return place;
   const { n, up, from, run } = HOUSE_STEPS, r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
   if (r < 17) return houseFloor(x, z);
   if (r < 34 && offWing(x, z) < 0) return HOUSE.y + GREAT.floor - farGround(x, z);

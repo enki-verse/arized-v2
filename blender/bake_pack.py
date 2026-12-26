@@ -23,7 +23,7 @@ def fill(x, mask):
     i = distance_transform_edt(~mask, return_distances=False, return_indices=True); return x[i[0], i[1]]
 srgb = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-8) ** (1 / 2.4) - .055)
 
-for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "benches", "house", "wings", "great", "library", "study", "garden", "far-ground"):
+for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "benches", "house", "wings", "great", "library", "study", "garden", "cloister", "studio", "theatre", "far-ground"):
     f = f"{DIR}/{area}_sun.npy"
     if not os.path.exists(f): continue
     sky, sun = np.load(f"{DIR}/{area}_sky.npy"), np.load(f)
@@ -31,6 +31,7 @@ for area in ("court", "rotunda", "hall-e", "hall-w", "outer", "ground", "benches
     k = sky.shape[0] / 1024
     s1, s2 = smooth(sky[..., :3], mask, 1.3 * k), smooth(sun[..., :3], mask, 2.2 * k)
     x = fill(mix(s1, s2), mask)
+    if area == "far-ground": x = np.sqrt(x ** 2 + np.array([.13, .155, .2]) ** 2)      # the eye settles under the cedars and beside the walls: their grass stays green
     # a little grain hides the 8-bit steps in soft shade
     v = srgb(np.clip(x / RANGE, 0, 1)) * 255 + np.random.default_rng(1).uniform(-.5, .5, x.shape[:2])[..., None]
     im = Image.fromarray(np.clip(v + .5, 0, 255).astype(np.uint8))

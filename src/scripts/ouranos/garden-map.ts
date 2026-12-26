@@ -4,6 +4,7 @@
  * far-map.ts shapes the ground for them; the files that build them take their places from here.
  */
 import type { P2 } from "./bridges";
+import { CLOISTER, DREAMERS, floored, offPlaces, outOf, PLACE_WALKS } from "./places-map";
 
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const HILL = { x: -50, z: -200 }; // the house (house-map.ts)
@@ -92,10 +93,11 @@ export const inShelter = (i: number, x: number, z: number): P2 => { const s = SH
 /** Eight sides on the windy headland: four with a painting, four open. Its first open side looks towards `turn`. */
 export const PAVILION = { x: -183, z: -59, y: 3.85, r: 3.5, up: 0.32, turn: 0.785, walls: [3, 4, 5, 2] };
 
-/** Where each painting out here hangs: the middle of its wall at the height of the floor, and the way it faces. First the shelters, then the pavilion. */
+/** Where each painting out here hangs: the middle of its wall at the height of the floor, and the way it faces. First the shelters, then the pavilion and the cloister. */
 export const OUTSIDE = [
   ...SHELTERS.map((s) => { const v = -s.d / 2 + 0.265; return { x: s.x + Math.sin(s.turn) * v, z: s.z + Math.cos(s.turn) * v, y: s.y + s.up, turn: s.turn, wide: 1.9 }; }),
   ...PAVILION.walls.map((k) => { const a = PAVILION.turn + (k * Math.PI) / 4, d = PAVILION.r - 0.65; return { x: PAVILION.x + Math.sin(a) * d, z: PAVILION.z + Math.cos(a) * d, y: PAVILION.y + PAVILION.up, turn: a + Math.PI, wide: 2 }; }),
+  ...Array.from({ length: 8 }, (_, i) => { const [x, z] = outOf(CLOISTER, (i - 3.5) * 0.47, DREAMERS.z + DREAMERS.thick / 2 + 0.03); return { x, z, y: CLOISTER.y, turn: CLOISTER.turn, wide: 0.42 }; }), // eight small ones side by side in the cloister
 ];
 
 /* ---------- the rest ---------- */
@@ -109,10 +111,11 @@ export const NEW_WALKS: { pts: P2[]; half: number; stairs?: boolean }[] = [
   { pts: [[-156.8, -35], [-159.6, -35.2], [-162.2, -35.5], [-164.4, -35.4]], half: 0.8 }, // to the arch
   { pts: [[-176.6, -52.4], [-178.4, -54.2], [-180, -55.9]], half: 0.75 }, // to the pavilion
   { pts: [[17.6, -217], [18.6, -218.4], [19.2, -219.8]], half: 0.7 }, // to the telescope
+  ...PLACE_WALKS,
 ];
 /** Metres from the nearest thing built for the garden, negative inside it: nothing large may grow there. */
 export function taken(x: number, z: number) {
-  let d = Math.min(Math.hypot(x - MAZE.x, z - MAZE.z) - MAZE.r - 0.4, Math.hypot(x - ARCH.x, z - ARCH.z) - 3, Math.hypot(x - PAVILION.x, z - PAVILION.z) - PAVILION.r - 1.2, Math.hypot(x - TELESCOPE.x, z - TELESCOPE.z) - TELESCOPE.r, Math.hypot(x - STATUE.x, z - STATUE.z) - 0.8, byStream(x, z)[0] - 1.7);
+  let d = Math.min(Math.hypot(x - MAZE.x, z - MAZE.z) - MAZE.r - 0.4, Math.hypot(x - ARCH.x, z - ARCH.z) - 3, Math.hypot(x - PAVILION.x, z - PAVILION.z) - PAVILION.r - 1.2, Math.hypot(x - TELESCOPE.x, z - TELESCOPE.z) - TELESCOPE.r, Math.hypot(x - STATUE.x, z - STATUE.z) - 0.8, byStream(x, z)[0] - 1.7, offPlaces(x, z));
   for (let i = 0; i < SHELTERS.length; i++) { const [u, v] = inShelter(i, x, z); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(u) - 1.7), Math.max(0, Math.abs(v - 1) - 2.6)) || Math.max(Math.abs(u) - 1.7, Math.abs(v - 1) - 2.6)); }
   if (Math.abs(x + 68) < 26 && Math.abs(z + 158) < 30) { const [s, o] = hillAt(x, z); d = Math.min(d, Math.hypot(Math.max(0, 25 - s, s - 65), Math.max(0, -4 - o, o - 5.6)) || Math.max(25 - s, s - 65, -4 - o, o - 5.6)); }
   return d;
@@ -124,6 +127,7 @@ export function ledge(x: number, z: number) {
 }
 /** Where no blade of grass grows: under hedges and floors, in water, on the ledges between the ponds. */
 export function covered(x: number, z: number) {
+  if (floored(x, z)) return true;
   if (Math.abs(x - SPAN.x) < 4 && Math.abs(z - SPAN.z) < 4) { const [v, u] = onSpan(x, z); if (Math.abs(v) < SPAN.long + 0.1 && Math.abs(u) < SPAN.half + 0.42) return true; }
   if (Math.abs(x - MAZE.x) < 12 && Math.abs(z - MAZE.z) < 12 && (offHedge(x, z) < 0.12 || Math.hypot(x - MAZE.x, z - MAZE.z) < 1.65)) return true;
   if (byStream(x, z)[0] < 0.8 || Math.hypot(x - TELESCOPE.x, z - TELESCOPE.z) < TELESCOPE.r || Math.hypot(x - STATUE.x, z - STATUE.z) < 0.5 || Math.hypot(x - PAVILION.x, z - PAVILION.z) < PAVILION.r + 0.4) return true;
