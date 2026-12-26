@@ -63,8 +63,9 @@ function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: 
   const m = src.clone();
   if (m.side === THREE.BackSide) m.side = THREE.FrontSide; // Blender turns the dome's lining to face inward
   m.lightMap = map; m.lightMapIntensity = RANGE;
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient("irradiance = lightMapIrradiance;" + (room ? `
       if (${room}) irradiance *= ${eye};` : "")));
     if (room) {
@@ -88,8 +89,9 @@ export function roomLit(m: THREE.MeshStandardMaterial, irradiance: string) {
 /** Columns share one shape and one picture: each has a strip of light, angle across and height upward. */
 function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, count: number, height: number) {
   const m = src.clone();
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.uniforms.tStrips = { value: strips };
     sh.uniforms.uTall = { value: height };
     sh.vertexShader = "attribute float strip; varying vec4 vStrip;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vStrip = vec4(position, strip);");

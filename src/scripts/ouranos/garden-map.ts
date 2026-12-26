@@ -30,7 +30,7 @@ const onHill = (s: number, o: number): P2 => [HILL.x + DOWN.x * s + LEFT.x * o, 
 /** How far down the hill from the house, and how far to the side. */
 export const hillAt = (x: number, z: number): P2 => { const u = x - HILL.x, v = z - HILL.z; return [u * DOWN.x + v * DOWN.z, u * LEFT.x + v * LEFT.z]; };
 /** Their waters, from the top: how far down the hill (s), to which side (o), how high, and how wide. */
-export const PONDS = ([[32.6, 0.5, 19.35], [39.3, -0.6, 16.25], [46, 0.35, 13.1], [52.7, -0.45, 9.75], [59.4, 0.3, 6.35]] as const).map(([s, o, y], i) => { const [x, z] = onHill(s, o); return { x, z, y, s, o, r: 2.15 + 0.12 * i }; });
+export const PONDS = ([[32.6, 0.5, 19.35], [39.3, -0.6, 16.25], [46, 0.35, 13.1], [52.7, -0.45, 9.75], [59.4, 0.3, 5.7]] as const).map(([s, o, y], i) => { const [x, z] = onHill(s, o); return { x, z, y, s, o, r: 2.15 + 0.12 * i }; });
 /** Metres outside a pond's water, negative in it: each a little uneven. */
 export const pondEdge = (i: number, x: number, z: number) => { const p = PONDS[i], u = x - p.x, v = z - p.z, a = Math.atan2(u, v); return Math.hypot(u, v) - p.r * (1 + 0.06 * Math.sin(2 * a + i * 1.7) + 0.05 * Math.sin(3 * a + i * 2.9)); };
 /** The steps beside them. */
@@ -40,7 +40,7 @@ export const WRITINGS = PONDS.map((p) => { const [x, z] = onHill(p.s + 1.1, p.o 
 /** The slope as terraces: level round each pond, and dropping from one to the next in a couple of paces. */
 export function terraced(x: number, z: number, h: number) {
   if (Math.abs(x + 68) > 22 || Math.abs(z + 158) > 26) return h;
-  const [s, o] = hillAt(x, z), side = 1 - S(2.9, 3.65, Math.abs(o)); if (side <= 0 || s < 26 || s > 68) return h;
+  const [s, o] = hillAt(x, z), side = 1 - S(2.9 - 1.1 * S(61.6, 63, s), 3.65 + 0.5 * S(61.6, 63, s), Math.abs(o)); if (side <= 0 || s < 26 || s > 68) return h;
   const lip = 3.15, back = 6.7 - 3.15; // from a pond's middle to its lip, and on to where the next one's shelf begins
   let y = h, near = 0;
   if (s < PONDS[0].s) { near = 1 - S(PONDS[0].s - back - 1.6, PONDS[0].s - back + 0.3, s) ; y = PONDS[0].y + 0.13; y += (h - y) * near; }

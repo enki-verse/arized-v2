@@ -7,7 +7,7 @@ import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./bake
 import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
 import { makeMirror } from "./flow";
-import { byStream, covered, MAZE, offHedge, onSlabs, OUTSIDE, PAVILION, SHELTERS, STATUE, taken, TELESCOPE } from "./garden-map";
+import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, onSlabs, OUTSIDE, PAVILION, SHELTERS, STATUE, taken, TELESCOPE } from "./garden-map";
 import { makeMaze } from "./maze";
 import { makeShelters } from "./shelters";
 import { makeStream } from "./stream";
@@ -321,7 +321,8 @@ function walks(): P2[] {
   for (const b of BRIDGES) { const n = Math.ceil(b.len / 6); for (let i = 0; i <= n; i++) { const s = 0.8 + ((b.len - 1.6) * i) / n; out.push([b.a[0] + b.dx * s, b.a[1] + b.dz * s]); } }
   for (const c of CLEARINGS) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * 3.6, c.z + Math.cos(i * 1.047) * 3.6]);
   for (let i = 0; i < 24; i++) out.push([HOUSE.x + Math.sin(i * 0.2618) * (HOUSE.r + 0.9), HOUSE.z + Math.cos(i * 0.2618) * (HOUSE.r + 0.9)], [HOUSE.x + Math.sin(i * 0.2618) * 19, HOUSE.z + Math.cos(i * 0.2618) * 19]);
-  for (let u = -MAZE.r - 2; u <= MAZE.r + 2; u += 1.1) for (let v = -MAZE.r - 2; v <= MAZE.r + 2; v += 1.1) { const x = MAZE.x + u, z = MAZE.z + v, r = Math.hypot(u, v); if (r > 1.9 && r < MAZE.r + 1.7 && offHedge(x, z) > 0.55) out.push([x, z]); }
+  for (const r of [...MAZE.rings.slice(1).map((R, i) => (R + MAZE.rings[i]) / 2), MAZE.r + 1.5]) { const n = Math.ceil((6.2832 * r) / 1.1); for (let i = 0; i < n; i++) out.push(inMaze((i / n) * 6.2832, r)); }
+  for (const g of MAZE_GAPS) for (const d of [-1.3, 0, 1.3]) { const q = inMaze(g.a, MAZE.rings[g.ring] + d); if (g.ring || d >= 0) out.push(q); } for (let i = 0; i < 10; i++) out.push(inMaze(i * 0.6283 - 2.5, 1.84));
   for (let i = 0; i < 8; i++) { const a = PAVILION.turn + (i * Math.PI) / 4; out.push([PAVILION.x + Math.sin(a) * 1.5, PAVILION.z + Math.cos(a) * 1.5]); if (!PAVILION.walls.includes(i)) out.push([PAVILION.x + Math.sin(a) * 2.9, PAVILION.z + Math.cos(a) * 2.9], [PAVILION.x + Math.sin(a) * 4.6, PAVILION.z + Math.cos(a) * 4.6]); }
   SHELTERS.forEach((s, i) => { const o = OUTSIDE[i]; for (const d of [1.1, 2.1, 3.4, 4.6]) out.push([o.x + Math.sin(s.turn) * d, o.z + Math.cos(s.turn) * d]); });
   for (const c of [{ x: TELESCOPE.x, z: TELESCOPE.z, r: 0.95 }, { x: STATUE.x, z: STATUE.z, r: 1.3 }]) for (let i = 0; i < 6; i++) out.push([c.x + Math.sin(i * 1.047) * c.r, c.z + Math.cos(i * 1.047) * c.r]);

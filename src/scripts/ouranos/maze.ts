@@ -36,7 +36,10 @@ export function makeMaze(to: THREE.Object3D, kit: Kit, mirror: Mirror, shapes: M
       if (rnd() < 0.05 * l) { const c = spot(); perches.push(new THREE.Vector3(c.x, farGround(c.x, c.z) + tall + 0.06, c.z)); }
     }
     for (const [i, e] of [[0, -1], [line.length - 1, 1]]) { const d = new THREE.Vector3(-across[i].z * e, 0, across[i].x * e); for (let k = 0; k < half * 2 * tall * dense; k++) lay(line[i].clone().addScaledVector(across[i], (rnd() * 2 - 1) * half * 0.9).addScaledVector(d, 0.03), d, 0.1 + rnd() * (tall - 0.12)); }
-    for (let j = 0; j + 1 < line.length; j += 2) { const a = line[j], b = line[Math.min(line.length - 1, j + 2)]; kit.segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r: half + 0.02 }); }
+    for (let j = 0; j + 1 < line.length; j += 2) { // rounded at its ends, so those stay back from the opening
+      const last = Math.min(line.length - 1, j + 2), a = line[j].clone(), b = line[last].clone(), inset = new THREE.Vector3().subVectors(b, a).setLength(half * 0.9);
+      if (j === 0) a.add(inset); if (last === line.length - 1) b.sub(inset); kit.segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r: half + 0.02 });
+    }
   };
   MAZE.rings.forEach((R, i) => { // from one gap to the next
     const gaps = MAZE_GAPS.filter((g) => g.ring === i).map((g) => [((g.a % 6.2832) + 6.2832) % 6.2832, g.half / R]).sort((a, b) => a[0] - b[0]);
@@ -50,7 +53,7 @@ export function makeMaze(to: THREE.Object3D, kit: Kit, mirror: Mirror, shapes: M
 
   /* stone: the pool's kerb and the bowls */
   const y = farGround(MAZE.x, MAZE.z), kerb = new THREE.Mesh(new THREE.LatheGeometry([[1.22, -0.1], [1.22, 0.13], [1.25, 0.16], [1.5, 0.16], [1.55, 0.12], [1.58, -0.15]].map(([a, b]) => new THREE.Vector2(a, b)), 72), kit.mats.stone); kerb.position.set(MAZE.x, y, MAZE.z);
-  const stone = new THREE.Group(); stone.userData.area = "garden"; stone.add(kerb); kit.circs.push({ x: MAZE.x, z: MAZE.z, r: 1.5 });
+  const stone = new THREE.Group(); stone.userData.area = "garden"; stone.add(kerb); kit.circs.push({ x: MAZE.x, z: MAZE.z, r: 1.22 }); // up to the kerb, so that there is room to walk round it
   const skin = waterSkin(kit, mirror, { bed: 0.5 }), disc = (r: number, x: number, h: number, z: number, deep: number) => { const g = new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), n = g.attributes.position.count; g.setAttribute("depth", new THREE.Float32BufferAttribute(new Float32Array(n).fill(deep), 1)); g.setAttribute("run", new THREE.Float32BufferAttribute(new Float32Array(n), 1)); const m = new THREE.Mesh(g, skin); m.position.set(x, h, z); m.renderOrder = 1; all.add(m); };
   disc(1.235, MAZE.x, y + 0.085, MAZE.z, 0.55);
   const flowers: ReturnType<typeof makeFlower>[] = []; let figure: THREE.Object3D | null = null, spot = { x: 0, z: 0 };
