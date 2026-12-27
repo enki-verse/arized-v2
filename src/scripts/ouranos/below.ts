@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { bakeLater } from "./baked";
-import { CAVE, COURT, GLASSHOUSE, outOfCave } from "./below-map";
+import { CAVE, CAVE_FACE, COURT, GLASSHOUSE, outOfCave } from "./below-map";
 import { slim } from "./lean";
 import type { Kit } from "./kit";
 
@@ -23,7 +23,7 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
       await bake(home, "caverns", "true", "1.9 / sqrt(1.0 + 0.9 * dot(irradiance, vec3(0.333)))"); return c;
     } },
     { name: "glasshouse", x: GLASSHOUSE.x, z: GLASSHOUSE.z, made: null, coming: null, async make(home) {
-      const { makeGlasshouse } = await import("./glasshouse"); const g = makeGlasshouse(home, kit); await kit.rest(150); await bake(home, "glasshouse"); return g;
+      const { makeGlasshouse } = await import("./glasshouse"); const g = makeGlasshouse(home, kit, o.whole); await g.ready; await kit.rest(150); await bake(home, "glasshouse"); return g;
     } },
     { name: "courtyard", x: COURT.x, z: COURT.z, made: null, coming: null, async make(home) {
       const { makeCourtyard } = await import("./courtyard"); const c = makeCourtyard(home, kit); await kit.rest(150); await bake(home, "courtyard"); return c;
@@ -49,6 +49,9 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
     p.made = null; p.coming = null; p.home = undefined; kit.reshade();
   };
   const all = o.whole || kit.fancy ? Promise.all(places.map(fetch)) : Promise.resolve([]);
+  // until the caverns are built, their opening in the cliff shows only darkness
+  const shade = (() => { const sh = new THREE.Shape(); sh.moveTo(-2.4, -0.3); sh.lineTo(2.4, -0.3); sh.lineTo(2.4, 2.0); sh.absellipse(0, 2.0, 2.4, 1.4, 0, Math.PI, false); sh.lineTo(-2.4, -0.3);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 12), new THREE.MeshBasicMaterial({ color: 0x150f0a })), [x, z] = outOfCave(19.5, CAVE_FACE - 0.6); m.position.set(x, CAVE.low, z); m.rotation.y = Math.atan2(CAVE.n[0], CAVE.n[1]); to.add(m); return m; })();
   return {
     ready: all,
     /** How far into the evening, from 0 to 1. */
@@ -60,6 +63,7 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
         const d = Math.hypot(cam.x - p.x, cam.z - p.z);
         if (!kit.fancy && !o.whole) { if (d < FETCH) void fetch(p); else if (d > LEAVE && p.made) leave(p); }
         if (p.made && d < 60) p.made.update?.(t, dt, cam);
+        if (p.name === "caverns") shade.visible = !p.made;
       }
     },
     /** For the map: where each lies, and a point to stand at. */

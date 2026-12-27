@@ -15,9 +15,9 @@ await p.waitForFunction(() => window.__ouranos, null, { timeout: 90000 }); await
 const r1 = (v) => +v.toFixed(2), pt = ([x, z]) => [r1(x), r1(z)];
 // the places to walk to, and a step in front of each painting hung below (the last of the outdoor spots)
 const hung = OUTSIDE.slice(-(OPEN_PLACES - CAVE_FROM)).map((h, i) => [`painting ${i + 1}`, [r1(h.x), r1(h.z), r1(h.turn)]]); // looked at from somewhere in front: see below
-const SPOTS = [["caverns' doorway", pt(outOfCave(0, -2.6))], ["landing", pt(outOfCave(0.4, 1.8))], ["foot of the stair", pt(outOfCave(13.6, stairMid(13.6)))], ["hall", pt(outOfCave(19.3, 5))], ["balcony", pt(outOfCave(19.3, 8.6))],
+const SPOTS = [["caverns' doorway", pt(outOfCave(0, -2.2))], ["landing", pt(outOfCave(0.4, 1.8))], ["foot of the stair", pt(outOfCave(13.6, stairMid(13.6)))], ["hall", pt(outOfCave(19.3, 5))], ["balcony", pt(outOfCave(19.5, 9.8))],
   ...hung.slice(0, 8), ["glasshouse door", pt(outOfGlass(0, 7.8))], ["glasshouse aisle", pt(outOfGlass(0, 0))], ...hung.slice(8), ["courtyard gate", pt(outOfCourt(0, 4))], ["by the old tree", pt(outOfCourt(-2.2, 1.6))], ["by the fire", pt(outOfCourt(3.95, 0.2))]];
-const edge = { from: pt(outOfCave(19.3, 8.6)), to: pt(outOfCave(19.3, 16)) }; // straight out over the balcony's rail
+const edge = { from: pt(outOfCave(19.5, 9.6)), to: pt(outOfCave(19.5, 16)) }; // straight out over the balcony's rail
 const out = mobile ? { bad: [] } : await p.evaluate(({ spots, edge }) => {
   const o = window.__ouranos, bad = [], ways = {}; let at = [-34, -148];
   for (let [name, to] of [...spots, ["back again", at]]) {

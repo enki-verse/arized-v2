@@ -30,15 +30,17 @@ export function makeMason(height: Height, rnd: () => number, skip: (x: number, z
   const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), qy = new THREE.Quaternion();
   const spare = dice(77); // for the stones that only fill a corner, so that the others stay as they were
   /** One squared stone. Where it would run into something already there (`edges`) it is cut to fit; with `fill` only a cut one is laid. */
-  const lay = (x: number, z: number, turn: number, w: number, d: number, sink = 0, fill = false) => {
+  const lay = (x: number, z: number, turn: number, w: number, d: number, sink = 0, fill = false, more: Edge[] = []) => {
     const rnd = fill ? spare : dealt, e = 0.3, c = Math.cos(turn), s = Math.sin(turn), a = w / 2 - 0.02, b = d / 2 - 0.02;
     let shape: P2[] = [[-a, -b], [-a, b], [a, b], [a, -b]].map(([u, v]) => [x + u * c + v * s, z - u * s + v * c]); let whole = true;
-    for (const edge of edges) { if (edge(x, z) > w + d) continue; const left = trim(shape, edge); if (left !== shape) { shape = left; whole = false; } }
+    for (const edge of more.length ? [...edges, ...more] : edges) { if (edge(x, z) > w + d) continue; const left = trim(shape, edge); if (left !== shape) { shape = left; whole = false; } }
     if (!whole || fill) {
       const tone = 0.68 + rnd() * 0.2, colour = [tone, tone * (0.8 + rnd() * 0.05), tone * (0.58 + rnd() * 0.08)]; for (let i = 0; i < 3; i++) rnd();
       if (area(shape) > 0.006) slab(shape, colour, sink); return;
     }
     nrm.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
+    // on a slope a stiff stone would stand proud of its neighbours at one end: there it is laid to the ground at its corners, so that the joints meet
+    if (nrm.y < 0.996) { const tone = 0.68 + rnd() * 0.2, colour = [tone, tone * (0.8 + rnd() * 0.05), tone * (0.58 + rnd() * 0.08)]; for (let i = 0; i < 3; i++) rnd(); slab(shape, colour, sink); return; }
     q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, turn + (rnd() - 0.5) * 0.02));
     ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.012 - sink, z), q, new THREE.Vector3(w - 0.03 - rnd() * 0.02, 1, d - 0.03 - rnd() * 0.02)));
     const l = 0.68 + rnd() * 0.2;

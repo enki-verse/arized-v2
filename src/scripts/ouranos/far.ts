@@ -8,7 +8,7 @@ import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
 import { makeMirror } from "./flow";
 import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
-import { caveDepth, caveEdge, caveHollow, underGlass } from "./below-map";
+import { caveDepth, caveEdge, caveHollow, caveMouth, ridgeEdge, underGlass, underRidge } from "./below-map";
 import { makeMaze } from "./maze";
 import { makeShelters } from "./shelters";
 import { makeStream, streamStones } from "./stream";
@@ -37,6 +37,12 @@ const CRAGS = [[-74, -250, 20, 7], [90, -214, 24, 6.5], [112, -205, 22, 7], [-15
 /** Metres from the house at which its great room is fetched, and at which it is let go again. */
 const FETCH = 80, LEAVE = 125;
 
+/** The same net with the triangles over somewhere taken out. */
+function without(g: THREE.BufferGeometry, gone: (x: number, z: number) => boolean) {
+  const p = g.attributes.position, ix = g.index!.array, keep: number[] = [];
+  for (let k = 0; k < ix.length; k += 3) { const x = (p.getX(ix[k]) + p.getX(ix[k + 1]) + p.getX(ix[k + 2])) / 3, z = (p.getZ(ix[k]) + p.getZ(ix[k + 1]) + p.getZ(ix[k + 2])) / 3; if (!gone(x, z)) keep.push(ix[k], ix[k + 1], ix[k + 2]); }
+  g.setIndex(keep); return g;
+}
 /** How closely the turf is drawn: a finer net where banks go down to water. */
 const byWater = (fine: number) => (u: number, v: number) => {
   const x = u + MID.x, z = v + MID.z; if (Math.abs(x - POND.x) < 24 && Math.abs(z - POND.z) < 28) { const d = Math.min(byStream(x, z)[0] - 1.9, Math.abs(shore(x, z)) - 0.9); return fine + Math.max(0, d) * 0.6; }
@@ -51,8 +57,8 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   await nextFrame();
 
   /* the land itself */
-  local.add(await makeFarGround(land.landTop(turf, fancy ? 1 : 1.35, byWater(fancy ? 0.36 : 0.6)), kit)); await nextFrame();
-  const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5 || caveDepth(x + MID.x, z + MID.z) > -9, (x, y, z) => caveHollow(x + MID.x, y, z + MID.z));
+  local.add(await makeFarGround(without(land.landTop(turf, fancy ? 1 : 1.35, byWater(fancy ? 0.36 : 0.6)), (x, z) => underRidge(x + MID.x, z + MID.z) > 0.7), kit)); await nextFrame(); // no turf inside the ridge over the caverns
+  const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5 || caveDepth(x + MID.x, z + MID.z) > -9, (x, y, z, back) => caveHollow(x + MID.x, y, z + MID.z, back), (x, y, z) => caveMouth(x + MID.x, y, z + MID.z));
   { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
   await nextFrame();
   for (const [i, [cx, cz, h, r]] of CRAGS.entries()) {
@@ -131,7 +137,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
 
   return {
-    edge: (x: number, z: number) => Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)),
+    edge: (x: number, z: number) => ridgeEdge(x, z) ?? Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)), // inside the ridge only the caverns' passages are open
     floor: farFloor,
     /** Paved, for the sound of steps. */
     paved: (x: number, z: number) => (offStone(x, z) < 0 && !hung.over(x, z)) || underfoot(x, z) === "stone",
@@ -219,7 +225,7 @@ function pave(kit: Kit) {
   /** What the stones stop at besides rounds and one another: the library's steps, and the bridge over the stream. */
   const block = (x: number, z: number, turn: number, wide: number, deep: number): Edge => { const c = Math.cos(turn), n = Math.sin(turn); return (a, b) => { const u = Math.abs((a - x) * c - (b - z) * n) - wide, v = Math.abs((a - x) * n + (b - z) * c) - deep; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); }; };
   const front = LIBRARY.out + 2.84, porch = block(LIBRARY.x, LIBRARY.z + front - 6, 0, 2.74, 6), span = block(SPAN.x, SPAN.z, SPAN.turn, SPAN.half + 0.3, SPAN.long + 0.02);
-  const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
+  const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { (globalThis as any).__slabs?.push(...k.ms.map((m) => m.elements.slice())); for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
   const rounds = [...CLEARINGS, FORECOURT, TELESCOPE], fixed: Edge[] = [...rounds.map((c) => roundEdge(c)), roundEdge({ ...HOUSE, r: HOUSE.r + 0.2 }), porch, span], walks: Edge[] = [];
   /** Where another walk already lies. */
   const beside = (p: P2[], half: number): Edge => { const some = p.filter((_, i) => i % 2 === 0); return (x, z) => { let d = 99; for (let i = 0; i + 1 < some.length; i++) { const [ax, az] = some[i], [bx, bz] = some[i + 1]; if (Math.abs(ax - x) + Math.abs(az - z) > d + 2) continue; const u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - ax - u * t, z - az - v * t)); } return d - half - 0.02; }; };
@@ -229,13 +235,15 @@ function pave(kit: Kit) {
     if (walk.dirt) continue;
     const p = { ...walk, pts: walk.stairs ? walk.pts : onward(walk.pts) };
     const edges = [...fixed, ...walks], k = kit.mason(farGround, rnd, () => false, edges), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
-    let row = 0, last = NaN;
+    let row = 0, last = NaN, before: Edge | null = null;
     for (let d = k.SD / 2; d < (p.pts.length - 2) / 4; d += k.SD) {
       const i = Math.floor(d * 4), t = d * 4 - i, [ox, oz] = p.pts[i], [ax, az] = p.pts[i + 1], x = ox + (ax - ox) * t, z = oz + (az - oz) * t, b = p.pts[Math.max(0, i - 2)], e = p.pts[Math.min(p.pts.length - 1, i + 3)];
       const h = Math.atan2(e[0] - b[0], e[1] - b[1]), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / k.SD; last = h;
       const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
       let o = -p.half;
-      for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m, over = edges.some((g) => g(sx, sz) < -0.1); o += c; if (!p.stairs) k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006, over); else if (!over) tread(k, sx, sz, x, z, h, c, rnd); } // courses fan out around a bend
+      const behind = before ? [before] : [];
+      for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m, over = edges.some((g) => g(sx, sz) < -0.1); o += c; if (!p.stairs) k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006, over, behind); else if (!over) tread(k, sx, sz, x, z, h, c, rnd); } // courses fan out around a bend
+      { const cx = x, cz = z, fx = Math.sin(h), fz = Math.cos(h), b0 = bend; before = (a, b) => { const along = (a - cx) * fx + (b - cz) * fz, m = (a - cx) * fz - (b - cz) * fx; return along - (k.SD / 2) * (1 - b0 * m) - 0.02; }; } // where a sharp bend would lay the next course over this one, it is cut back to it
     }
     walks.push(beside(p.pts, p.half));
     const mid = p.pts[p.pts.length >> 1]; done(k, mid[0], mid[1], Math.max(...p.pts.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]))));

@@ -145,7 +145,7 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
   }
 
   /** The cliffs all round the rim, and the great root of rock that hangs beneath: shallow under the headlands, deep under the middle. `fine`: where the rim needs closer points, because water has cut into it. */
-  function landUnder(height: (x: number, z: number) => number, detail: number, fine?: (x: number, z: number) => boolean, hollow?: (x: number, y: number, z: number) => number) {
+  function landUnder(height: (x: number, z: number) => number, detail: number, fine?: (x: number, z: number) => boolean, hollow?: (x: number, y: number, z: number, back: number) => number, cut?: (x: number, y: number, z: number) => boolean) {
     const depth = (x: number, z: number, e: number) => 3 + 1.45 * Math.min(e, 13) + Math.max(0, e - 13) * (0.95 + 1.1 * (fbm(x * 0.035 + 7, 3, z * 0.035, 3) - 0.44)) + 9 * Math.pow(1 - Math.abs(2 * noise(x * 0.09, 8, z * 0.09) - 1), 3) * step(9, 16, e);
     // cliffs: from a turfy lip, down and then back in under the island
     const P: number[] = [], C: number[] = [], I: number[] = [], skip = detail < 1 ? 2 : 1, coarse = rim.filter((_, i) => i % skip === 0), mix = (a: typeof rim[0], b: typeof rim[0], t: number) => { const ix = a.ix + (b.ix - a.ix) * t, iz = a.iz + (b.iz - a.iz) * t, l = Math.hypot(ix, iz) || 1; return { ...a, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ix: ix / l, iz: iz / l }; };
@@ -158,13 +158,13 @@ export function makeLand(shape: (x: number, z: number) => number, reach: number,
         if (j < 2) { // turf rolling over the edge
           const o = j ? -0.28 : 0.7; P.push(p.x + p.ix * o, top - (j ? 0.13 : 0.05), p.z + p.iz * o); C.push(0.17, 0.27, 0.09); continue;
         }
-        const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), back = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15 + (hollow?.(p.x, y, p.z) ?? 0);
+        const y = top - 0.5 - t * D, w = worn(p.x, y, p.z, 2.6), base = 9 * t ** 2.2 - w.out * step(0, 0.08, t) - 0.15, back = base + (hollow?.(p.x, y, p.z, base) ?? 0);
         P.push(p.x + p.ix * back, y, p.z + p.iz * back);
         const g = 0.55 * (1 - step(0, 0.07, t)), lit = 1 - 0.25 * t; // earth just below the grass
         C.push((w.c[0] * (1 - g) + 0.25 * g) * lit, (w.c[1] * (1 - g) + 0.17 * g) * lit, (w.c[2] * (1 - g) + 0.09 * g) * lit);
       }
     }
-    for (let j = 0; j < rows + 2; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
+    for (let j = 0; j < rows + 2; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; if (cut) { const c = [q, q + 1, q + n + 1, q + n + 2], m = [0, 1, 2].map((a) => c.reduce((s, k) => s + P[k * 3 + a], 0) / 4); if (cut(m[0], m[1], m[2])) continue; } I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
     const cliffs = finish(P, C, I, n);
     // the root: a net hung from beneath, its ragged border hidden behind the cliffs
     const cell = 1.9 / detail, m = Math.ceil((2 * reach) / cell), id = new Map<number, number>(), P2: number[] = [], C2: number[] = [], I2: number[] = [], at = (i: number) => i * cell - reach;
@@ -216,7 +216,7 @@ function bed(y: number, x: number, z: number) {
   return { out: (a + (b - a) * e) * 2 - 1, tone: hash(i, 3, 9), lip: step(0.6, 0.75, t) * (1 - e) };
 }
 /** How the weather has worked a rock face at a point: metres in or out, and its colour. */
-function worn(x: number, y: number, z: number, size: number) {
+export function worn(x: number, y: number, z: number, size: number) {
   const b = bed(y, x, z);
   const ridge = (f: number, v: number, k: number, o: number) => Math.pow(1 - Math.abs(2 * fbm(x * f + o, y * v, z * f, 2) / 0.75 - 1), k);
   const crack = ridge(0.15, 0.018, 8, 0), joint = ridge(0.38, 0.03, 7, 40), split = ridge(0.95, 0.12, 5, 80); // tall clefts, and the finer joints between them

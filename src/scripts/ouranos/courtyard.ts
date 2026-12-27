@@ -25,36 +25,71 @@ export function makeCourtyard(to: THREE.Object3D, kit: Kit) {
   const seg = (ax: number, az: number, bx: number, bz: number, r = 0.22) => { const [a, b] = [outOfCourt(ax, az), outOfCourt(bx, bz)]; kit.segs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], r }); };
   const circ = (u: number, v: number, r: number) => { const [x, z] = outOfCourt(u, v); kit.circs.push({ x, z, r }); };
   const lime = kit.surface(nm("whitewash", new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.95 })), "plaster"), roof = roofMat(kit);
-  const bark = nm("bark", new THREE.MeshStandardMaterial({ map: kit.scan("pine_bark_col", true), normalMap: kit.scan("pine_bark_nrm"), normalScale: new THREE.Vector2(1.6, 1.6), color: new THREE.Color(1.25, 1.2, 1.1), roughness: 0.95 }));
+  const bark = nm("bark", new THREE.MeshStandardMaterial({ map: kit.scan("scan-olive-bark_col", true), normalMap: kit.scan("scan-olive-bark_nrm"), normalScale: new THREE.Vector2(1.4, 1.4), color: new THREE.Color(1.7, 1.6, 1.5), roughness: 0.95, vertexColors: true }));
+  const white = (g: THREE.BufferGeometry) => { g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
   const hollow = nm("hollow", new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 })), earth = nm("earth", new THREE.MeshStandardMaterial({ color: 0x6e5a40, roughness: 1 }));
   const timber = nm("timber", new THREE.MeshStandardMaterial({ map: kit.scan("old_planks_02_col", true), color: new THREE.Color(1.9, 1.75, 1.6), roughness: 0.9 }));
 
-  /* the walls: plain on three sides, with an arched gate in the east, and a coping of tiles */
-  const out = s + w / 2, L = 2 * s + 2 * w;
-  for (const [x, z, turn] of [[out, 0, 0], [-out, 0, 0], [0, -out, Math.PI / 2]] as const) { put(box(w, C.tall, L), lime, x, C.tall / 2 - 0.15, z, turn); put(box(w + 0.16, 0.12, L + 0.16), roof, x, C.tall - 0.09, z, turn); }
-  { const g = kit.arched(L, C.tall + 0.15, w, 2 * C.gate, 2.55).translate(0, -0.15, -w / 2); put(g, lime, 0, 0, out, Math.PI); put(box(L + 0.16, 0.12, w + 0.16), roof, 0, C.tall - 0.09, out); put(box(2 * C.gate + 0.5, 0.18, w + 0.06), mats.stone, 0, 0.03, out); }
+  /* the walls: whitewash on a plinth of stone, with piers at the corners and buttresses between, and a ridge of round tiles along the top; an arched gate in the east */
+  const out = s + w / 2, L = 2 * s + 2 * w, low = C.tall - 0.35, tiles: THREE.Matrix4[] = [], m4 = new THREE.Matrix4(), cap: THREE.BufferGeometry[] = [], plinth: THREE.BufferGeometry[] = [];
+  const tileRow = (x0: number, z0: number, x1: number, z1: number, y: number) => { const l = Math.hypot(x1 - x0, z1 - z0), k = Math.round(l / 0.24), a = Math.atan2(x1 - x0, z1 - z0); for (let i = 0; i < k; i++) { const t = (i + 0.5) / k; tiles.push(m4.clone().compose(new V(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new V(1, 1, 1))); } };
+  // east and west run the whole length; north and south fit between them, so that no two faces lie on one another at the corners
+  for (const [x, z, turn, len] of [[out, 0, 0, L], [-out, 0, 0, L], [0, -out, Math.PI / 2, 2 * s]] as const) { put(box(w, low, len), lime, x, low / 2 - 0.15, z, turn); }
+  { const g = kit.arched(2 * s, low + 0.15, w, 2 * C.gate, 2.35).translate(0, -0.15, -w / 2); put(g, lime, 0, 0, out, Math.PI); put(box(2 * C.gate + 0.5, 0.18, w + 0.06), mats.stone, 0, 0.03, out); }
+  for (const [ax, az, bx, bz] of [[out, -out, out, out], [-out, -out, -out, out], [-out, -out, out, -out], [-out, out, out, out]] as const) {
+    const lx = bx - ax, lz = bz - az, len = Math.hypot(lx, lz), turn = Math.atan2(lx, lz);
+    plinth.push(box(w + 0.16, 0.42, len + 0.16).rotateY(turn).translate((ax + bx) / 2, 0.06, (az + bz) / 2));
+    cap.push(box(w + 0.12, 0.08, len + 0.12).rotateY(turn).translate((ax + bx) / 2, low - 0.11, (az + bz) / 2)); tileRow(ax, az, bx, bz, low - 0.06);
+  }
+  const pier = (x: number, z: number, h: number, wide: number) => { put(box(wide, h, wide), lime, x, h / 2 - 0.15, z); plinth.push(box(wide + 0.16, 0.46, wide + 0.16).translate(x, 0.08, z)); cap.push(box(wide + 0.16, 0.1, wide + 0.16).translate(x, h - 0.1, z)); tiles.push(m4.clone().compose(new V(x, h - 0.02, z), new THREE.Quaternion(), new V(wide / 0.24, 1, wide / 0.24 * 0.4))); };
+  for (const x of [-out, out]) for (const z of [-out, out]) pier(x, z, low + 0.55, 0.7);
+  pier(out, -C.gate - 0.45, low + 0.38, 0.62); pier(out, C.gate + 0.45, low + 0.38, 0.62); // either side of the gate
+  // buttresses on the outside, leaning in, to break the long walls
+  for (const [x, z, nx, nz] of [[-out, -2.4, -1, 0], [-out, 2.4, -1, 0], [-2.4, -out, 0, -1], [2.4, -out, 0, -1], [-2.4, out, 0, 1]] as const) {
+    const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.75, 0), new THREE.Vector2(0.75, 0.5), new THREE.Vector2(0.18, low - 0.25), new THREE.Vector2(0, low - 0.25)]);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.55, bevelEnabled: false }).translate(0, -0.15, -0.275), turn = Math.atan2(nx, nz) - Math.PI / 2;
+    put(g, lime, x + nx * (w / 2), 0, z + nz * (w / 2), turn);
+  }
+  put(mergeGeometries(plinth)!, mats.stone); put(mergeGeometries(cap)!, mats.stone);
+  { const tile = new THREE.CylinderGeometry(0.13, 0.13, 0.25, 8, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), im = new THREE.InstancedMesh(tile, roof, tiles.length); tiles.forEach((q, i) => im.setMatrixAt(i, q)); im.castShadow = true; all.add(im); }
   seg(out, -out, out, out); seg(-out, -out, -out, out); seg(-out, -out, out, -out); seg(-out, out, -C.gate - 0.05, out); seg(C.gate + 0.05, out, out, out); // the gate is in the east wall, v = out
+  // ivy over the outside of the walls, thick at the foot of the piers and thinning upwards
+  { const ivy: { p: THREE.Vector3; n: THREE.Vector3; s: number; k: number }[] = [];
+    for (const [x, z, nx, nz, from, to] of [[-out, 0, -1, 0, -out, out], [0, -out, 0, -1, -out, out], [out, 0, 1, 0, -out, -C.gate - 0.9], [0, out, 0, 1, -out, out]] as const)
+      for (let i = 0; i < (fancy ? 120 : 60); i++) { const t = from + rnd() * (to - from), y = Math.pow(rnd(), 1.6) * (low - 0.2), along = nx ? new V(0, 0, 1) : new V(1, 0, 0), clump = Math.sin(t * 1.3 + x) + Math.sin(t * 0.5 + z * 2); if (clump < 0.2 + y * 0.35) continue;
+        ivy.push({ p: new V(x + nx * (w / 2 + 0.06), y, z + nz * (w / 2 + 0.06)).addScaledVector(along, t), n: new V(nx, 0.3, nz).normalize(), s: 0.32 + rnd() * 0.2, k: 0.7 + rnd() * 0.3 }); }
+    loose.add(makeLeafage(kit).lay(ivy, 199, 0.45)); }
 
   /* the floor: flags round a ring of bare earth about the tree */
   { const flags: THREE.BufferGeometry[] = []; for (let u = -s; u < s - 0.01; u += 0.62) for (let v = -s; v < s - 0.01; v += 0.62) { const cu = u + 0.31, cv = v + 0.31; if (Math.hypot(cu - T.u, cv - T.v) < 2.45) continue; flags.push(box(0.6 + (rnd() - 0.5) * 0.02, 0.1, 0.6 + (rnd() - 0.5) * 0.02).translate(cu, 0.0 + (rnd() - 0.5) * 0.012, cv)); } put(mergeGeometries(flags)!, mats.stone); }
   put(new THREE.CylinderGeometry(2.42, 2.42, 0.08, fancy ? 48 : 28), earth, T.u, -0.02, T.v);
   put(new THREE.TorusGeometry(2.42, 0.07, 5, fancy ? 48 : 28).rotateX(Math.PI / 2), mats.marble, T.u, 0.02, T.v);
 
-  /* the old tree: a trunk with its heart gone on the side towards the gate, three great limbs, and the longest held up by two posts */
+  /* the old tree: a gnarled trunk with a deep hollow on the side towards the gate, rising into three great limbs; the longest is held up by two posts */
   {
-    const R = (a: number, y: number) => (T.r - 0.14 * Math.min(1, y / 2.4)) * (1 + 0.13 * Math.sin(3 * a + 1 + y * 0.8) + 0.07 * Math.sin(7 * a + y * 2.3) + 0.04 * Math.sin(13 * a - y * 3) + (0.9 + 0.5 * Math.sin(5 * a + 2)) * Math.max(0, 0.55 - y) ** 2 + 0.12 * Math.max(0, y - 1.9) * Math.sin(2 * a)); // roots that flare out at the foot, and a crown that spreads
-    const na = fancy ? 40 : 26, ny = fancy ? 16 : 10, H = 2.55, gap = { at: 0.55, half: 0.8 }, top = 1.75, thick = 0.15, P: number[] = [], Q: number[] = [], I: number[] = [], J: number[] = [], UV: number[] = [], UV2: number[] = [];
-    const inGap = (a: number, y: number) => { const d = Math.abs(Math.atan2(Math.sin(a - gap.at), Math.cos(a - gap.at))) / gap.half; return d < 1 && y < top - 0.35 * d ** 3; }; // towards the gate
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= na; i++) { const a = (i / na) * Math.PI * 2, y = (j / ny) * H - 0.05, r = R(a, y); P.push(Math.sin(a) * r, y, Math.cos(a) * r); Q.push(Math.sin(a) * (r - thick), y, Math.cos(a) * (r - thick)); UV.push((i / na) * r * 6.28, y); UV2.push((i / na) * 3, y); }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < na; i++) { const a = ((i + 0.5) / na) * Math.PI * 2, y = ((j + 0.5) / ny) * H; if (inGap(a, y)) continue; const k = j * (na + 1) + i; I.push(k, k + 1, k + na + 2, k, k + na + 2, k + na + 1); if (y < top + 0.3) J.push(k, k + na + 2, k + 1, k, k + na + 1, k + na + 2); }
-    const make = (pos: number[], ix: number[], uv: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
-    put(make(P, I, UV), bark, T.u, 0, T.v); put(make(Q, J, UV2), hollow, T.u, 0, T.v);
-    // the lips of the opening, worn round
-    { const lip: THREE.BufferGeometry[] = []; for (let j = 0; j < ny; j++) for (let i = 0; i < na; i++) { const a = ((i + 0.5) / na) * Math.PI * 2, y = ((j + 0.5) / ny) * H, open = inGap(a, y); if (!open) continue; for (const [ni, nj] of [[i - 1, j], [i + 1, j], [i, j + 1]]) { const b = ((ni + 0.5) / na) * Math.PI * 2, z = ((nj + 0.5) / ny) * H; if (inGap(b, z)) continue; const ea = ((ni > i ? i + 1 : ni < i ? i : i + 0.5) / na) * Math.PI * 2, ey = nj > j ? ((j + 1) / ny) * H : y, r = R(ea, ey) - thick / 2; lip.push(new THREE.SphereGeometry(thick * 0.62, 6, 4).translate(Math.sin(ea) * r, ey, Math.cos(ea) * r)); } } if (lip.length) put(mergeGeometries(lip.map((g) => { g.deleteAttribute("uv"); return g; }))!, hollow, T.u, 0, T.v); }
-    put(new THREE.CircleGeometry(T.r - thick, fancy ? 24 : 16).rotateX(-Math.PI / 2), hollow, T.u, 0.07, T.v); // the floor of the hollow
+    const H = 2.7, na = fancy ? 56 : 32, ny = fancy ? 34 : 20, gap = { at: 0.55, half: 0.75 }, P: number[] = [], UV: number[] = [], CO: number[] = [], I: number[] = [];
+    const lean = (y: number) => new V(0.12 * Math.sin(y * 0.9) - 0.05 * y, y, 0.08 * Math.sin(y * 0.7 + 1) + 0.03 * y);
+    /** The hollow: how deep it is cut at an angle and height, 0 to 1. */
+    const cavity = (a: number, y: number) => { const d = Math.abs(Math.atan2(Math.sin(a - gap.at), Math.cos(a - gap.at))) / gap.half, k = 1 - THREE.MathUtils.smoothstep(d, 0.55, 1.15); return k * THREE.MathUtils.smoothstep(y, -0.05, 0.25) * (1 - THREE.MathUtils.smoothstep(y, 1.45, 1.95)); };
+    const R = (a: number, y: number) => {
+      const t = Math.min(1, Math.max(0, y / H)), body = 0.92 - 0.32 * t - 0.25 * Math.max(0, (y - H) / 0.8);
+      const roots = 1 + 1.1 * Math.exp(-Math.max(0, y) * 3.4) * (0.25 + 0.75 * Math.max(0, Math.cos(5 * a + 0.7 + 0.4 * Math.sin(3 * a))) ** 2);
+      const gnarl = 1 + 0.07 * Math.sin(3 * a + 1 + y * 1.7) + 0.05 * Math.sin(7 * a - y * 2.3 + 2) + 0.035 * Math.sin(11 * a + y * 4.1) + 0.06 * Math.sin(9 * a + y * 0.5) * (0.6 + 0.4 * Math.sin(y * 1.3));
+      return Math.max(0.12, body * roots * gnarl);
+    };
+    const rows: number[] = []; for (let j = 0; j <= ny; j++) rows.push(-0.15 + (j / ny) * (H + 0.75)); // past H the trunk rounds off inside the limbs
+    let along = 0, prev: THREE.Vector3 | null = null;
+    for (const y of rows) {
+      const c = lean(y); if (prev) along += c.distanceTo(prev); prev = c;
+      const ring: THREE.Vector3[] = []; for (let i = 0; i <= na; i++) { const a = (i / na) * Math.PI * 2, r = R(a, y) * (1 - 0.72 * cavity(a, y)); ring.push(new V(c.x + Math.sin(a) * r, y, c.z + Math.cos(a) * r)); }
+      let round = 0; ring.forEach((q, i) => { if (i) round += q.distanceTo(ring[i - 1]); const a = (i / na) * Math.PI * 2, k = cavity(a, y), dark = 1 - 0.78 * k; P.push(q.x, q.y, q.z); UV.push(round / 1.1, along / 1.1); CO.push(dark * 0.95, dark * 0.86, dark * 0.78); });
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < na; i++) { const k = j * (na + 1) + i; I.push(k, k + 1, k + na + 2, k, k + na + 2, k + na + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(CO, 3)); g.setIndex(I); g.computeVertexNormals();
+    put(g, bark, T.u, 0, T.v);
     // limbs: from the top of the trunk; the third leans far out towards the gate and the south
-    const base = new V(T.u, H - 0.25, T.v), limbs: { c: THREE.CatmullRomCurve3; r: number }[] = [];
-    const grow = (pts: THREE.Vector3[], r0: number, r1: number) => { const c = new THREE.CatmullRomCurve3(pts); limbs.push({ c, r: r1 }); put(limb(c, r0, r1, fancy ? 18 : 12, fancy ? 10 : 7, limbs.length), bark); return c; };
+    const base = new V(T.u, 0, T.v).add(lean(H - 0.45)), limbs: { c: THREE.CatmullRomCurve3; r: number }[] = [];
+    const grow = (pts: THREE.Vector3[], r0: number, r1: number) => { const c = new THREE.CatmullRomCurve3(pts); limbs.push({ c, r: r1 }); put(white(limb(c, r0, r1, fancy ? 22 : 14, fancy ? 14 : 9, limbs.length)), bark); return c; };
     grow([base.clone().add(new V(-0.2, 0, 0.1)), base.clone().add(new V(-0.9, 1.4, -0.4)), base.clone().add(new V(-1.6, 3.2, -1.1)), base.clone().add(new V(-1.7, 4.6, -2.0))], 0.5, 0.12);
     grow([base.clone().add(new V(0.15, 0, -0.2)), base.clone().add(new V(1.0, 1.6, -0.9)), base.clone().add(new V(1.9, 3.1, -1.4)), base.clone().add(new V(2.2, 4.2, -2.4))], 0.48, 0.11);
     const long = grow([base.clone().add(new V(0.1, -0.1, 0.25)), base.clone().add(new V(-0.4, 0.4, 1.6)), base.clone().add(new V(-1.4, 0.55, 3.2)), base.clone().add(new V(-2.4, 0.55, 4.4)), base.clone().add(new V(-3.0, 0.95, 5.15))], 0.46, 0.13);
@@ -62,7 +97,7 @@ export function makeCourtyard(to: THREE.Object3D, kit: Kit) {
     const leaves: { p: THREE.Vector3; n: THREE.Vector3; s: number; k: number }[] = [], q = new V(), tq = new V();
     for (const { c } of limbs) for (let k = 0; k < (fancy ? 7 : 5); k++) {
       const t = 0.35 + rnd() * 0.6; c.getPointAt(t, q); c.getTangentAt(t, tq); const side = new V(rnd() - 0.5, 0.6 + rnd() * 0.6, rnd() - 0.5).normalize().add(tq.clone().multiplyScalar(0.4)).normalize(), l = 1.2 + rnd() * 1.6;
-      const end = q.clone().addScaledVector(side, l), mid = q.clone().addScaledVector(side, l * 0.5).add(new V(0, 0.2, 0)); put(limb(new THREE.CatmullRomCurve3([q.clone(), mid, end]), 0.09, 0.025, 6, 5, k), bark);
+      const end = q.clone().addScaledVector(side, l), mid = q.clone().addScaledVector(side, l * 0.5).add(new V(0, 0.2, 0)); put(white(limb(new THREE.CatmullRomCurve3([q.clone(), mid, end]), 0.09, 0.025, 6, 5, k)), bark);
       for (let j = 0; j < (fancy ? 16 : 9); j++) leaves.push({ p: end.clone().add(new V((rnd() - 0.5) * 1.8, (rnd() - 0.3) * 1.2, (rnd() - 0.5) * 1.8)), n: side.clone(), s: 0.7 + rnd() * 0.5, k: 0.85 + rnd() * 0.3 });
     }
     for (const { c } of limbs) for (let j = 0; j < (fancy ? 22 : 12); j++) { c.getPointAt(0.7 + rnd() * 0.3, q); leaves.push({ p: q.clone().add(new V((rnd() - 0.5) * 2.2, (rnd() - 0.2) * 1.4, (rnd() - 0.5) * 2.2)), n: new V(rnd() - 0.5, 1, rnd() - 0.5).normalize(), s: 0.7 + rnd() * 0.6, k: 0.8 + rnd() * 0.3 }); }
@@ -84,7 +119,7 @@ export function makeCourtyard(to: THREE.Object3D, kit: Kit) {
     for (const v of posts) { put(box(0.14, VINE.tall, 0.14), timber, u0, VINE.tall / 2, v); circ(u0, v, 0.16); put(box(u1 - u0 + 0.1, 0.12, 0.1), timber, (u0 + u1) / 2, VINE.tall + 0.06, v); }
     for (const u of [u0, (u0 + u1) / 2, u1 - 0.15]) put(box(0.1, 0.1, VINE.v1 - VINE.v0 + 0.3), timber, u, VINE.tall + 0.17, (VINE.v0 + VINE.v1) / 2);
     // the old stem twists up two of the posts and runs along the top
-    for (const v of [posts[0], posts[2]]) { const pts: THREE.Vector3[] = []; for (let k = 0; k <= 10; k++) { const t = k / 10, a = t * 9; pts.push(new V(u0 + Math.sin(a) * 0.13, t * (VINE.tall + 0.15), v + Math.cos(a) * 0.13)); } put(limb(new THREE.CatmullRomCurve3(pts), 0.06, 0.035, 30, 5, v), bark); }
+    for (const v of [posts[0], posts[2]]) { const pts: THREE.Vector3[] = []; for (let k = 0; k <= 10; k++) { const t = k / 10, a = t * 9; pts.push(new V(u0 + Math.sin(a) * 0.13, t * (VINE.tall + 0.15), v + Math.cos(a) * 0.13)); } put(white(limb(new THREE.CatmullRomCurve3(pts), 0.06, 0.035, 30, 5, v)), bark); }
     const vineLeaves: { p: THREE.Vector3; n: THREE.Vector3; s: number; k: number }[] = [];
     for (let i = 0; i < (fancy ? 200 : 110); i++) { const u = u0 - 0.2 + rnd() * (u1 - u0 + 0.2), v = VINE.v0 - 0.2 + rnd() * (VINE.v1 - VINE.v0 + 0.4); vineLeaves.push({ p: new V(u, VINE.tall + 0.25 + rnd() * 0.25 - (u < u0 + 0.3 ? rnd() * 0.6 : 0), v), n: new V((rnd() - 0.5) * 0.6, 1, (rnd() - 0.5) * 0.6).normalize(), s: 0.6 + rnd() * 0.35, k: 0.9 + rnd() * 0.35 }); }
     loose.add(makeLeafage(kit).lay(vineLeaves, 197, 0.5));

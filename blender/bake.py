@@ -206,5 +206,5 @@ if area not in GROUND:
     for i, o in enumerate(parts):
         used = o.data.materials[o.data.polygons[0].material_index].name; o.name = o.data.name = f"{area}_{used}_{i}"; o.data.materials.clear()
     only(parts)
-    bpy.ops.export_scene.gltf(filepath=f"{DIR}/baked-{area}.glb", export_format="GLB", use_selection=True, export_materials="NONE", export_normals=True, export_vertex_color="ACTIVE" if area == "caverns" else "NONE")       # the caverns' rock keeps the colours of its beds
+    bpy.ops.export_scene.gltf(filepath=f"{DIR}/baked-{area}.glb", export_format="GLB", use_selection=True, export_materials="NONE", export_normals=True, export_vertex_color="ACTIVE" if area in ("caverns", "courtyard") else "NONE")       # the caverns' rock keeps the colours of its beds, the old tree its hollow
 say("finished", area)
