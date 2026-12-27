@@ -2423,6 +2423,15 @@ export function start(data: Shown<Work>) {
      bridge, or choosing a place over there on the map, loads the page afresh on the other side. */
   const crossed = (() => { try { const v = sessionStorage.getItem(CROSSING); sessionStorage.removeItem(CROSSING); return v; } catch { return null; } })();
   const sideAsked = params.get("side") ?? (params.has("onlyhome") ? "home" : null), oneSide = (lean && !shotMode) || !!sideAsked;
+  // sent to a painting, by a link or back from its page: begin on the land where it hangs
+  const sentTo = [history.state?.work, decodeURIComponent(location.hash.slice(1))].filter(Boolean), isSent = (w?: Work | null) => !!w && sentTo.includes(w.id);
+  const sentFar = [...data.library.flatMap((l) => l?.set ?? []), ...data.house, ...data.open].some(isSent);
+  const sentHome = !sentFar && [...data.rotunda, data.chapel, ...data.halls.flatMap((h) => [...h.ahead, ...h.behind, ...h.walls.flatMap((l) => l.set)])].some(isSent);
+  const newHere = !savedSpot();
+  if (oneSide && !sideAsked && (sentFar || sentHome)) {
+    const at = savedSpot(), b = BRIDGES[0];
+    if (sentFar !== (!!at && edge(at.x, at.z) < 0)) saveSpot(sentFar ? { x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 } : { x: 0, z: 56, yaw: 0, pitch: 0.02 });
+  }
   const startSpot = savedSpot(), farSide = oneSide && (sideAsked ? sideAsked === "far" : !!startSpot && edge(startSpot.x, startSpot.z) < 0), home = !farSide;
   if (farSide && !(startSpot && edge(startSpot.x, startSpot.z) < 0)) { const b = BRIDGES[0]; saveSpot({ x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 }); } // asked for the far side: begin on its first bridge
   if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
@@ -2507,7 +2516,7 @@ export function start(data: Shown<Work>) {
     if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
-    enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
+    enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
     if (crossed) enter.click(); // over a bridge, or by the map: straight on
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
