@@ -2417,7 +2417,7 @@ export function start(data: Shown<Work>) {
   const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
   if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
   if (lean) watchUploads();
-  const sharpest = Math.min(devicePixelRatio, touch ? 1.6 : 2);
+  const sharpest = params.has("lowres") ? 1 : Math.min(devicePixelRatio, touch ? 1.6 : 2); // ?lowres: a test for phones that crash
   const pace = makePace({ from: shotMode ? +(params.get("pace") ?? 0) : tight || settings.quality === "light" ? 2 : lean ? 1 : 0, fixed: shotMode || settings.quality !== "auto", show: (px) => reshow(px), easy: () => easyGoing() });
   renderer.setPixelRatio(sharpest * pace.px);
   renderer.setSize(innerWidth, innerHeight, false);
@@ -2436,7 +2436,7 @@ export function start(data: Shown<Work>) {
   const hemi = new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
   sun.castShadow = true;
-  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
+  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, params.has("lowres") ? 1024 : fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
     // frame the shadow map tightly around the island as the sun sees it, with a strip of its own for the second land
@@ -2922,6 +2922,7 @@ export function start(data: Shown<Work>) {
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
+    if (params.has("onlyhome")) return; // a test for phones that crash: the second land is never built
     const { makeFar } = await import("./ouranos/far");
     const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
