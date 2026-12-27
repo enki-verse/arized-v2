@@ -4,6 +4,7 @@
  * Plain three.js, no physics engine: collisions are circles and segments.
  */
 import * as THREE from "three";
+import { NO_PAINTINGS } from "./ouranos/bare"; // first, so that a test without pictures is in place before anything loads
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -2379,7 +2380,7 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   face.position.z = 0.062;
   face.userData.work = w;
   const h: Hung = { face, url: w.img[PHONE ? 0 : 1], glance: null }; hung.push(h);
-  when.then(() => loader.load(w.glance[PHONE ? 0 : 1], (t) => {
+  when.then(() => NO_PAINTINGS ? onLoad() : loader.load(w.glance[PHONE ? 0 : 1], (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso; h.glance = t;
     mat.map = t; mat.color.set(0xffffff);
@@ -2795,7 +2796,7 @@ export function start(data: Shown<Work>) {
       lock();
     },
   });
-  const walls = makeWalls(hung, loader, { most: !lean ? 36 : tight ? 8 : 14, reach: !lean ? 34 : tight ? 11 : 16, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
+  const walls = makeWalls(NO_PAINTINGS ? [] : hung, loader, { most: !lean ? 36 : tight ? 8 : 14, reach: !lean ? 34 : tight ? 11 : 16, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
   const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (record) opening?.own(); if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());

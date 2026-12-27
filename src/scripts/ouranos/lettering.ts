@@ -1,5 +1,6 @@
 /* Words cut in stone or written on paper: one picture with a single channel for all of a place's inscriptions, and pictures that can be let go again. */
 import * as THREE from "three";
+import { blank, NO_PAINTINGS } from "./bare";
 import { spent } from "./lean";
 
 export type Line = [text: string, size: number, bold?: boolean];
@@ -36,4 +37,4 @@ export function ink(t: THREE.Texture, color: number) {
   m.customProgramCacheKey = () => "ink"; return m;
 }
 const loader = new THREE.TextureLoader();
-export async function picture(url: string) { const t = await loader.loadAsync(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+export async function picture(url: string) { if (NO_PAINTINGS) return blank(url); const t = await loader.loadAsync(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }

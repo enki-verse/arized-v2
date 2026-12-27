@@ -8,7 +8,7 @@ const page = await (await browser.newContext({ viewport: { width: w, height: h }
 const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 page.on("console", m => { if (m.type() === "error" || m.type() === "warning") errors.push(m.text()); });
-await page.goto(url + "/gallery?shot" + (process.env.RAW ? "&raw" : ""), { waitUntil: "load", timeout: 90000 });
+await page.goto(url + "/gallery?shot" + (process.env.RAW ? "&raw" : "") + (process.env.Q ?? ""), { waitUntil: "load", timeout: 90000 });
 await page.waitForFunction(() => window.__ouranos, null, { timeout: 120000 });
 const t0 = Date.now();
 await Promise.race([page.evaluate(() => window.__ouranos.ready), page.waitForTimeout(240000)]);

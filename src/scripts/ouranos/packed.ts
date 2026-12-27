@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { spent } from "./lean";
+import { BARE, blank } from "./bare";
 import { asset } from "../../lib/asset";
 
 /** Whether this is a phone or tablet whose chip reads them. */
@@ -30,6 +31,7 @@ class Packed extends THREE.CompressedTexture {
 }
 /** `path` without its ending, as in /tex/earth_col. The file knows which way up it is wanted. */
 export function loadPacked(path: string, done: (t: THREE.Texture) => void, failed: (e: unknown) => void): THREE.Texture {
+  if (BARE) { const b = blank(path); setTimeout(() => done(b)); return b; }
   const t = new Packed();
   fetch(asset(`${path}.astcz`)).then(async (res) => {
     if (!res.ok || !res.body) throw new Error(`${path}: ${res.status}`);
