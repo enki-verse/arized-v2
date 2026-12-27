@@ -10,6 +10,7 @@ import { CAVE, CAVE_FACE, CAVE_PARTS as P, caveFloorAt, outOfCave, stairMid, WEL
 import { farEdge, farGround, MID } from "./far-map";
 import { worn } from "./land";
 import { noise3, surfaceNets } from "./nets";
+import { loadMeshes } from "./scanned";
 import type { Kit } from "./kit";
 
 const V = THREE.Vector3, S = THREE.MathUtils.smoothstep;
@@ -58,7 +59,9 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
     const { all: a } = air(u, y, v), fine = n(u * 1.3 + 9, y * 1.5, v * 1.3, 2) - 0.5, wild = n(u * 0.31, y * 0.37, v * 0.31, 3) - 0.5;
     const floor = caveFloorAt(Math.max(-1, Math.min(26, u)), v), over = y - floor;
     const smooth = a > -0.25 && a < 1.1 ? 0.06 + 0.32 * S(over, 1.2, 2.9) : 0.3; // walls flat to above a painting's height
-    return Math.max(-inside(u, y, v) + wild * 0.5 * (a > 1.1 ? 1 : 0.3), -a) + fine * smooth;
+    const hall = u > P.hall.u0 - 0.5 && u < P.hall.u1 + 0.5 && over < 2.9 ? 0.25 : 1, s0 = y / 0.42 + 0.35 * n(u * 0.12, 7, v * 0.12, 2), bed = s0 - Math.floor(s0); // bedding planes, each softer layer worn back a little
+    const worn2 = (0.07 * S(bed, 0.72, 0.93) - 0.035) * hall + 0.2 * (n(u * 0.33 + 3, y * 0.45, v * 0.33, 2) - 0.5) * hall;
+    return Math.max(-inside(u, y, v) + wild * 0.5 * (a > 1.1 ? 1 : 0.3), -a + worn2) + fine * smooth;
   };
   const stone = kit.surface(nm("caverock", new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), "rock");
   const ready = (async () => {
@@ -74,9 +77,10 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
       if (wanted(u, y, v, (nr.getZ(a) + nr.getZ(b) + nr.getZ(c)) / 3)) keep.push(a, b, c);
     }
     g.setIndex(keep);
+    const shade = new Float32Array(p.count); { const q = new V(), nn = new V(); for (let i = 0; i < p.count; i++) { if (i % 4000 === 0) await kit.rest(0); q.set(p.getX(i), p.getY(i), p.getZ(i)); nn.set(nr.getX(i), nr.getY(i), nr.getZ(i)).normalize(); let k = 0; for (const d of [0.25, 0.6, 1.3]) k += Math.min(1, Math.max(0, rock(q.x + nn.x * d, q.y + nn.y * d, q.z + nn.z * d) / d)); shade[i] = 0.42 + 0.58 * (k / 3); } } // how open each point lies
     for (let i = 0; i < p.count; i++) { // the land's own beds of cream, gold and rust
       const [x, z] = outOfCave(p.getX(i), p.getZ(i)), w = worn(x - MID.x, p.getY(i), z - MID.z, 2.6).c, deep = air(p.getX(i), p.getY(i), p.getZ(i)).all < 0.7 ? 0.86 : 1;
-      col.set([w[0] * deep, w[1] * deep, w[2] * deep], i * 3);
+      col.set([w[0] * deep * shade[i], w[1] * deep * shade[i], w[2] * deep * shade[i]], i * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     const m = put(g, stone); m.castShadow = m.receiveShadow = true; return m;
@@ -86,7 +90,7 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   const treads: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [];
   { const n = 32, run = (P.stair.u1 - P.stair.u0) / n; for (let i = 0; i < n; i++) { const a = P.stair.u0 + i * run, top = caveFloorAt(a, 9) - (CAVE.mid - CAVE.low) / n / 2, w = 2.18 + (rnd() - 0.5) * 0.08; treads.push(box(run + 0.03, 0.42, w).translate(a + run / 2, top - 0.21, stairMid(a + run / 2) + (rnd() - 0.5) * 0.05)); } }
   { const n = 24, run = (WELL.foot - WELL.head) / n, rise = (CAVE.top - CAVE.mid) / n; // the open stair: two stones to each step
-    for (let i = 0; i < n; i++) { const v = WELL.head + i * run, top = CAVE.top - i * rise; for (const s of [-1, 1]) treads.push(box(1.08 + (rnd() - 0.5) * 0.03, rise + 0.24, run + 0.035).translate(s * 0.55 + (rnd() - 0.5) * 0.02, top - (rise + 0.24) / 2 + (rnd() - 0.5) * 0.01, v + run / 2)); } }
+    for (let i = 0; i < n; i++) { const v = WELL.head + i * run, top = CAVE.top - i * rise + (rnd() - 0.5) * 0.008, low = CAVE.mid - 0.6; treads.push(box(2.2, top - low, run + 0.01).translate(0, (top + low) / 2, v + run / 2)); } } // each step one stone, the full width, standing on the rock beneath
   for (let u = -0.9; u < 1.7; u += 0.62) flags.push(box(0.58, 0.2, 2.1).translate(u + 0.31, CAVE.mid - 0.1, 1.8));
   const B = P.balcony;
   for (let u = B.u0; u < B.u1 - 0.01; u += 0.78) for (let v = 7.5; v < B.v1 - 0.01; v += 0.6) flags.push(box(0.76, 0.22, 0.58).translate(u + 0.39, CAVE.low - 0.11 + (rnd() - 0.5) * 0.01, v + 0.3));
@@ -172,8 +176,17 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   for (let i = 0; i < (fancy ? 26 : 12); i++) { const u = 14.8 + rnd() * 9.4, v = 6.4 + rnd() * 1.1; strand(new V(u, ceiling(u, v, CAVE.low + 2) - 0.05, v), 0.8 + rnd() * rnd() * 3.4, 0.025 + rnd() * 0.04); }
   { const m = put(mergeGeometries(strands)!, rootMat, 0, 0, 0, 0, loose); m.castShadow = true; m.receiveShadow = true; }
 
+  /* fallen stone along the foot of the walls, scanned from life: in the hall, at the landing and by the foot of the stair */
+  const rubble = (async () => {
+    const geos = await loadMeshes("scan-rocks").catch(() => null); if (!geos) return; const spots: THREE.Matrix4[][] = [[], [], []], q = new THREE.Quaternion(), e = new THREE.Euler();
+    const drop = (u: number, v: number, y: number, s: number) => spots[Math.floor(rnd() * 3)].push(new THREE.Matrix4().compose(new V(u, y - s * 0.25, v), q.clone().setFromEuler(e.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28)), new V(s, s * (0.5 + rnd() * 0.4), s)));
+    for (let i = 0; i < (fancy ? 140 : 60); i++) { const u = P.hall.u0 + 0.2 + rnd() * (P.hall.u1 - P.hall.u0 - 0.4), side = rnd() < 0.5, v = side ? P.hall.v0 + 0.15 + rnd() * rnd() * 0.5 : P.hall.v1 - 0.15 - rnd() * rnd() * 0.5; drop(u, v, CAVE.low, (0.04 + rnd() * rnd() * 0.16) * (rnd() < 0.15 ? 2 : 1)); }
+    for (let i = 0; i < (fancy ? 60 : 24); i++) { const u = P.stair.u0 + rnd() * (P.stair.u1 - P.stair.u0), s2 = rnd() < 0.5 ? -1 : 1, v = stairMid(u) + s2 * (1.02 + rnd() * 0.1); drop(u, v, caveFloorAt(u, 9) + 0.02, 0.03 + rnd() * rnd() * 0.08); }
+    for (let i = 0; i < (fancy ? 30 : 12); i++) { const u = -0.95 + rnd() * 2.5, v = rnd() < 0.5 ? 0.85 + rnd() * 0.15 : 2.7 + rnd() * 0.12; drop(u, v, CAVE.mid, 0.04 + rnd() * rnd() * 0.1); }
+    spots.forEach((list, k) => { const g = geos.get(`r${k}`); if (!g || !list.length) return; const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: kit.scan(`scan-r${k}_col`, true), normalMap: kit.scan(`scan-r${k}_nrm`), roughness: 0.95, color: new THREE.Color(1.05, 0.85, 0.65) }), list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = true; loose.add(im); });
+  })();
   return {
-    ready, group: all, loose,
+    ready: Promise.all([ready, rubble]).then(() => undefined), group: all, loose,
     /** Let it all go again. */
     wipe() { for (const g of [all, loose]) { g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); g.removeFromParent(); } },
   };

@@ -80,7 +80,10 @@ export const wellIn = (u: number, v: number) => Math.min(WELL.wall + 0.75 - Math
 /** Inside the thicket or the open stair, in the world. */
 export const overCaves = (x: number, z: number) => { const a = x - CAVE.x, b = z - CAVE.z; if (a * a + b * b > 1100) return -30; const [u, v] = inCave(x, z); return Math.max(thicketIn(u, v), wellIn(u, v)); };
 /** As the edge of the land there: only the caverns' own ways can be walked, down the middle of the open stair. */
-export const thicketEdge = (x: number, z: number) => (overCaves(x, z) > 0 ? caveEdge(x, z) : null);
+export const thicketEdge = (x: number, z: number) => {
+  if (overCaves(x, z) <= 0) return null; const [u, v] = inCave(x, z);
+  return v < WELL.face && v > WELL.head - 0.3 && Math.abs(u) < WELL.wall + 0.6 ? 1.95 - Math.abs(u) : caveEdge(x, z); // down the open stair one may walk a hand from its walls
+};
 /** Open to the sky over the stair, where the turf is cut away. */
 export const wellOpen = (x: number, z: number) => { const [u, v] = inCave(x, z); return Math.abs(u) < WELL.wall && v > WELL.head && v < WELL.face + 0.05; };
 
@@ -151,6 +154,8 @@ export const BELOW_WALKS: { pts: P2[]; half: number }[] = [
   { pts: [[99.6, -150.3], [102.6, -150.1], [104.9, -150]], half: 0.85 }, // to the glasshouse door
   { pts: [[-123.4, -140.6], [-121.6, -148.5], [-121.1, -155.5], [-122.7, -161.5]], half: 0.8 }, // from the studio's path to the courtyard's gate
 ];
+/** Metres from the path worn to the caverns, negative on it. */
+export function offCaveWalk(x: number, z: number) { const { pts, half } = BELOW_WALKS[0]; let d = 99; for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - ax - u * t, z - az - v * t)); } return d - half; }
 /** Points to walk between, for finding the way. */
 export function belowWalks(): P2[] {
   const out: P2[] = [];

@@ -8,7 +8,7 @@ import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
 import { makeMirror } from "./flow";
 import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
-import { caveDepth, caveEdge, caveHollow, caveMouth, inCave, outOfCave, overCaves, rimV, thicketEdge, thicketIn, underGlass, WELL, wellIn, wellOpen } from "./below-map";
+import { caveDepth, caveEdge, caveHollow, caveMouth, inCave, offCaveWalk, outOfCave, overCaves, rimV, thicketEdge, thicketIn, underGlass, WELL, wellIn, wellOpen } from "./below-map";
 import { makeMaze } from "./maze";
 import { makeShelters } from "./shelters";
 import { makeStream, streamStones } from "./stream";
@@ -69,7 +69,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     if (offPath(x, z) < r) { console.warn("Ouranos: no room for a crag at", cx, cz); continue; }
     const m = new THREE.Mesh(tower(h, r, 300 + i, fancy ? 0.8 : 0.55), mats.rock);
     m.position.set(x, farGround(x, z) - 1.2, z); m.castShadow = m.receiveShadow = true;
-    all.add(m); circs.push({ x, z, r: r * 0.95 });
+    all.add(m); circs.push({ x, z, r: r * 1.1 }); // its foot flares out wider than its body
     await nextFrame();
   }
 
@@ -327,8 +327,9 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
     const a = u + (rnd() - 0.5) * 1.1, b = v + (rnd() - 0.5) * 0.9; if (thicketIn(a, b) < 0.35 || rnd() < 0.12) continue; const [x, z] = outOfCave(a, b);
     if (rnd() < 0.09) put(olive, x, z, 1.0 + rnd() * 0.45); else put(laurel, x, z, (0.62 + rnd() * 0.5) * (b < WELL.face + 2 ? 0.85 : 1));
   }
-  // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
-  for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
+  // room for the house and its wings: no tree reaches into them. Its place stays taken until all is planted, so that nothing else moves
+  { const reach = { pine: 4.4, olive: 3.3, fig: 3.1, violet: 3.7, laurel: 1.7 } as const; // and no other tree's crown reaches through a wall of the house or its wings either
+    for (const [k, list] of [["pine", pine], ["olive", olive], ["fig", fig], ["violet", violet], ["laurel", laurel]] as const) for (let i = list.length - 1; i >= 0; i--) { const [x, z] = [list[i].elements[12], list[i].elements[14]], sc = new THREE.Vector3().setFromMatrixScale(list[i]).x; if (Math.min(offWing(x, z), Math.hypot(x - HOUSE.x, z - HOUSE.z) - HOUSE.r) < reach[k] * Math.max(1, sc)) { list.splice(i, 1); FELLED.push([x, z]); } } }
   const cedar = CEDARS.map(([u, v, s, turn]) => { const [x, z] = outOf(CLOISTER, u, v); kit.circs.push({ x, z, r: 0.75 * s }); return new THREE.Matrix4().compose(new THREE.Vector3(x, foot(x, z, 0.6) - 0.02, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn), new THREE.Vector3(s, s, s)); }); kit.planted.cedar = cedar;
   makeRoom({ olive, fig, pine, violet }, { olive: 1.9, fig: 1.6, pine: 2.6, violet: 2.6 }, 1.0, 2);
   for (const [k, v] of Object.entries({ olive, fig, pine, laurel, violet })) (kit.planted[k] ??= []).push(...v);
@@ -347,9 +348,10 @@ async function stoneField(kit: Kit, spot: () => readonly [number, number], rnd: 
     if (farEdge(x, z) < 2.5 || offPath(x, z) < 0.4 + s || solid(x, z, 1) || bridgeEdge(x, z) > -3 || gold(x, z) > 0.1 || shore(x, z) < 0.6 || jettyView(x, z) || byWillow(x, z, 1.6) || rnd() > 0.32 + 0.68 * dry || Math.hypot(x - GLADE.x, z - GLADE.z) < 4) continue;
     ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, farGround(x, z) - s * 0.12, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6.28, (rnd() - 0.5) * 0.3)), new THREE.Vector3(s, s, s)));
     cs.push(new THREE.Color(1.35, 1.35, 1.35).lerp(new THREE.Color(2.1, 2.05, 2.0), dry).multiplyScalar(0.9 + rnd() * 0.35));
-    if (big) kit.circs.push({ x, z, r: s * 1.1 });
   }
-  { const kept = { rock: [...ms] }; makeRoom(kept, { rock: 0.7 }, 0.45); for (let i = ms.length - 1; i >= 0; i--) if (!kept.rock.includes(ms[i])) { ms.splice(i, 1); cs.splice(i, 1); } }
+  { const kept = { rock: [...ms] }; makeRoom(kept, { rock: 0.7 }, 0.45); for (let i = ms.length - 1; i >= 0; i--) { const m = ms[i], x = m.elements[12], z = m.elements[14], sc = new THREE.Vector3().setFromMatrixScale(m).x, [u, v] = inCave(x, z);
+      if (!kept.rock.includes(m) || Math.min(offStone(x, z), offDirt(x, z), offCaveWalk(x, z)) < 0.45 + sc * 0.9 || wellIn(u, v) > -2.5) { ms.splice(i, 1); cs.splice(i, 1); } } } // none lies on a path, nor about the head of the caverns' stair
+  for (const m of ms) { const sc = new THREE.Vector3().setFromMatrixScale(m).x; if (sc > 0.85) kit.circs.push({ x: m.elements[12], z: m.elements[14], r: sc * 1.1 }); } // and only the boulders still there stand in the way
   pondStones(kit, ms, cs); streamStones(kit, ms, cs);
   (kit.planted.rock ??= []).push(...ms);
   await kit.boulders(ms, cs);

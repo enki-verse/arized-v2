@@ -61,13 +61,17 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
   kit.shadowed(all);
 
   /* the glass, misted: more towards the bottom and in drifts where the warm air rises */
-  const mist = kit.picture(fancy ? 512 : 256, (c, s) => {
-    c.fillStyle = "#000"; c.fillRect(0, 0, s, s); const g = c.createLinearGradient(0, 0, 0, s); g.addColorStop(0, "rgba(255,255,255,0.18)"); g.addColorStop(0.6, "rgba(255,255,255,0.34)"); g.addColorStop(1, "rgba(255,255,255,0.58)"); c.fillStyle = g; c.fillRect(0, 0, s, s);
-    const r = kit.dice(182); for (let i = 0; i < 260; i++) { const x = r() * s, y = r() * s, l = s * (0.02 + r() * 0.12); c.strokeStyle = `rgba(255,255,255,${0.05 + r() * 0.1})`; c.lineWidth = 1 + r() * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 3, y + l); c.stroke(); } // drops running down
-    for (let i = 0; i < 90; i++) { const x = r() * s, y = r() * s, q = s * (0.03 + r() * 0.08), h = c.createRadialGradient(x, y, 0, x, y, q); h.addColorStop(0, "rgba(255,255,255,0.22)"); h.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = h; c.fillRect(x - q, y - q, 2 * q, 2 * q); }
+  const mist = kit.picture(fancy ? 1024 : 256, (c, s) => {
+    c.fillStyle = "#000"; c.fillRect(0, 0, s, s); const g = c.createLinearGradient(0, 0, 0, s); g.addColorStop(0, "rgba(255,255,255,0.86)"); g.addColorStop(0.5, "rgba(255,255,255,0.93)"); g.addColorStop(1, "rgba(255,255,255,0.98)"); c.fillStyle = g; c.fillRect(0, 0, s, s); // steamed right up, thickest low down
+    const r = kit.dice(182);
+    for (let i = 0; i < 70; i++) { const x = r() * s, y = r() * s, q = s * (0.04 + r() * 0.1), h = c.createRadialGradient(x, y, 0, x, y, q); h.addColorStop(0, "rgba(255,255,255,0.16)"); h.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = h; c.fillRect(x - q, y - q, 2 * q, 2 * q); } // drifts where the warm air rises
+    c.globalCompositeOperation = "destination-out"; // runnels: where a drop has run, the glass shows clear
+    for (let i = 0; i < (fancy ? 150 : 60); i++) { let x = r() * s, y = r() * s * 0.85; const l = s * (0.05 + r() * 0.3), w = (1 + r() * 2.2) * s / 1024; c.strokeStyle = `rgba(0,0,0,${0.25 + r() * 0.3})`; c.lineWidth = w * 2; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 10; k++) { x += (r() - 0.5) * w * 4; y += l / 10; c.lineTo(x, y); } c.stroke(); c.fillStyle = "rgba(0,0,0,0.6)"; c.beginPath(); c.arc(x, y, w * 2.2, 0, 7); c.fill(); }
+    c.globalCompositeOperation = "source-over";
+    for (let i = 0; i < (fancy ? 2600 : 500); i++) { const x = r() * s, y = r() * s, q = (0.6 + r() * r() * 3) * s / 1024; c.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.3})`; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); } // beads standing on the steam
   });
-  mist.wrapS = mist.wrapT = THREE.RepeatWrapping;
-  const glass = nm("mistedglass", new THREE.MeshStandardMaterial({ color: 0xe6f2ea, alphaMap: mist, transparent: true, opacity: 1, roughness: 0.18, metalness: 0, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide }));
+  mist.wrapS = mist.wrapT = THREE.RepeatWrapping; mist.colorSpace = THREE.NoColorSpace; // read as painted: an alpha map is not a colour
+  const glass = nm("mistedglass", new THREE.MeshStandardMaterial({ color: 0xdfece4, emissive: 0x2c3a30, alphaMap: mist, transparent: true, opacity: 1, roughness: 0.55, metalness: 0, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide }));
   const panes: THREE.BufferGeometry[] = [], H = G.ridge - G.eave;
   const mapped = (g: THREE.BufferGeometry, uv: (x: number, y: number, z: number) => [number, number]) => { const p = g.attributes.position, t = g.attributes.uv; for (let i = 0; i < p.count; i++) t.setXY(i, ...uv(p.getX(i), p.getY(i), p.getZ(i))); return g; };
   for (const s of [-1, 1]) panes.push(mapped(new THREE.PlaneGeometry(G.d, G.eave - G.sill).rotateY((s * Math.PI) / 2).translate(s * W, (G.eave + G.sill) / 2, 0), (x, y, z) => [z / 3, (y - G.sill) / 3]));

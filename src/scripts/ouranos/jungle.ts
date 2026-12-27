@@ -85,7 +85,7 @@ function leafGeo(S: number, r: R, w: number, h: number, o: Opt = {}) {
 }
 
 export async function makeJungle(kit: Kit, floor: number) {
-  const { fancy } = kit, rnd = kit.dice(211), group = new THREE.Group(), many = fancy ? 1 : 0.5, S = fancy ? 2048 : 1024, U = S / 8;
+  const { fancy } = kit, rnd = kit.dice(211), group = new THREE.Group(), many = fancy ? 1.5 : 0.5, S = fancy ? 2048 : 1024, U = S / 8;
   const reg = (i: number, j: number, w: number, h: number): R => ({ x: i * U, y: j * U, w: w * U, h: h * U });
   const A = { monstera: reg(0, 0, 4, 4), banana: reg(4, 0, 2, 4), alocasia: reg(6, 0, 2, 2), calathea: reg(6, 2, 1, 2), strelitzia: reg(7, 2, 1, 2), treefern: reg(0, 4, 2, 4), pothos: reg(2, 4, 1, 1), orchid: reg(2, 5, 1, 1), brom: reg(3, 4, 1, 2), fern: reg(2, 6, 1, 2), spathe: reg(3, 6, 1, 1), anthurium: reg(3, 7, 1, 1), leaflet: reg(4, 4, 1, 4), maranta: reg(5, 4, 1, 2), caladium: reg(6, 4, 2, 2), selag: reg(5, 6, 1, 2), begonia: reg(6, 6, 2, 2) };
   const { col, hi, c, h } = sheet(S);
@@ -339,7 +339,8 @@ export async function makeJungle(kit: Kit, floor: number) {
     const [u, v] = inPot(k0), soil = potSoil(k0), top = new V(u - Math.sign(u) * 0.35, soil + hgt, v + (rnd() - 0.5) * 0.3); tube([new V(u, soil - 0.1, v), new V(u, soil + hgt * 0.5, v).lerp(top, 0.3), top], 0.07, 0.055, "#6b6253", "#857a62", 12, 10, 0.03);
     const n = fancy ? 11 : 8;
     for (let k = 0; k < n; k++) { const yaw = k * GOLD, up = 0.35 + rnd() * 0.5 - (k < 3 ? 0.3 : 0), len = 1.5 + rnd() * 0.6, pts: THREE.Vector3[] = [], dir = new V(Math.sin(yaw), 0, Math.cos(yaw));
-      for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(top.clone().addScaledVector(dir, len * t * Math.cos(up * (1 - t * 1.6))).add(new V(0, len * (Math.sin(up) * t - 0.45 * t * t), 0))); }
+      const under = (q: THREE.Vector3) => Math.abs(q.x) < G.w / 2 - 0.25 && Math.abs(q.z) < G.d / 2 - 0.25 && q.y < G.eave + (G.ridge - G.eave) * Math.sqrt(Math.max(0, 1 - (q.x / (G.w / 2)) ** 2)) - 0.3; // the rib, and the leaflets either side of it, under the glass
+      for (let L = len, tries = 0; tries < 10; tries++, L *= 0.85) { pts.length = 0; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(top.clone().addScaledVector(dir, L * t * Math.cos(up * (1 - t * 1.6))).add(new V(0, L * (Math.sin(up) * t - 0.45 * t * t), 0))); } if (pts.every(under)) break; }
       const cv = tube(pts, 0.022, 0.006, "#5d7a38", "#6f8c42", 10, 5), at = new V(), ah = new V();
       const pairs = Math.round((fancy ? 30 : 18)); for (let i = 2; i < pairs; i++) { const t = i / pairs; cv.getPointAt(t, at); cv.getPointAt(Math.min(1, t + 0.02), ah); const fwd = Math.atan2(ah.x - at.x, ah.z - at.z); for (const s of [-1, 1]) add(leafletG, leafM, place(at.x, at.y, at.z, fwd + s * (1.05 - t * 0.3), 1.9 - t * 0.4, s * 0.5, 0.75 + 0.5 * Math.sin(Math.PI * Math.min(1, t * 1.1)))); } }
   }
@@ -400,7 +401,48 @@ export async function makeJungle(kit: Kit, floor: number) {
   for (let i = 0; i < 160 * many; i++) { const [u, v] = anywhere(); if (!clear(u, v, -0.1)) continue; const round = Math.hypot(u, v - GLASS_ROUND.v) < GLASS_ROUND.r, g = new THREE.SphereGeometry(0.08 + rnd() * 0.16, 9, 4, 0, TAU, 0, Math.PI / 2).scale(1.4, 0.2 + rnd() * 0.22, 1.1 + rnd() * 0.4).rotateY(rnd() * TAU).translate(u, (round ? floor + 0.31 : soil + 0.028) - 0.02, v); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2, uv.getY(k) * 0.7); mounds.push(g); }
   { const m = new THREE.Mesh(mergeGeometries(mounds)!, mossM); m.receiveShadow = true; group.add(m); }
 
+  /* lianas: woody ropes out of the beds, up the tree ferns' trunks and over to the roof, and down again in loops */
+  for (const [u, v, hgt, base0] of ferns.slice(0, fancy ? 7 : 4)) {
+    const sl = base0 ?? soil, side = u < 0 ? -1 : 1, a0 = rnd() * TAU, pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 6; k++) { const t = k / 6, a = a0 + t * 4.5; pts.push(new V(u + Math.sin(a) * 0.23, sl - 0.05 + t * hgt * 0.92, v + Math.cos(a) * 0.23)); } // round the trunk
+    const top = pts[pts.length - 1], far = new V(side * (W - 0.4) * (0.4 + rnd() * 0.5), roofAt(side * (W - 0.4) * 0.6) - 0.15, v + (rnd() - 0.5) * 2), sag = top.clone().lerp(far, 0.5); sag.y = Math.min(top.y, far.y) - 0.6 - rnd() * 0.7;
+    pts.push(top.clone().lerp(sag, 0.5).add(new V(0, -0.2, 0)), sag, sag.clone().lerp(far, 0.6).add(new V(0, 0.15, 0)), far);
+    const cv = tube(pts, 0.032, 0.016, "#4a3a26", "#5e4a2e", 34, 6, 0.25), at = new V();
+    for (let k = 0; k < 14; k++) { cv.getPointAt(0.45 + rnd() * 0.55, at); add(heartG, leafM, place(at.x, at.y - 0.02, at.z, rnd() * TAU, 2.2 + (rnd() - 0.5) * 0.8, 0, 1.6 + rnd() * 0.8)); } // its own leaves, larger than the pothos'
+    for (let k = 0; k < 3; k++) { cv.getPointAt(0.55 + rnd() * 0.4, at); const drop = 0.9 + rnd() * 1.6, d: THREE.Vector3[] = []; for (let j = 0; j <= 5; j++) d.push(new V(at.x + Math.sin(j + k) * 0.03, at.y - drop * (j / 5), at.z + Math.cos(j * 1.3) * 0.03)); tube(d, 0.006, 0.004, "#6b5a40", "#b9a27a", 8, 3); } // aerial roots let down from it
+  }
+  /* old man's beard: grey-green moss hanging in hanks from the roof and the crowns, to make the air look heavy */
+  const beard = (at: THREE.Vector3, long: number) => { for (let k = 0; k < (fancy ? 9 : 5); k++) { const a = rnd() * TAU, o = rnd() * 0.12, l = long * (0.5 + rnd() * 0.5), d: THREE.Vector3[] = []; for (let j = 0; j <= 4; j++) { const t = j / 4; d.push(new V(at.x + Math.sin(a) * o * (1 + t) + Math.sin(t * 6 + k) * 0.025, at.y - l * t, at.z + Math.cos(a) * o * (1 + t) + Math.cos(t * 5 + k) * 0.025)); } tube(d, 0.007, 0.002, "#7d8a6a", "#a5ad8f", 6, 3); } };
+  for (let i = 0; i < 26 * many; i++) { const u = (rnd() - 0.5) * (G.w - 1.2), v = -DD + 0.6 + rnd() * (G.d - 1.2); beard(new V(u, roofAt(u) - 0.04, v), 0.35 + rnd() * 0.8); }
+  for (const [u, v, hgt, base0] of ferns) for (let k = 0; k < 2; k++) beard(new V(u + (rnd() - 0.5) * 0.5, (base0 ?? soil) + hgt - 0.05, v + (rnd() - 0.5) * 0.5), 0.25 + rnd() * 0.4);
+  /* pitcher plants hanging from the ribs: each pitcher on its tendril, mottled red over green, its lid lifted */
+  { const prof: THREE.Vector2[] = []; for (let k = 0; k <= 10; k++) { const t = k / 10; prof.push(new THREE.Vector2(0.012 + 0.04 * Math.sin(Math.min(1, t * 1.25) * Math.PI) * (t < 0.7 ? 1 : 0.75) + (t > 0.9 ? 0.012 : 0), t * 0.2)); }
+    const cup = new THREE.LatheGeometry(prof, 10), lid = new THREE.CircleGeometry(0.035, 10).rotateX(-1.0).translate(0, 0.215, -0.03), col = (g: THREE.BufferGeometry, f: (y: number) => [number, number, number]) => { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let k = 0; k < p.count; k++) c.set(f(p.getY(k)), k * 3); g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.deleteAttribute("uv"); return g; };
+    const pitcher = mergeGeometries([col(cup.toNonIndexed(), (y) => { const t = y / 0.2; return [0.25 + 0.45 * t, 0.42 - 0.3 * t, 0.12]; }), col(lid.toNonIndexed(), () => [0.62, 0.16, 0.1])])!;
+    for (let i = 0; i < 16 * many; i++) { const u = (rnd() < 0.5 ? -1 : 1) * (W - 0.5 - rnd() * 1.4), v = -DD + 0.8 + rnd() * (G.d - 1.6), top = roofAt(u) - 0.05, hang = 0.9 + rnd() * 1.3, d: THREE.Vector3[] = []; for (let j = 0; j <= 5; j++) d.push(new V(u + Math.sin(j * 1.7 + i) * 0.05, top - hang * (j / 5), v + Math.cos(j + i) * 0.05)); tube(d, 0.005, 0.004, "#5f7a33", "#7a5a2a", 8, 3);
+      for (let k = 0; k < 2 + Math.floor(rnd() * 3); k++) { const t = 0.4 + rnd() * 0.6, y = top - hang * t - 0.05, a = rnd() * TAU; add(pitcher, flowerM, place(u + Math.sin(a) * 0.12, y - 0.2, v + Math.cos(a) * 0.12, rnd() * TAU, (rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.25, 0.8 + rnd() * 0.6)); add(bromG[0], leafM, place(u, y + 0.02, v, a + Math.PI, 1.1, 0, 0.7)); } }
+  }
+  /* a fallen log over the edge of the round bed, mossed over, with brackets of fungus and ferns along its back */
+  { const L = 1.45, r0 = 0.15, a = -0.6, cx = -0.2, cz = GLASS_ROUND.v - 0.75, g = new THREE.CylinderGeometry(r0 * 0.85, r0, L, fancy ? 18 : 10, 6, false).rotateZ(Math.PI / 2).rotateY(a), p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), w = 1 + 0.06 * Math.sin(x * 9 + z * 7) + 0.04 * Math.sin(y * 13); p.setXYZ(k, x * (Math.abs(x) > L * 0.45 ? 1 : 1), y * w, z * w); }
+    g.translate(cx, floor + 0.31 + r0 * 0.7, cz); g.computeVertexNormals(); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 3, uv.getY(k) * 4); const log = new THREE.Mesh(g, mossM); log.castShadow = log.receiveShadow = true; group.add(log);
+    const ax = new V(Math.cos(a), 0, -Math.sin(a)), brk = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI, 0, Math.PI / 2).scale(1, 0.22, 1), bc = new Float32Array(brk.attributes.position.count * 3); for (let k = 0; k < bc.length; k += 3) { const y = brk.attributes.position.getY(k / 3); bc.set([0.78 - y * 0.4, 0.55 - y * 0.25, 0.3], k); } brk.setAttribute("color", new THREE.BufferAttribute(bc, 3)); brk.deleteAttribute("uv");
+    for (let k = 0; k < 14; k++) { const t = (rnd() - 0.5) * L * 0.85, side = rnd() < 0.5 ? -1 : 1, s0 = 0.03 + rnd() * 0.05, at = new V(cx, floor + 0.31 + r0 * 0.7, cz).addScaledVector(ax, t); add(brk, flowerM, place(at.x + side * Math.sin(a) * r0 * 0.95, at.y + (rnd() - 0.3) * r0, at.z + side * Math.cos(a) * r0 * 0.95, a + (side > 0 ? 0 : Math.PI), 0, 0, s0)); }
+    for (let k = 0; k < 7; k++) { const t = (rnd() - 0.5) * L * 0.8, at = new V(cx, floor + 0.31 + r0 * 1.6, cz).addScaledVector(ax, t); for (let j = 0; j < 6; j++) add(bromG[1], mattM, place(at.x, at.y, at.z, j * 1.05 + rnd(), 0.9 + rnd() * 0.4, 0, 0.45)); }
+  }
+  /* air plants: little silver rosettes along the lianas' backs and on the uprights */
+  for (let i = 0; i < 24 * many; i++) { const s0 = rnd() < 0.5 ? -1 : 1, at = new V(s0 * (W - 0.12), G.sill + 0.4 + rnd() * (G.eave - G.sill), -DD + 0.5 + rnd() * (G.d - 1)); for (let j = 0; j < 9; j++) add(bromG[0], mattM, place(at.x, at.y, at.z, j * GOLD, 0.6 + (j / 9) * 0.9, 0, 0.32)); }
+
   /* everything planted many times over, and the stems */
+  /* nothing grows through the glass: a leaf whose tip would reach the walls or the roof is made smaller, from where it is joined on, until it fits */
+  const tips = new Map<string, { pts: THREE.Vector3[]; r: number }>(), tipOf = (g: THREE.BufferGeometry) => { let t = tips.get(g.uuid); if (!t) { const p = g.attributes.position, step = Math.max(1, Math.floor(p.count / 48)), pts: THREE.Vector3[] = []; let r = 0; for (let k = 0; k < p.count; k += step) { const w = new V().fromBufferAttribute(p, k); pts.push(w); r = Math.max(r, w.length()); } tips.set(g.uuid, (t = { pts, r })); } return t; }; // points over the whole leaf: an arching blade is highest in its middle, not at its tip
+  const within = (q: THREE.Vector3, m = 0.08) => Math.abs(q.x) < W - m && Math.abs(q.z) < DD - m && q.y < roofAt(q.x) - m;
+  const room = (q: THREE.Vector3) => Math.min(W - 0.08 - Math.abs(q.x), DD - 0.08 - Math.abs(q.z), roofAt(q.x) - 0.08 - q.y);
+  const fit = (g: THREE.BufferGeometry, mx: THREE.Matrix4) => { const o = new V().setFromMatrixPosition(mx), t = tipOf(g), sc = new V().setFromMatrixScale(mx); if (!within(o, 0.02)) return 0.001; if (room(o) > t.r * Math.max(sc.x, sc.y, sc.z) + 0.05) return 1; // a leaf rooted in the glass itself is left out
+    const ws = t.pts.map((q) => q.clone().applyMatrix4(mx)), ok = (f: number) => ws.every((q) => within(o.clone().lerp(q, f)));
+    if (ok(1)) return 1; let lo = 0, hi = 1; for (let k = 0; k < 8; k++) { const f = (lo + hi) / 2; if (ok(f)) lo = f; else hi = f; } return Math.max(0.15, lo); };
+  for (const l of lists.values()) for (let i = 0; i < l.m.length; i++) { const f = fit(l.g, l.m[i]); if (f < 1) l.m[i] = l.m[i].clone().multiply(new THREE.Matrix4().makeScale(f, f, f)); }
+  for (const t of turning) for (const b of t.list) b.s *= fit(t.g, place(b.p.x, b.p.y, b.p.z, b.yaw, b.tilt, b.roll, b.s));
   for (const l of lists.values()) instanced(l.g, l.mat, l.m, l.shadow);
   for (const t of turning) { if (!t.list.length) continue; t.im = instanced(t.g, t.mat, t.list.map((b) => place(b.p.x, b.p.y, b.p.z, b.yaw, b.tilt, b.roll, b.s)), fancy)!; t.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } // these move, so a phone keeps its own copy of where they are
   { const m = new THREE.Mesh(mergeGeometries(stems)!, stemM); m.castShadow = fancy; m.receiveShadow = true; group.add(m); }
@@ -408,11 +450,11 @@ export async function makeJungle(kit: Kit, floor: number) {
   /* turning: each leaf and flower eases round towards whoever stands near, and back again when they go */
   const eye = new V();
   const turn = (t: (typeof turning)[number], k: number) => {
-    const im = t.im; if (!im) return; let moved = false;
+    const im = t.im; if (!im) return; let moved = false; const inHouse = Math.abs(eye.x) < W && Math.abs(eye.z) < DD; // only someone inside: through the steam they can't see who stands outside
     t.list.forEach((b, i) => {
-      const dx = eye.x - b.p.x, dz = eye.z - b.p.z, d = Math.hypot(dx, dz), w = 1 - THREE.MathUtils.smoothstep(d, 1.5, t.near), want = w > 0 ? Math.atan2(dx, dz) : b.yaw, diff = Math.atan2(Math.sin(want - b.now), Math.cos(want - b.now)) * (w > 0 ? Math.min(1, w * 1.6) : 1);
+      const dx = eye.x - b.p.x, dz = eye.z - b.p.z, d = Math.hypot(dx, dz), w = inHouse ? 1 - THREE.MathUtils.smoothstep(d, 1.5, t.near) : 0, want = w > 0 ? Math.atan2(dx, dz) : b.yaw, diff = Math.atan2(Math.sin(want - b.now), Math.cos(want - b.now)) * (w > 0 ? Math.min(1, w * 1.6) : 1);
       const lift = b.lift + (w - b.lift) * k; if (Math.abs(diff) < 0.002 && Math.abs(lift - b.lift) < 0.002) return;
-      b.now += diff * k; b.lift = lift; const look = Math.atan2(eye.y - b.p.y, Math.max(0.3, d)); im.setMatrixAt(i, place(b.p.x, b.p.y, b.p.z, b.now, b.tilt * (1 - lift * 0.55) - lift * look * 0.4, b.roll * (1 - lift), b.s)); moved = true;
+      b.now += diff * k; b.lift = lift; const look = Math.atan2(eye.y - b.p.y, Math.max(0.3, d)); const mx = place(b.p.x, b.p.y, b.p.z, b.now, b.tilt * (1 - lift * 0.55) - lift * look * 0.4, b.roll * (1 - lift), b.s), f = fit(t.g, mx); im.setMatrixAt(i, f < 1 ? mx.multiply(new THREE.Matrix4().makeScale(f, f, f)) : mx); moved = true; // and turned, it still keeps inside the glass
     });
     if (moved) im.instanceMatrix.needsUpdate = true;
   };
