@@ -4,6 +4,7 @@
  * The boards themselves belong to the house (wings.ts); the writing comes with the great room and goes with it.
  */
 import * as THREE from "three";
+import { spent } from "./lean";
 import { BOARD, BOARDS, fromWing, GREAT, GREAT_BOARD, HOUSE_STEPS, RECESS, WING } from "./house-map";
 import type { Kit } from "./kit";
 
@@ -74,6 +75,7 @@ class Chalk {
       const grain = r(), keep = grain < 0.1 ? 0.45 : 0.84 + grain * 0.16, haze = 9 + 9 * soft(x * 0.35, j * 0.4) + 3 * soft(w - 1 - x, j) + 4 * grain, k = (h - 1 - j) * w + x;
       out[k * 2] = Math.min(255, d[i * 4] * keep + haze); out[k * 2 + 1] = Math.min(255, d[i * 4 + 1] * keep);
     }
+    spent(d);
     const t = new THREE.DataTexture(out, w, h, THREE.RGFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 2; t.needsUpdate = true; t.onUpdate = () => { t.image = { data: null as unknown as Uint8Array, width: w, height: h }; t.onUpdate = null; };
     this.c.canvas.width = this.c.canvas.height = 0; // phones keep a tight count of canvases
     return t;

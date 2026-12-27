@@ -20,9 +20,9 @@ export type Host = { sit: (s: Seat) => void; mix: () => void; play: (what: Playi
 
 export async function makePlaces(to: THREE.Object3D, kit: Kit, data: PlaceData, host: Host, o: { baked: boolean }) {
   const bake = (area: string, room?: string, eye?: string) => (o.baked ? bakeLater(kit.scene, to, area, !kit.fancy, room, eye).catch((e) => console.warn("Ouranos: no baked light for", area, e)) : Promise.resolve());
-  const cloister = makeCloister(to, kit, data); await kit.rest(150); await bake("cloister", `length(vRoom.xz - vec2(${CLOISTER.x.toFixed(1)}, ${CLOISTER.z.toFixed(1)})) < 14.5`, "1.45 / sqrt(1.0 + 0.7 * dot(irradiance, vec3(0.333)))"); await kit.rest(150);
-  const theatre = makeTheatre(to, kit, data); await kit.rest(150); await bake("theatre"); await kit.rest(150);
-  const studio = makeStudio(to, kit, data); await kit.rest(150); await bake("studio", `abs(vRoom.x - ${STUDIO.x.toFixed(2)}) < ${(STUDIO.d / 2 - 0.1).toFixed(2)} && abs(vRoom.z - ${STUDIO.z.toFixed(2)}) < ${(STUDIO.w / 2 - 0.1).toFixed(2)}`, "1.7 / sqrt(1.0 + 0.6 * dot(irradiance, vec3(0.333)))");
+  const cloister = await kit.alone(async () => { const made = makeCloister(to, kit, data); await kit.rest(150); await bake("cloister", `length(vRoom.xz - vec2(${CLOISTER.x.toFixed(1)}, ${CLOISTER.z.toFixed(1)})) < 14.5`, "1.45 / sqrt(1.0 + 0.7 * dot(irradiance, vec3(0.333)))"); return made; });
+  const theatre = await kit.alone(async () => { const made = makeTheatre(to, kit, data); await kit.rest(150); await bake("theatre"); return made; });
+  const studio = await kit.alone(async () => { const made = makeStudio(to, kit, data); await kit.rest(150); await bake("studio", `abs(vRoom.x - ${STUDIO.x.toFixed(2)}) < ${(STUDIO.d / 2 - 0.1).toFixed(2)} && abs(vRoom.z - ${STUDIO.z.toFixed(2)}) < ${(STUDIO.w / 2 - 0.1).toFixed(2)}`, "1.7 / sqrt(1.0 + 0.6 * dot(irradiance, vec3(0.333)))"); return made; });
   kit.reshade();
 
   const [bx, bz] = outOf(CLOISTER, 0, BENCH.z), bench: Seat = { x: bx, z: bz, y: CLOISTER.y + 1.22, look: CLOISTER.turn }, seats: Readable[] = [bench, theatre.seat].map((s) => ({ kind: "deed", say: "Sit for a while", act: () => host.sit(s), x: s.x, z: s.z, y: s.y, near: 1.6 }));

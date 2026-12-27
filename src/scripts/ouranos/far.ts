@@ -122,11 +122,11 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   house.planted(); kit.grow({ laurel: house.trees });
   for (const [x, z] of FELLED.splice(0)) { const i = circs.findIndex((c) => Math.hypot(c.x - x, c.z - z) < 0.01); if (i >= 0) circs.splice(i, 1); }
   let great: HouseRoom | null = null, coming: Promise<void> | null = null, held = 0, swung = false;
-  const fetchRoom = () => (coming ??= (async () => {
+  const fetchRoom = () => (coming ??= kit.alone(async () => {
     const { makeHouseRoom } = await import("./house-room"), r = await makeHouseRoom(kit); r.room.visible = false; all.add(r.room); r.room.updateMatrixWorld(true);
     if (baked) await bakeLater(scene, r.room, "great", !fancy, "true", EYE).catch((e) => console.warn("Ouranos: the great room has no baked light", e));
     great = r; settled();
-  })().catch((e) => { console.error("Ouranos: the great room is missing", e); setTimeout(() => { coming = null; }, 15000); }));
+  }).catch((e) => { console.error("Ouranos: the great room is missing", e); setTimeout(() => { coming = null; }, 15000); }));
   const leaveRoom = () => {
     if (!great) return;
     great.room.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m as THREE.InstancedMesh).isInstancedMesh && (m as THREE.InstancedMesh).dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k.lightMap) { k.lightMap.dispose(); k.dispose(); } });

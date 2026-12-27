@@ -17,11 +17,15 @@ const uploaded = new WeakSet<object>(), waiting = new WeakSet<object>();
 export function watchUploads() {
   for (const kind of [THREE.BufferAttribute, THREE.InterleavedBuffer]) (kind.prototype as { onUploadCallback: () => void }).onUploadCallback = function (this: object) { uploaded.add(this); };
 }
-const slimmed = new WeakSet<object>(), readers = new WeakMap<object, Set<object>>();
+/** A working copy that nobody reads any more: give its memory back now, not when the browser next sweeps up. */
+export function spent(...all: (ArrayBufferLike | ArrayBufferView)[]) {
+  for (const x of all) { const b = (ArrayBuffer.isView(x) ? x.buffer : x) as ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }; try { b.transfer?.(0); } catch { /* then it goes with the next sweep */ } }
+}
+const slimmed = new WeakSet<object>(), swapped = new WeakMap<object, THREE.BufferAttribute>(), readers = new WeakMap<object, Set<object>>();
 /** Give a shape's numbers back to the system now, not when the browser next sweeps up; only once no other shape reads them. */
-function giveBack(a: object, numbers: THREE.TypedArray) {
-  const b = numbers.buffer as ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }, all = readers.get(b); all?.delete(a);
-  if (all && !all.size && numbers.byteLength === b.byteLength) queueMicrotask(() => { try { b.transfer?.(0); } catch { /* then it goes with the next sweep */ } });
+function giveBack(a: object, numbers: THREE.TypedArray, alone = false) {
+  const b = numbers.buffer, all = readers.get(b); all?.delete(a);
+  if ((all ? !all.size : alone) && numbers.byteLength === b.byteLength) queueMicrotask(() => spent(b));
 }
 /**
  * Shapes in fewer bytes, before they are drawn for the first time: the way a surface faces in four bytes instead of twelve, places in a
@@ -29,15 +33,19 @@ function giveBack(a: object, numbers: THREE.TypedArray) {
  */
 export function slim(scene: THREE.Object3D) {
   const still = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined | null): a is THREE.BufferAttribute => !!a && (a as THREE.BufferAttribute).isBufferAttribute && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && !uploaded.has(a) && (a as THREE.BufferAttribute).usage === THREE.StaticDrawUsage; // one that was turned or moved while it was being built counts too: only `usage` says that a shape will change
+  /** Put the small one in place of the large one, which goes back to the system at once; shapes that share a large one share the small one too. */
+  const swap = (big: THREE.BufferAttribute, small: THREE.BufferAttribute) => { swapped.set(big, small); giveBack(big, big.array as THREE.TypedArray, true); return small; };
   scene.traverse((o) => {
     const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (!g || slimmed.has(g)) return; slimmed.add(g);
+    for (const name of ["normal", "uv1"]) { const now = g.attributes[name] && swapped.get(g.attributes[name]); if (now) g.setAttribute(name, now); }
+    if (g.index && swapped.has(g.index)) g.setIndex(swapped.get(g.index)!);
     const { normal, uv1 } = g.attributes, index = g.index;
     if (still(normal) && normal.array instanceof Float32Array && normal.itemSize === 3) {
       const f = normal.array, b = new Int8Array(normal.count * 4); for (let i = 0, j = 0; i < f.length; i += 3, j += 4) { b[j] = Math.round(f[i] * 127); b[j + 1] = Math.round(f[i + 1] * 127); b[j + 2] = Math.round(f[i + 2] * 127); }
-      g.setAttribute("normal", new THREE.BufferAttribute(b, 4, true));
+      g.setAttribute("normal", swap(normal, new THREE.BufferAttribute(b, 4, true)));
     }
-    if (still(uv1) && uv1.array instanceof Float32Array && uv1.array.every((v) => v >= 0 && v <= 1)) g.setAttribute("uv1", new THREE.BufferAttribute(Uint16Array.from(uv1.array, (v) => Math.round(v * 65535)), 2, true));
-    if (still(index) && index.array instanceof Uint32Array && g.attributes.position?.count < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(index.array), 1));
+    if (still(uv1) && uv1.array instanceof Float32Array && uv1.array.every((v) => v >= 0 && v <= 1)) g.setAttribute("uv1", swap(uv1, new THREE.BufferAttribute(Uint16Array.from(uv1.array, (v) => Math.round(v * 65535)), 2, true)));
+    if (still(index) && index.array instanceof Uint32Array && g.attributes.position?.count < 65536) g.setIndex(swap(index, new THREE.BufferAttribute(new Uint16Array(index.array), 1)));
   });
 }
 /** Let go of our copy of all that is planted by the hundred. Of single pieces the bare shape is kept, since taps are tested against it, unless they are too airy to hide a painting. */
@@ -64,13 +72,15 @@ export function letGo(scene: THREE.Scene) {
 /* ---------- pictures ---------- */
 /** Let go of the unpacked picture behind a texture that is on the graphics chip. Its size stays known. */
 export function forget(t: THREE.Texture, init: (t: THREE.Texture) => void) {
+  const raw = (t as THREE.DataTexture).isDataTexture ? (t.image as { data: THREE.TypedArray | null; width: number; height: number }) : null;
+  if (raw?.data && raw.data.byteLength > 65536) { init(t); t.source.data = { data: null, width: raw.width, height: raw.height }; return; } // one that was drawn here number by number
   const d = t.source.data as { width: number; height: number } | null; if (!(d instanceof HTMLImageElement || d instanceof HTMLCanvasElement) || !d.width) return;
   init(t); t.source.data = { width: d.width, height: d.height };
   if (d instanceof HTMLCanvasElement) d.width = d.height = 0; // Safari keeps a canvas's memory until it is swept up; this gives it back now
 }
 export function forgetAll(scene: THREE.Scene, init: (t: THREE.Texture) => void) {
   const by = new Map<unknown, Set<THREE.Texture>>(), put = (t: THREE.Texture) => { const k = t.source.data; if (k) by.set(k, (by.get(k) ?? new Set()).add(t)); };
-  scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of Object.values(m)) if ((t as THREE.Texture | null)?.isTexture) put(t as THREE.Texture); });
+  scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const t of [...Object.values(m), ...Object.values((m as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u?.value)]) if ((t as THREE.Texture | null)?.isTexture) put(t as THREE.Texture); });
   for (const all of by.values()) { const list = [...all]; list.forEach((t) => init(t)); const size = list[0].source.data as { width: number; height: number }, small = { width: size.width, height: size.height }; forget(list[0], init); if (list[0].source.data !== size) for (const t of list) t.source.data = small; } // one picture can serve several textures
 }
 

@@ -33,14 +33,14 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
   const blocks = () => [...kit.segs, ...kit.circs] as object[];
   let turn: Promise<void> = Promise.resolve();
   /** One place after another, so that each knows its own walls and a phone never carries the making of two at once. */
-  const fetch = (p: Place) => (p.coming ??= (turn = turn.then(async () => {
+  const fetch = (p: Place) => (p.coming ??= (turn = turn.then(() => kit.alone(async () => {
     const home = new THREE.Group(), before = new Set(blocks());
     home.visible = kit.fancy; to.add(home); // a phone shows it once it is whole and slim, so that nothing reaches the graphics chip in full
     const m = await p.make(home);
     if (!kit.fancy) { slim(home); home.visible = true; }
     p.home = home; p.walls = new Set(blocks().filter((x) => !before.has(x))); p.made = m;
     if (m.fire !== undefined) m.fire = evening; kit.reshade(); o.settled();
-  }).catch((e) => { console.error("Ouranos: missing", p.name, e); setTimeout(() => { p.coming = null; }, 15000); })));
+  })).catch((e) => { console.error("Ouranos: missing", p.name, e); setTimeout(() => { p.coming = null; }, 15000); })));
   const leave = (p: Place) => {
     if (!p.made || !p.home) return;
     p.home.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh && !(q as THREE.Points).isPoints) return; m.geometry.dispose(); const k = m.material as THREE.MeshStandardMaterial; if (k.lightMap) { k.lightMap.dispose(); k.dispose(); } });

@@ -2572,6 +2572,9 @@ export function start(data: Shown<Work>) {
   const settleDown = (ms: number) => { if (lean) setTimeout(() => shed(true), ms); };
   /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. */
   const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
+  /** One large piece of work after another on a phone, each let go of before the next. */
+  let turn: Promise<unknown> = Promise.resolve();
+  const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
@@ -2919,7 +2922,7 @@ export function start(data: Shown<Work>) {
     const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, alone, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     };
     { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
     mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);

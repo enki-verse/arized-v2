@@ -25,7 +25,7 @@ export type Kit = {
   wallWith: (w: number, h: number, thick: number, holes: [number, number, number, number][]) => THREE.BufferGeometry;
   mason: (height: Height, rnd: () => number, skip: (x: number, z: number) => boolean, edges?: Edge[]) => {
     SW: number; SD: number; ms: THREE.Matrix4[]; cs: THREE.Color[]; cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] };
-    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number, fill?: boolean) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
+    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number, fill?: boolean, more?: Edge[]) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
   };
   paving: (ms: THREE.Matrix4[], cs: THREE.Color[], cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] }, on?: Ground) => THREE.Mesh[];
   /** Sow grass over a field a little in each frame; the answer thins it as the visitor moves. */
@@ -45,6 +45,8 @@ export type Kit = {
   calm: () => boolean;
   /** Wait for a frame between two large pieces of work; on a phone, long enough to let go of what is held twice. */
   rest: (ms?: number) => Promise<void>;
+  /** Do a large piece of work: at once on a computer; on a phone after any other that was begun, so that it never holds the makings of two. A job never waits for another inside it. */
+  alone: <T>(job: () => Promise<T>) => Promise<T>;
   /** Scanned boulders at these places. */
   boulders: (ms: THREE.Matrix4[], cs: THREE.Color[]) => Promise<unknown>;
   /** The first island's ground, for the model of it in the library. */
