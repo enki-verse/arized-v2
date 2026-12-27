@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLASS_AISLE, GLASS_BEDS, GLASS_POTS, GLASS_ROUND, GLASS_STANDS, GLASSHOUSE as G, outOfGlass } from "./below-map";
+import { slim } from "./lean";
 import type { Kit } from "./kit";
 
 const V = THREE.Vector3, box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -84,7 +85,8 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
 
   /* the plants are a jungle of their own, fetched when somebody comes to the door (jungle.ts); until then the doors stay shut */
   let jungle: { group: THREE.Group; update: (dt: number, cam: THREE.Vector3) => void; wipe: () => void } | null = null, coming = false, open = 0, alive = true;
-  const fetchJungle = () => { if (jungle || coming) return; coming = true; void import("./jungle").then(async ({ makeJungle }) => { const j = await makeJungle(kit, F); if (!alive) { j.wipe(); return; } jungle = j; loose.add(jungle.group); kit.reshade(); }).catch((e) => console.warn("Ouranos: no jungle in the glasshouse", e)).finally(() => { coming = false; }); };
+  const fetchJungle = () => { if (jungle || coming) return; coming = true; const grow = async () => { const { makeJungle } = await import("./jungle"), j = await makeJungle(kit, F); if (!alive) { j.wipe(); return; } if (!fancy) slim(j.group); jungle = j; loose.add(jungle.group); kit.reshade(); };
+    void (eager ? grow() : kit.alone(grow)).catch((e) => console.warn("Ouranos: no jungle in the glasshouse", e)).finally(() => { coming = false; }); };
   if (eager) fetchJungle();
   const ready = new Promise<void>((done) => { if (!eager) return done(); const wait = () => (jungle || !coming ? done() : setTimeout(wait, 50)); wait(); });
 

@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLASSHOUSE as G, GLASS_AISLE, GLASS_BEDS, GLASS_POTS, GLASS_ROUND, GLASS_STANDS } from "./below-map";
+import { spent } from "./lean";
 import type { Kit } from "./kit";
 import { loadMeshes } from "./scanned";
 
@@ -210,14 +211,14 @@ export async function makeJungle(kit: Kit, floor: number) {
     for (let y = 0; y < S; y++) { if (y % 256 === 0) await kit.rest(0); for (let x = 0; x < S; x++) { const i = (y * S + x) * 4; if (d[i + 3] === 0) continue;
       const n = vnoise(x * 0.018 * k, y * 0.018 * k) * 0.55 + vnoise(x * 0.09 * k, y * 0.09 * k) * 0.3 + vnoise(x * 0.4 * k, y * 0.4 * k) * 0.15, f = 0.84 + 0.3 * n, warm = (vnoise(x * 0.006 * k + 9, y * 0.006 * k) - 0.5) * 18;
       d[i] = Math.min(255, d[i] * f + warm); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f * 0.97); } }
-    c.putImageData(img, 0, 0); }
+    c.putImageData(img, 0, 0); spent(d); }
   // the relief, as the way each point faces
   const nrm = document.createElement("canvas"); nrm.width = nrm.height = S;
-  { const src = h.getImageData(0, 0, S, S).data, n = nrm.getContext("2d")!, out = n.createImageData(S, S), o = out.data, k = 3.2 * (1024 / S) ** 0.5;
+  { const src = h.getImageData(0, 0, S, S).data; hi.width = hi.height = 0; const n = nrm.getContext("2d")!, out = n.createImageData(S, S), o = out.data, k = 3.2 * (1024 / S) ** 0.5;
     for (let y = 0; y < S; y++) { if (y % 256 === 0) await kit.rest(0); for (let x = 0; x < S; x++) { const at = (a: number, b: number) => src[((Math.min(S - 1, Math.max(0, b)) * S + Math.min(S - 1, Math.max(0, a))) * 4)] / 255;
       const dx = (at(x - 1, y) - at(x + 1, y)) * k, dy = (at(x, y + 1) - at(x, y - 1)) * k, l = Math.hypot(dx, dy, 1), i = (y * S + x) * 4;
       o[i] = (dx / l * 0.5 + 0.5) * 255; o[i + 1] = (dy / l * 0.5 + 0.5) * 255; o[i + 2] = (1 / l * 0.5 + 0.5) * 255; o[i + 3] = 255; } }
-    n.putImageData(out, 0, 0); }
+    n.putImageData(out, 0, 0); spent(src, o); }
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(nrm);
   map.colorSpace = THREE.SRGBColorSpace; for (const t of [map, bump]) { t.anisotropy = fancy ? 8 : 2; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
   /** Leaves: glossy on top, the light coming a little through them. */
