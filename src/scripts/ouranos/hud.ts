@@ -27,7 +27,9 @@ export function makeHud(o: { settings: Settings; places: Place[]; where: () => {
   let told = 0;
   /** The visitor is here now: has a place been found? */
   const visit = (x: number, z: number) => { for (const { p } of hidden) if (!seen.has(p.name)) { const [a, b] = p.at ?? [p.x, p.z]; if (Math.min(Math.hypot(a - x, b - z), Math.hypot(p.x - x, p.z - z)) < p.find!) { remember(p.name); told = performance.now() + 4200; tip.textContent = `On your map: ${p.name}`; } } };
+  const listed: Place[] = [];
   const add = (more: Place[]) => { for (const p of more) {
+    listed.push(p);
     const b = document.createElement("button"), [l, t] = pct(...(p.at ?? [p.x, p.z] as [number, number]));
     b.type = "button"; b.className = "place"; b.style.left = l + "%"; b.style.top = t + "%"; b.textContent = p.name;
     b.addEventListener("click", () => { shut(); fade(() => o.goTo(p)); });
@@ -66,5 +68,5 @@ export function makeHud(o: { settings: Settings; places: Place[]; where: () => {
     if (!busy && now > shown && tip.textContent !== steps[0].text) tip.textContent = steps[0].text;
   };
   add(o.places);
-  return { open, shut, add, visit, fade, hints, tick, get shown() { return panel.classList.contains("show"); } };
+  return { open, shut, add, visit, fade, hints, tick, all: () => listed, get shown() { return panel.classList.contains("show"); } };
 }

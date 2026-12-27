@@ -55,7 +55,7 @@ import type { Below } from "./ouranos/below";
 import { CLOISTER, STUDIO, THEATRE } from "./ouranos/places-map";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
 import { GREAT, HOUSE, HOUSE_SIDES, onSide, IDEAS } from "./ouranos/house-map";
-import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
+import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, onBridge, underBridge } from "./ouranos/bridges";
 import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
 type Work = {
@@ -230,6 +230,9 @@ function chapelFloor(x: number, z: number) {
 }
 /** The second land across the clouds, once it is built. */
 let far: Far | null = null;
+const CROSSING = "ouranos-crossing";
+/** On a phone on the first land, the second as bare ground, with its bridges. */
+let farView: { update(t: number, cam: THREE.Vector3): void } | null = null;
 /** Where the walker stands: the ground, a floor, a bridge, or the second land. */
 function walkH(x: number, z: number) {
   const f = hallFloor(x, z);
@@ -1795,7 +1798,7 @@ let growTrees: Kit["grow"] = () => {};
 let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {}, growCedar: Kit["cedar"] = async () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
-function makePlants(scene: THREE.Scene, fancy: boolean) {
+function makePlants(scene: THREE.Scene, fancy: boolean, home = true) {
   const spots: [number, number][] = [];
   const clear = (x: number, z: number, pad: number) => {
     const r = Math.hypot(x, z);
@@ -1853,6 +1856,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   const needleMat = foliageMaterial(white, 0.0015);
   needleMat.alphaTest = 0; needleMat.vertexColors = true; needleMat.roughness = 0.6; needleMat.color.setRGB(0.12, 0.17, 0.065);
   const pineBark = new THREE.MeshStandardMaterial({ map: scanTex("pine_bark_col", true), normalMap: scanTex("pine_bark_nrm"), normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.95, vertexColors: true, color: new THREE.Color(1.75, 1.7, 1.65) });
+  if (!home) for (const l of [olive, fig, pine, laurel]) l.length = 0; // a phone on the second land: the kinds are made, for its trees, but none planted here
   const near = fancy ? [24, 60] : [9, 34];
   const scans = Promise.all([
     plantScanned(scene, { model: "scan-olive", ms: olive, leaf: oliveLeaf, bark: scanMat("scan-olive-bark"), twigs, radius: 2.6 }, near[0], near[1]),
@@ -2415,6 +2419,12 @@ export function start(data: Shown<Work>) {
   const fancy = settings.quality === "auto" ? !touch : settings.quality === "best";
   // the last visit ended without a goodbye: the phone closed the page, most likely for want of memory, so this time it gets a smaller one
   const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
+  /* A phone holds one land at a time: the one the visitor stands on, with the other as bare ground across the gap. Walking over a
+     bridge, or choosing a place over there on the map, loads the page afresh on the other side. */
+  const crossed = (() => { try { const v = sessionStorage.getItem(CROSSING); sessionStorage.removeItem(CROSSING); return v; } catch { return null; } })();
+  const sideAsked = params.get("side") ?? (params.has("onlyhome") ? "home" : null), oneSide = (lean && !shotMode) || !!sideAsked;
+  const startSpot = savedSpot(), farSide = oneSide && (sideAsked ? sideAsked === "far" : !!startSpot && edge(startSpot.x, startSpot.z) < 0), home = !farSide;
+  if (farSide && !(startSpot && edge(startSpot.x, startSpot.z) < 0)) { const b = BRIDGES[0]; saveSpot({ x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 }); } // asked for the far side: begin on its first bridge
   if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
   if (lean) watchUploads();
   const sharpest = params.has("lowres") ? 1 : Math.min(devicePixelRatio, touch ? 1.6 : 2); // ?lowres: a test for phones that crash
@@ -2453,18 +2463,16 @@ export function start(data: Shown<Work>) {
   const island = new THREE.Group();
   island.add(makeGround(fancy ? 0.9 : 1.2), makeUnderside(fancy ? 1 : 0.7));
   scene.add(island);
-  makeRotunda(scene);
-  const fountain = makeFountain(scene);
-  makeCourt(scene);
-  for (const sx of [-1, 1] as const) makeTholos(scene, sx * THOLOS.x, THOLOS.z);
-  makeLookouts(scene);
-  makeCrags(scene, fancy ? 1 : 0.62);
-  makeBoulders(scene);
-  makePaving(scene);
-  const treesReady = makePlants(scene, fancy);
+  let fountain: (t: number) => void = () => {};
+  if (home) {
+    makeRotunda(scene); fountain = makeFountain(scene); makeCourt(scene);
+    for (const sx of [-1, 1] as const) makeTholos(scene, sx * THOLOS.x, THOLOS.z);
+    makeLookouts(scene); makeCrags(scene, fancy ? 1 : 0.62); makeBoulders(scene); makePaving(scene);
+  }
+  const treesReady = makePlants(scene, fancy, home);
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
-  const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = atOnce(sowGrass(scene, ...sown));
-  const patches = makeFlowers(scene, fancy ? 3500 : 1800);
+  const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = home ? atOnce(sowGrass(scene, ...sown)) : () => {};
+  const patches = home ? makeFlowers(scene, fancy ? 3500 : 1800) : [];
   let farLife: typeof life | null = null, inRing = false;
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
@@ -2483,6 +2491,7 @@ export function start(data: Shown<Work>) {
   let loaded = 0;
   const dawn = document.getElementById("dawn")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
+  if (crossed) enter.textContent = crossed === "far" ? "Crossing to the second island…" : "Crossing back to the first island…";
   let readyResolve: () => void;
   const ready = new Promise<void>((r) => (readyResolve = r));
   const onLoad = () => {
@@ -2499,12 +2508,13 @@ export function start(data: Shown<Work>) {
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
     enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
+    if (crossed) enter.click(); // over a bridge, or by the map: straight on
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
 
   const half = Math.PI / ROT_SIDES;
   data.rotunda.forEach((w, i) => {
-    if (!w) return;
+    if (!w || !home) return;
     const k = i + 1;
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
@@ -2521,25 +2531,24 @@ export function start(data: Shown<Work>) {
     parent.add(p.group);
     faces.push(p.face);
   };
-  makeChapel(scene, data.chapel, hang);
-  makeHall(scene, 1, data.halls[0], hang, fancy);
-  makeHall(scene, -1, data.halls[1], hang, fancy);
+  if (home) { makeChapel(scene, data.chapel, hang); makeHall(scene, 1, data.halls[0], hang, fancy); makeHall(scene, -1, data.halls[1], hang, fancy); }
+  const there = !oneSide || farSide; // the paintings of the second land are hung only where it is built
   // four walls of Vatel's library, under its windows; they show once the library stands
   const inLibrary = new THREE.Group(); inLibrary.visible = false; inLibrary.position.set(LIBRARY.x, LIBRARY.y + LIBRARY.floor, LIBRARY.z); scene.add(inLibrary);
   LIBRARY_WALLS.forEach((k, i) => {
     const a = (k * Math.PI) / 4, n = Math.sin(a), c = Math.cos(a), r = LIBRARY.in - 0.03;
-    for (const { w, x, y } of data.library[i] ? hangWall(data.library[i].set, data.library[i].group, ROOM.library.w).spots : []) hang(w, inLibrary, n * r - c * x, y, c * r + n * x, a + Math.PI);
+    for (const { w, x, y } of there && data.library[i] ? hangWall(data.library[i].set, data.library[i].group, ROOM.library.w).spots : []) hang(w, inLibrary, n * r - c * x, y, c * r + n * x, a + Math.PI);
   });
 
   // the great room of the house on the hill, one large painting to a side; they show while the room is there
   const inHouse = new THREE.Group(); inHouse.visible = false; inHouse.position.set(HOUSE.x, HOUSE.y + GREAT.floor, HOUSE.z); inHouse.rotation.y = HOUSE.turn; scene.add(inHouse);
-  data.house.forEach((w, i) => { if (w) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
+  data.house.forEach((w, i) => { if (w && there) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
 
   // out in the open on the second land: the shelters by the paths and the pavilion on the headland
   const outdoors = new THREE.Group(); outdoors.visible = false; scene.add(outdoors);
-  data.open.forEach((w, i) => { const o = OUTSIDE[i]; if (w) hang(w, outdoors, o.x, o.y + mid(w.h), o.z, o.turn); });
+  data.open.forEach((w, i) => { const o = OUTSIDE[i]; if (w && there) hang(w, outdoors, o.x, o.y + mid(w.h), o.z, o.turn); });
 
-  makeBlobs(scene);
+  if (home) makeBlobs(scene);
 
   // light calculated in Blender: `raw` shows the scene without it (and is what gets sent to be baked)
   const baked = params.has("raw") ? Promise.resolve() : Promise.all([
@@ -2579,7 +2588,7 @@ export function start(data: Shown<Work>) {
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
   const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
@@ -2613,7 +2622,7 @@ export function start(data: Shown<Work>) {
     if (!mirrors) return;
     mirrors = false;
     for (const o of shadowOnly) o.visible = false;
-    for (const w of [courtWater, domeWater, eastWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
+    if (home) for (const w of [courtWater, domeWater, eastWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
   };
 
   const around: Kit["around"] = (centre, size) => {
@@ -2762,7 +2771,28 @@ export function start(data: Shown<Work>) {
     if (w) openWork(w);
     else walkTo(x, y);
   };
-  const savePos = () => { if (started) saveSpot({ x: pos.x, z: pos.z, yaw, pitch }); };
+  const savePos = () => { if (started && !crossing) saveSpot({ x: pos.x, z: pos.z, yaw, pitch }); }; // once crossing, the spot over there stands
+  /** On a phone, over to the other land: the page loads afresh there, so that a phone never holds both. */
+  let crossing = false;
+  function cross(x: number, z: number, facing: number) {
+    if (crossing) return; crossing = true; halt(); saveSpot({ x, z, yaw: facing, pitch: 0.02 });
+    try { sessionStorage.setItem(CROSSING, home ? "far" : "home"); } catch { /* private window */ }
+    enter.disabled = true; enter.textContent = home ? "Crossing to the second island…" : "Crossing back to the first island…";
+    intro.classList.remove("hidden"); document.body.classList.remove("inside");
+    const u = new URL(location.href);
+    if (u.searchParams.has("side") || u.searchParams.has("onlyhome")) { u.searchParams.delete("onlyhome"); u.searchParams.set("side", home ? "far" : "home"); }
+    // give the graphics chip back before the page goes, so that the next one starts with all of it
+    setTimeout(() => { try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch { /* going anyway */ } location.replace(u.href); }, 120);
+  }
+  /** At the foot of a bridge, on the land the visitor is on, the crossing begins. */
+  const atCrossing = () => {
+    if (!oneSide || crossing || !started || busy()) return;
+    for (const b of BRIDGES) {
+      const [s, o] = onBridge(b, pos.x, pos.z); if (Math.abs(o) > b.half + 0.5) continue;
+      if (home && s > -2 && s < 3) return cross(b.a[0] + b.dx * 2.6, b.a[1] + b.dz * 2.6, Math.atan2(-b.dx, -b.dz));
+      if (!home && s > -1.5 && s < 1.2) return cross(b.a[0] - b.dx * 3.2, b.a[1] - b.dz * 3.2, Math.atan2(b.dx, b.dz));
+    }
+  };
   // the painting is looked at right here; its own page is one link away
   const voice = makeVoice(document.getElementById("lVoice") as HTMLButtonElement, { playing: (on) => { speaking = on; } });
   let speaking = false; // the island goes quiet, and the tour waits, while Ari talks
@@ -2901,9 +2931,11 @@ export function start(data: Shown<Work>) {
     { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [80.5, -66] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [59.5, 67] },
   ];
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
+  /** A jump from the map: on a phone, a place on the other land means crossing there. */
+  const goTo = (p: Place) => { if (oneSide && (edge(p.x, p.z) < 0) === home) return cross(p.x, p.z, Math.atan2(p.x - p.look[0], p.z - p.look[1])); stroll = null; seat = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); };
   const hud = makeHud({
     settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
-    goTo(p) { stroll = null; seat = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
+    goTo,
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
   /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
@@ -2922,16 +2954,16 @@ export function start(data: Shown<Work>) {
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
-    if (params.has("onlyhome")) return; // a test for phones that crash: the second land is never built
-    const { makeFar } = await import("./ouranos/far");
+    const { makeFar, makeFarView } = await import("./ouranos/far");
     const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
       grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, alone, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     };
-    { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
-    mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);
-    const views = document.getElementById("views")!.dataset, picture = makeFrame(scene, kit, views.frame!);
+    if (home) { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
+    if (home) mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);
+    const views = document.getElementById("views")!.dataset, picture = home ? makeFrame(scene, kit, views.frame!) : null;
+    if (oneSide && home) { frame = picture; farView = await makeFarView(kit); onFar(); renderer.shadowMap.needsUpdate = true; return; } // the other land as bare ground, with its bridges
     const land = await makeFar(kit, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
     if (!shotMode) await rest(400); // the land's shapes are on the graphics chip now: let go of ours before the paths are worked out
     const castle = makeCastle(scene, land.scope.lens, asset("/models/floating-castle.webp"), views.castle!); frame = picture;
@@ -3088,7 +3120,7 @@ export function start(data: Shown<Work>) {
     sideV.set(Math.cos(yaw), 0, -Math.sin(yaw));
     const ox = pos.x, oz = pos.z, oh = walkH(ox, oz);
     pos.addScaledVector(fwdV, f * speed * dt).addScaledVector(sideV, s * speed * dt);
-    collide();
+    collide(); atCrossing();
     // too steep to climb: stay put
     const moved = Math.hypot(pos.x - ox, pos.z - oz);
     if (stroll) stroll.idle = moved < dt * 0.4 ? stroll.idle + dt : 0; // stuck: give up
@@ -3133,7 +3165,7 @@ export function start(data: Shown<Work>) {
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
     made?.update(t, dt, camera.position); below?.update(t, dt, camera.position); letterbox?.update(dt); mirror?.update(t, camera.position);
-    far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); inHouse.visible = !!far?.great;
+    far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); farView?.update(t, camera.position); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
   };
@@ -3159,7 +3191,7 @@ export function start(data: Shown<Work>) {
   const live = (dt: number) => {
     if (started && !near.away && !busy()) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
-    if (started && far && !near.away) hud.visit(camera.position.x, camera.position.z);
+    if (started && (far || oneSide) && !near.away) hud.visit(camera.position.x, camera.position.z);
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
     const from = (b: Readable) => Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) - 0.12 * Math.hypot(b.x - camera.position.x, b.z - camera.position.z); // of several, the one looked at
@@ -3204,6 +3236,7 @@ export function start(data: Shown<Work>) {
       stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
+      begin: () => { started = true; }, jump: (name: string) => { const p = hud.all().find((q) => q.name === name); if (p) goTo(p); return !!p; }, get side() { return oneSide ? (home ? "home" : "far") : "both"; }, get spot() { return [+pos.x.toFixed(1), +pos.z.toFixed(1), +yaw.toFixed(2)]; }, places: () => places.length,
       // the picture for the map, straight down from far above
       stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
       get below() { return below; },

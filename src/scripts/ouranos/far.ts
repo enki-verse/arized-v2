@@ -49,6 +49,27 @@ const byWater = (fine: number) => (u: number, v: number) => {
   return Math.abs(x + 68) < 14 && Math.abs(z + 158) < 24 ? fine + 0.6 * Math.max(0, Math.min(...PONDS.map((_, i) => pondEdge(i, x, z))) - 0.8) : 9;
 };
 
+/** For a phone on the first land: the second as bare ground and cliffs across the gap, and the bridges over to it, so that a phone never holds both. */
+export async function makeFarView(kit: Kit) {
+  const { scene, mats } = kit, all = new THREE.Group(), local = new THREE.Group();
+  local.position.set(MID.x, 0, MID.z); scene.add(all, local);
+  const here = (x: number, z: number) => farGround(x + MID.x, z + MID.z), turf = (x: number, z: number) => here(x, z) - sunk(x + MID.x, z + MID.z);
+  local.add(await makeFarGround(land.landTop(turf, 2, () => 3), kit)); await nextFrame();
+  const under = land.landUnder(here, 0.45, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5);
+  { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
+  for (const [i, [cx, cz, h, r]] of CRAGS.entries()) {
+    if (!h) continue;
+    let x = cx, z = cz;
+    for (let k = 0; k < 40 && farEdge(x, z) < r * 0.85; k++) { const [a, b] = land.inland(x - MID.x, z - MID.z); x += a * 0.8; z += b * 0.8; }
+    if (offPath(x, z) < r) continue;
+    const m = new THREE.Mesh(tower(h, r, 300 + i, 0.4), mats.rock); m.position.set(x, farGround(x, z) - 1.2, z); m.castShadow = true; all.add(m);
+  }
+  await nextFrame();
+  const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group, makeChains(kit));
+  void loadLight(FAR_GROUND.name + "-s").then((t) => { FAR_GROUND.light.value = t; }).catch(() => {});
+  return { update(t: number, cam: THREE.Vector3) { hung.update(t, cam, kit.calm()); } };
+}
+
 /** `whole`: have the great room there from the start. `settled` is told whenever something large has been added. */
 export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: boolean; whole: boolean; settled: () => void }) {
   let pondReady = false; // whether the pond has its first picture to mirror
