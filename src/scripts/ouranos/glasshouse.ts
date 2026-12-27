@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { GLASS_AISLE, GLASS_BEDS, GLASS_ROUND, GLASS_STANDS, GLASSHOUSE as G, outOfGlass } from "./below-map";
+import { GLASS_AISLE, GLASS_BEDS, GLASS_POTS, GLASS_ROUND, GLASS_STANDS, GLASSHOUSE as G, outOfGlass } from "./below-map";
 import type { Kit } from "./kit";
 
 const V = THREE.Vector3, box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -35,6 +35,9 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
   }
   put(new THREE.CylinderGeometry(GLASS_ROUND.r + 0.1, GLASS_ROUND.r + 0.12, 0.36, fancy ? 48 : 28, 1, true), mats.stone, 0, F + 0.18, GLASS_ROUND.v); put(new THREE.CircleGeometry(GLASS_ROUND.r, fancy ? 48 : 28).rotateX(-Math.PI / 2), soil, 0, F + 0.3, GLASS_ROUND.v);
   { const [x, z] = outOfGlass(0, GLASS_ROUND.v); kit.circs.push({ x, z, r: GLASS_ROUND.r + 0.05 }); }
+  // the great pots along the back walls, glazed a deep green, with soil to their brims
+  { const glaze = nm("glaze", new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: 0.25, metalness: 0.05 })), pot = new THREE.LatheGeometry([[0, 0], [0.3, 0], [0.33, 0.04], [0.42, 0.3], [0.44, 0.56], [0.41, 0.66], [0.43, 0.7], [0.4, 0.72], [0.38, 0.66]].map(([a, b]) => new THREE.Vector2(a, b)), fancy ? 28 : 16);
+    for (const [u, v, r] of GLASS_POTS) { put(pot, glaze, u, F, v).scale.setScalar(r / 0.42); put(new THREE.CircleGeometry(0.38, 20).rotateX(-Math.PI / 2), soil, u, F + 0.65 * (r / 0.42), v); const [x, z] = outOfGlass(u, v); kit.circs.push({ x, z, r: r + 0.02 }); } }
   wall(-W, -D, W, -D); wall(-W, -D, -W, D); wall(W, -D, W, D); wall(-W, D, -door - 0.05, D); wall(door + 0.05, D, W, D);
 
   /* white iron: uprights and rails on the sides, ribs over the roof, and the two ends */
@@ -80,8 +83,8 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
   }
 
   /* the plants are a jungle of their own, fetched when somebody comes to the door (jungle.ts); until then the doors stay shut */
-  let jungle: { group: THREE.Group; update: (dt: number, cam: THREE.Vector3) => void; wipe: () => void } | null = null, coming = false, open = 0;
-  const fetchJungle = () => { if (jungle || coming) return; coming = true; void import("./jungle").then(({ makeJungle }) => { jungle = makeJungle(kit, F); loose.add(jungle.group); kit.reshade(); }).catch((e) => console.warn("Ouranos: no jungle in the glasshouse", e)).finally(() => { coming = false; }); };
+  let jungle: { group: THREE.Group; update: (dt: number, cam: THREE.Vector3) => void; wipe: () => void } | null = null, coming = false, open = 0, alive = true;
+  const fetchJungle = () => { if (jungle || coming) return; coming = true; void import("./jungle").then(async ({ makeJungle }) => { const j = await makeJungle(kit, F); if (!alive) { j.wipe(); return; } jungle = j; loose.add(jungle.group); kit.reshade(); }).catch((e) => console.warn("Ouranos: no jungle in the glasshouse", e)).finally(() => { coming = false; }); };
   if (eager) fetchJungle();
   const ready = new Promise<void>((done) => { if (!eager) return done(); const wait = () => (jungle || !coming ? done() : setTimeout(wait, 50)); wait(); });
 
@@ -104,6 +107,6 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
       open += ((jungle ? 1 : 0) - open) * Math.min(1, dt * 1.5); for (const { leaf, s } of doors) leaf.rotation.y = s * 1.9 * open;
       if (d > 26 || !jungle) return; loose.worldToLocal(eye.copy(cam)); jungle.update(dt, eye);
     },
-    wipe() { jungle?.wipe(); jungle = null; for (const g of [all, loose]) { g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints) m.geometry.dispose(); }); g.removeFromParent(); } },
+    wipe() { alive = false; jungle?.wipe(); jungle = null; for (const g of [all, loose]) { g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints) m.geometry.dispose(); }); g.removeFromParent(); } },
   };
 }

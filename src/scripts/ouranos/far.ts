@@ -8,7 +8,7 @@ import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
 import { makeMirror } from "./flow";
 import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
-import { caveDepth, caveEdge, caveHollow, caveMouth, ridgeEdge, underGlass, underRidge } from "./below-map";
+import { caveDepth, caveEdge, caveHollow, caveMouth, inCave, outOfCave, overCaves, rimV, thicketEdge, thicketIn, underGlass, WELL, wellIn, wellOpen } from "./below-map";
 import { makeMaze } from "./maze";
 import { makeShelters } from "./shelters";
 import { makeStream, streamStones } from "./stream";
@@ -25,7 +25,7 @@ import { makeLibrary } from "./library";
 import { makeJetty, makePond } from "./pond";
 import { makeRopeBridges } from "./rope-bridge";
 import { LOOKOUTS, tower } from "./land";
-import { type Edge, roundEdge } from "./mason";
+import { courseEdge, type Edge, roundEdge } from "./mason";
 import { loadMeshes, nextFrame } from "./scanned";
 import { makeWild } from "./wild";
 
@@ -57,7 +57,8 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   await nextFrame();
 
   /* the land itself */
-  local.add(await makeFarGround(without(land.landTop(turf, fancy ? 1 : 1.35, byWater(fancy ? 0.36 : 0.6)), (x, z) => underRidge(x + MID.x, z + MID.z) > 0.7), kit)); await nextFrame(); // no turf inside the ridge over the caverns
+  const fine = byWater(fancy ? 0.36 : 0.6), byWell = (u: number, v: number) => { const [a, b] = inCave(u + MID.x, v + MID.z); return Math.min(fine(u, v), 0.18 + Math.max(0, -wellIn(a, b) - 0.6) * 0.8); };
+  local.add(await makeFarGround(without(land.landTop(turf, fancy ? 1 : 1.35, byWell), (x, z) => wellOpen(x + MID.x, z + MID.z)), kit)); await nextFrame(); // the turf cut away over the caverns' open stair
   const under = land.landUnder(here, fancy ? 0.9 : 0.6, (x, z) => byStream(x + MID.x, z + MID.z)[0] < 5 || caveDepth(x + MID.x, z + MID.z) > -9, (x, y, z, back) => caveHollow(x + MID.x, y, z + MID.z, back), (x, y, z) => caveMouth(x + MID.x, y, z + MID.z));
   { const c = new THREE.Mesh(under.cliffs, mats.rock); c.castShadow = c.receiveShadow = true; local.add(c, new THREE.Mesh(under.root, mats.rock)); }
   await nextFrame();
@@ -95,6 +96,9 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   const maze = makeMaze(all, kit, mazeWater, shapes); await kit.rest();
   const shelters = makeShelters(all, kit, mazeWater, shapes), fauna = makeFauna(all, kit, shapes, maze.perches); await kit.rest();
   const wild = await makeWild(all, kit, solid); await kit.rest(150);
+  // trees and boulders on the cliff top over the caverns stand on the turf, not in the passages beneath: they do not bar the way down there
+  for (let i = kit.circs.length - 1; i >= 0; i--) { const c = kit.circs[i]; if (overCaves(c.x, c.z) > -1 && caveDepth(c.x, c.z) > -c.r - 1.3) kit.circs.splice(i, 1); }
+  for (let i = kit.segs.length - 1; i >= 0; i--) { const q = kit.segs[i], x = (q.ax + q.bx) / 2, z = (q.az + q.bz) / 2; if (overCaves(x, z) > -1 && caveDepth(x, z) > -Math.hypot(q.bx - q.ax, q.bz - q.az) / 2 - q.r - 1.3) kit.segs.splice(i, 1); }
   kit.flowers(fancy ? 2600 : 1200, {
     on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
     drift: (x, z) => farEdge(x, z) > 3 && taken(x, z) > 0.3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
@@ -137,7 +141,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
 
   return {
-    edge: (x: number, z: number) => ridgeEdge(x, z) ?? Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)), // inside the ridge only the caverns' passages are open
+    edge: (x: number, z: number) => thicketEdge(x, z) ?? Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)), // over the caverns only their own stair is open
     floor: farFloor,
     /** Paved, for the sound of steps. */
     paved: (x: number, z: number) => (offStone(x, z) < 0 && !hung.over(x, z)) || underfoot(x, z) === "stone",
@@ -225,7 +229,7 @@ function pave(kit: Kit) {
   /** What the stones stop at besides rounds and one another: the library's steps, and the bridge over the stream. */
   const block = (x: number, z: number, turn: number, wide: number, deep: number): Edge => { const c = Math.cos(turn), n = Math.sin(turn); return (a, b) => { const u = Math.abs((a - x) * c - (b - z) * n) - wide, v = Math.abs((a - x) * n + (b - z) * c) - deep; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); }; };
   const front = LIBRARY.out + 2.84, porch = block(LIBRARY.x, LIBRARY.z + front - 6, 0, 2.74, 6), span = block(SPAN.x, SPAN.z, SPAN.turn, SPAN.half + 0.3, SPAN.long + 0.02);
-  const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { (globalThis as any).__slabs?.push(...k.ms.map((m) => m.elements.slice())); for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
+  const done = (k: ReturnType<Kit["mason"]>, x: number, z: number, r: number) => { for (const m of kit.paving(k.ms, k.cs, k.cut, FAR_GROUND)) { if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x, z, r }); } };
   const rounds = [...CLEARINGS, FORECOURT, TELESCOPE], fixed: Edge[] = [...rounds.map((c) => roundEdge(c)), roundEdge({ ...HOUSE, r: HOUSE.r + 0.2 }), porch, span], walks: Edge[] = [];
   /** Where another walk already lies. */
   const beside = (p: P2[], half: number): Edge => { const some = p.filter((_, i) => i % 2 === 0); return (x, z) => { let d = 99; for (let i = 0; i + 1 < some.length; i++) { const [ax, az] = some[i], [bx, bz] = some[i + 1]; if (Math.abs(ax - x) + Math.abs(az - z) > d + 2) continue; const u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - ax - u * t, z - az - v * t)); } return d - half - 0.02; }; };
@@ -235,15 +239,15 @@ function pave(kit: Kit) {
     if (walk.dirt) continue;
     const p = { ...walk, pts: walk.stairs ? walk.pts : onward(walk.pts) };
     const edges = [...fixed, ...walks], k = kit.mason(farGround, rnd, () => false, edges), n = Math.round((2 * p.half) / k.SW), w = (2 * p.half) / n;
-    let row = 0, last = NaN, before: Edge | null = null;
+    let row = 0, last = NaN; const before: Edge[] = [];
     for (let d = k.SD / 2; d < (p.pts.length - 2) / 4; d += k.SD) {
       const i = Math.floor(d * 4), t = d * 4 - i, [ox, oz] = p.pts[i], [ax, az] = p.pts[i + 1], x = ox + (ax - ox) * t, z = oz + (az - oz) * t, b = p.pts[Math.max(0, i - 2)], e = p.pts[Math.min(p.pts.length - 1, i + 3)];
       const h = Math.atan2(e[0] - b[0], e[1] - b[1]), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / k.SD; last = h;
       const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
       let o = -p.half;
-      const behind = before ? [before] : [];
+      const behind = before.slice();
       for (const c of cells) { const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m, over = edges.some((g) => g(sx, sz) < -0.1); o += c; if (!p.stairs) k.lay(sx, sz, h, c, k.SD * (1 + bend * -m), 0.006, over, behind); else if (!over) tread(k, sx, sz, x, z, h, c, rnd); } // courses fan out around a bend
-      { const cx = x, cz = z, fx = Math.sin(h), fz = Math.cos(h), b0 = bend; before = (a, b) => { const along = (a - cx) * fx + (b - cz) * fz, m = (a - cx) * fz - (b - cz) * fx; return along - (k.SD / 2) * (1 - b0 * m) - 0.02; }; } // where a sharp bend would lay the next course over this one, it is cut back to it
+      before.unshift(courseEdge(x, z, h, k.SD, bend)); before.length = Math.min(before.length, 3); // where a sharp bend would lay the next course over the last ones, it is cut back to them
     }
     walks.push(beside(p.pts, p.half));
     const mid = p.pts[p.pts.length >> 1]; done(k, mid[0], mid[1], Math.max(...p.pts.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]))));
@@ -255,7 +259,7 @@ function pave(kit: Kit) {
   { const k = kit.mason(farGround, rnd, () => false); for (const c of rounds) k.round(c.x, c.z, 0, c.r); done(k, -50, -130, 160); }
   { // on the first island, up to the bridges
     const home = [{ x: 0, z: -57, r: 7 }, ...LOOKOUTS], k = kit.mason(kit.homeGround, rnd, () => false, home.map((c) => roundEdge(c))), over = (x: number, z: number) => home.some((c) => Math.hypot(x - c.x, z - c.z) < c.r - 0.1);
-    for (const l of LINKS) { const p = curve(l); let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), t = d * 4 - i, x = p[i][0] + (p[i + 1][0] - p[i][0]) * t, z = p[i][1] + (p[i + 1][1] - p[i][1]) * t, h = Math.atan2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; const sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; k.lay(sx, sz, h, c, k.SD, 0.012, over(sx, sz)); } } }
+    for (const l of LINKS) { const p = curve(l), behind: Edge[] = []; let row = 0; for (let d = k.SD / 2; d < p.length / 4 - 0.3; d += k.SD) { const i = Math.min(p.length - 2, Math.floor(d * 4)), t = d * 4 - i, x = p[i][0] + (p[i + 1][0] - p[i][0]) * t, z = p[i][1] + (p[i + 1][1] - p[i][1]) * t, h = Math.atan2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), w = 0.9; let o = -1.35; for (const c of row++ % 2 ? [w / 2, w, w, w / 2] : [w, w, w]) { const m = o + c / 2; o += c; const sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; k.lay(sx, sz, h, c, k.SD, 0.012, over(sx, sz), behind); } behind.unshift(courseEdge(x, z, h, k.SD, 0)); behind.length = Math.min(behind.length, 3); } }
     for (const m of kit.paving(k.ms, k.cs, k.cut, HOME_GROUND)) if ((m as THREE.InstancedMesh).count !== 0) out.push({ m, x: -10, z: -40, r: 130 });
   }
   return out;
@@ -318,6 +322,11 @@ function plant(kit: Kit, spot: () => readonly [number, number], rnd: () => numbe
   }
   // and a few by the library's door
   for (const e of [-1, 1]) for (const d of [3.4, 5.2]) { const x = LIBRARY.x + e * d, z = LIBRARY.z + LIBRARY.out + 1.6; put(laurel, x, z, 0.75 + rnd() * 0.15); kit.circs.push({ x, z, r: 0.6 }); }
+  // the cliff top over the caverns, left to scrub: bay and stunted olives, close enough that nobody pushes through
+  for (let u = -3.2; u < 27.2; u += 1.55) for (let v = WELL.face + 0.9; v < rimV(u) - 0.2; v += 1.5) {
+    const a = u + (rnd() - 0.5) * 1.1, b = v + (rnd() - 0.5) * 0.9; if (thicketIn(a, b) < 0.35 || rnd() < 0.12) continue; const [x, z] = outOfCave(a, b);
+    if (rnd() < 0.09) put(olive, x, z, 1.0 + rnd() * 0.45); else put(laurel, x, z, (0.62 + rnd() * 0.5) * (b < WELL.face + 2 ? 0.85 : 1));
+  }
   // room for the wings of the house: no pine reaches into them. Its place stays taken until all is planted, so that nothing else moves
   for (let i = pine.length - 1; i >= 0; i--) { const [x, z] = [pine[i].elements[12], pine[i].elements[14]]; if (offWing(x, z) < 4.4) { pine.splice(i, 1); FELLED.push([x, z]); } }
   const cedar = CEDARS.map(([u, v, s, turn]) => { const [x, z] = outOf(CLOISTER, u, v); kit.circs.push({ x, z, r: 0.75 * s }); return new THREE.Matrix4().compose(new THREE.Vector3(x, foot(x, z, 0.6) - 0.02, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn), new THREE.Vector3(s, s, s)); }); kit.planted.cedar = cedar;

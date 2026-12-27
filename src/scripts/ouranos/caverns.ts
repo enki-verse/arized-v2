@@ -1,11 +1,12 @@
 /*
- * The caverns: a doorway at the foot of a long ridge of the land's own sandstone, a stair that goes down through the rock, and below it a
- * hall under the land, where the cavern paintings hang by lantern light and old roots come through the ceiling. Its far side comes out
- * through the cliff onto a balcony over the clouds, under the island. All of it is cut from the land's own rock, in the land's own beds.
+ * The caverns: an open stair cut down into the ground between walls of dressed sandstone, a doorway at its foot, a stair that goes on down
+ * through the rock, and below it a hall under the turf, where the cavern paintings hang by lantern light and old roots come through the
+ * ceiling. Its far side comes out through the cliff onto a balcony over the clouds, under the island. Nothing of it stands above the grass
+ * but the low parapet round the stair; the rest is cut from the land's own rock, in the land's own beds.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CAVE, CAVE_FACE, CAVE_PARTS as P, caveFloorAt, outOfCave, ridgeHigh, ridgeIn, stairMid } from "./below-map";
+import { CAVE, CAVE_FACE, CAVE_PARTS as P, caveFloorAt, outOfCave, stairMid, WELL } from "./below-map";
 import { farEdge, farGround, MID } from "./far-map";
 import { worn } from "./land";
 import { noise3, surfaceNets } from "./nets";
@@ -25,8 +26,9 @@ const under = (u: number) => caveFloorAt(Math.min(P.stair.u1, Math.max(P.stair.u
 
 /** The air inside: in the caverns' measure (x along the rim, z out over the clouds). */
 function air(u: number, y: number, v: number) {
-  const door = Math.max(arch(u, y - CAVE.top + 0.14, 1.15, 1.6), ends(v, P.door.v0 - 1, 2.4)); // a hand below the flags, so that the rock never shows through them
-  const landing = Math.max(arch(v - 1.8, y - (CAVE.top - 0.1) + 0.14, 1.15, 1.65), ends(u, -1.2, 1.9));
+  const f = caveFloorAt(0, v) - 0.3; // a hand below the treads, so that the rock never shows through them
+  const door = v < WELL.face ? Math.max(f - y, Math.abs(u) - WELL.wall, ends(v, WELL.head - 0.6, 2.4)) : Math.max(arch(u, y - f, 1.15, 1.6, 0.95), ends(v, WELL.head - 0.6, 2.4)); // open to the sky as far as the face
+  const landing = Math.max(arch(v - 1.8, y - CAVE.mid + 0.14, 1.15, 1.65, 0.95), ends(u, -1.2, 1.9));
   const stair = Math.max(arch(v - stairMid(u), y - under(u), 1.15, 1.75), ends(u, 1.4, 13.6));
   const hall = Math.max(arch(v - 5, y - CAVE.low, 2.75, 2.05, 2.45), ends(u, P.hall.u0 - 0.2, P.hall.u1 + 0.2));
   const mouth = Math.max(arch(u - 19.5, y - CAVE.low + 0.14, 2.3, 2.14, 1.3), ends(v, 6.6, 13));
@@ -40,18 +42,17 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   const put = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, turn = 0, g: THREE.Object3D = all) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.y = turn; g.add(q); return q; };
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
-  /* the rock: the land itself about the passages, and the ridge over them; only the faces that look into the passages, and the ridge's own outside, are drawn */
+  /* the rock: the land itself about the passages; only the faces that look into them under the turf are drawn */
   const LO = new V(-4.6, CAVE.low - 3.6, -4.4), HI = new V(28.6, 11.2, 11.4), C2 = 0.5, NU = Math.ceil((HI.x - LO.x) / C2) + 1, NV = Math.ceil((HI.z - LO.z) / C2) + 1;
   const ground = new Float32Array(NU * NV), rim = new Float32Array(NU * NV);
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const [x, z] = outOfCave(LO.x + i * C2, LO.z + j * C2); ground[i + j * NU] = farGround(x, z); rim[i + j * NU] = farEdge(x, z); }
   const look = (a: Float32Array, u: number, v: number) => { const fu = Math.min(NU - 1.001, Math.max(0, (u - LO.x) / C2)), fv = Math.min(NV - 1.001, Math.max(0, (v - LO.z) / C2)), i = Math.floor(fu), j = Math.floor(fv), s = fu - i, t = fv - j, k = i + j * NU;
     return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + NU] * (1 - s) + a[k + NU + 1] * s) * t; };
-  /** Metres inside rock, positive: the land under its turf and inside its cliff (flat where the hall comes out), and the ridge. */
+  /** Metres inside rock, positive: the land under its turf and inside its cliff (flat where the hall comes out). */
   const inside = (u: number, y: number, v: number) => {
     const g = look(ground, u, v), e = look(rim, u, v), t = Math.max(0, (g - 0.5 - y) / 19), back = 9 * t ** 2.2 - 0.15;
-    const face = u > 14.2 && u < 24.8 && y < CAVE.low + 5.6 ? CAVE_FACE - v : 99, land = Math.min(g - y, e - back, face);
-    const ridge = Math.min(ridgeIn(u, v), e + 0.1, g + ridgeHigh(u) + 0.7 * (n(u * 0.22, 1, v * 0.4, 3) - 0.5) - y);
-    return Math.max(land, ridge);
+    const face = u > 14.2 && u < 24.8 && y < CAVE.low + 5.6 ? CAVE_FACE - v : 99;
+    return Math.min(g - y, e - back, face);
   };
   const rock = (u: number, y: number, v: number) => {
     const { all: a } = air(u, y, v), fine = n(u * 1.3 + 9, y * 1.5, v * 1.3, 2) - 0.5, wild = n(u * 0.31, y * 0.37, v * 0.31, 3) - 0.5;
@@ -63,11 +64,10 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   const ready = (async () => {
     const g = await surfaceNets(rock, LO, HI, fancy ? 0.36 : rough ? 1 : 0.5, () => kit.rest(0));
     const p = g.attributes.position, nr = g.attributes.normal, col = new Float32Array(p.count * 3), idx = g.index!.array, keep: number[] = [];
-    // keep what looks into the passages (inside the ridge's foot or under the turf), and the ridge's own outside; the rest is the land, which draws itself
+    // keep what looks into the passages under the turf; the rest is the land, which draws itself, and the open stair, which its walls line
     const wanted = (u: number, y: number, v: number, nv: number) => {
-      const gr = look(ground, u, v), a = air(u, y, v).all;
-      if (a < 0.75 && (ridgeIn(u, v) > -0.6 || y < gr - 0.35)) return !(nv > 0.55 && v > CAVE_FACE - 0.35 && a > 0.12); // not the cliff about the opening, which the land draws
-      return ridgeIn(u, v) > -0.4 && y > gr - 0.3 && look(rim, u, v) > -0.4;
+      const a = air(u, y, v).all;
+      return a < 0.75 && y < look(ground, u, v) - 0.12 && v > WELL.face - 0.05 && !(nv > 0.55 && v > CAVE_FACE - 0.35 && a > 0.12); // not the cliff about the opening, which the land draws
     };
     for (let k = 0; k < idx.length; k += 3) {
       const [a, b, c] = [idx[k], idx[k + 1], idx[k + 2]], u = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, y = (p.getY(a) + p.getY(b) + p.getY(c)) / 3, v = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3;
@@ -84,9 +84,10 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
 
   /* treads down the stair, flags at the door and on the landing, and the balcony on its brackets */
   const treads: THREE.BufferGeometry[] = [], flags: THREE.BufferGeometry[] = [];
-  { const n = 36, run = (P.stair.u1 - P.stair.u0) / n; for (let i = 0; i < n; i++) { const a = P.stair.u0 + i * run, top = caveFloorAt(a, 9) - (CAVE.top - 0.1 - CAVE.low) / n / 2, w = 2.18 + (rnd() - 0.5) * 0.08; treads.push(box(run + 0.03, 0.42, w).translate(a + run / 2, top - 0.21, stairMid(a + run / 2) + (rnd() - 0.5) * 0.05)); } }
-  for (let v = -3.2; v < 0.6; v += 0.62) for (const u of [-0.55, 0.55]) { const y = CAVE.top; flags.push(box(1.06 + (rnd() - 0.5) * 0.04, 0.2, 0.58).translate(u + (rnd() - 0.5) * 0.04, y - 0.1 + (rnd() - 0.5) * 0.012, v + 0.31)); }
-  for (let u = -0.9; u < 1.7; u += 0.62) flags.push(box(0.58, 0.2, 2.1).translate(u + 0.31, CAVE.top - 0.2, 1.8));
+  { const n = 32, run = (P.stair.u1 - P.stair.u0) / n; for (let i = 0; i < n; i++) { const a = P.stair.u0 + i * run, top = caveFloorAt(a, 9) - (CAVE.mid - CAVE.low) / n / 2, w = 2.18 + (rnd() - 0.5) * 0.08; treads.push(box(run + 0.03, 0.42, w).translate(a + run / 2, top - 0.21, stairMid(a + run / 2) + (rnd() - 0.5) * 0.05)); } }
+  { const n = 24, run = (WELL.foot - WELL.head) / n, rise = (CAVE.top - CAVE.mid) / n; // the open stair: two stones to each step
+    for (let i = 0; i < n; i++) { const v = WELL.head + i * run, top = CAVE.top - i * rise; for (const s of [-1, 1]) treads.push(box(1.08 + (rnd() - 0.5) * 0.03, rise + 0.24, run + 0.035).translate(s * 0.55 + (rnd() - 0.5) * 0.02, top - (rise + 0.24) / 2 + (rnd() - 0.5) * 0.01, v + run / 2)); } }
+  for (let u = -0.9; u < 1.7; u += 0.62) flags.push(box(0.58, 0.2, 2.1).translate(u + 0.31, CAVE.mid - 0.1, 1.8));
   const B = P.balcony;
   for (let u = B.u0; u < B.u1 - 0.01; u += 0.78) for (let v = 7.5; v < B.v1 - 0.01; v += 0.6) flags.push(box(0.76, 0.22, 0.58).translate(u + 0.39, CAVE.low - 0.11 + (rnd() - 0.5) * 0.01, v + 0.3));
   put(mergeGeometries(treads)!, mats.stone); put(mergeGeometries(flags)!, mats.marble);
@@ -96,16 +97,55 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
   const rail = (ax: number, az: number, bx: number, bz: number) => { const l = Math.hypot(bx - ax, bz - az), k = Math.round(l / 0.2); for (let i = 0; i <= k; i++) posts.push(m4.clone().makeTranslation(ax + ((bx - ax) * i) / k, CAVE.low, az + ((bz - az) * i) / k)); put(box(l + 0.2, 0.1, 0.24).rotateY(-Math.atan2(bz - az, bx - ax)), mats.marble, (ax + bx) / 2, CAVE.low + 0.85, (az + bz) / 2); put(box(l + 0.16, 0.08, 0.2).rotateY(-Math.atan2(bz - az, bx - ax)), mats.stone, (ax + bx) / 2, CAVE.low + 0.04, (az + bz) / 2); };
   rail(B.u0 + 0.15, CAVE_FACE + 0.3, B.u0 + 0.15, B.v1 - 0.12); rail(B.u0 + 0.15, B.v1 - 0.12, B.u1 - 0.15, B.v1 - 0.12); rail(B.u1 - 0.15, B.v1 - 0.12, B.u1 - 0.15, CAVE_FACE + 0.3);
   { const im = new THREE.InstancedMesh(post, mats.marble, posts.length); posts.forEach((q, i) => im.setMatrixAt(i, q)); all.add(im); }
-  /* the doorway: two worn uprights and a lintel, where the rock begins */
-  for (const s of [-1, 1]) put(box(0.42, 2.7, 0.5), mats.stone, s * 1.32, CAVE.top + 1.33, -2.75);
-  put(box(3.2, 0.46, 0.62), mats.stone, 0, CAVE.top + 2.86, -2.75); put(box(3.45, 0.14, 0.7), mats.marble, 0, CAVE.top + 3.15, -2.75);
+  /* the open stair's walls of dressed sandstone, a low parapet round it on the grass, piers at its head, and the face with its arched door */
+  { const blocks: THREE.BufferGeometry[] = [], cap: THREE.BufferGeometry[] = [], tone = new THREE.Color(), T = CAVE.top + 0.42;
+    const block = (g: THREE.BufferGeometry, warm = 1) => { const l = (0.86 + rnd() * 0.2) * warm; tone.setRGB(0.83 * l, (0.7 + rnd() * 0.03) * l, (0.52 + rnd() * 0.04) * l); g = g.index ? g.toNonIndexed() : g; const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) tone.toArray(c, i); g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.deleteAttribute("uv"); blocks.push(g); };
+    // the side walls: courses about a foot high, every stone its own length and a little proud or shy of the face
+    for (const s of [-1, 1]) {
+      const face = s * (WELL.half + 0.05);
+      for (let y = CAVE.mid - 0.35, row = 0; y < T - 0.05; row++) {
+        const h = 0.28 + rnd() * 0.08, top = Math.min(T, y + h);
+        for (let v = WELL.head + (row % 2 ? 0 : -0.3); v < WELL.face + 0.1; ) {
+          const l = 0.55 + rnd() * 0.45, a = Math.max(v, WELL.head), b = Math.min(v + l, WELL.face + 0.45); v += l;
+          if (b - a < 0.08 || caveFloorAt(0, b) - 0.4 > top) continue; // below the steps nobody sees
+          const proud = (rnd() - 0.5) * 0.02; block(box(0.36, top - y - 0.012, b - a - 0.012).translate(face + s * (0.18 - proud), (y + top) / 2, (a + b) / 2));
+        }
+        y = top;
+      }
+      put(box(0.3, T - CAVE.mid + 0.4, WELL.face - WELL.head - 0.15), mats.stone, face + s * 0.2, (T + CAVE.mid - 0.4) / 2, (WELL.head + 0.35 + WELL.face + 0.2) / 2); // mortar behind the joints, stopping short of the piers
+      for (let v = WELL.head - 0.05; v < WELL.face + 0.4; v += 0.92) cap.push(box(0.6, 0.13, Math.min(0.9, WELL.face + 0.45 - v)).translate(s * 1.26, T + 0.065, v + Math.min(0.9, WELL.face + 0.45 - v) / 2));
+      // a pier at the head on each side, with a cap
+      block(box(0.5, 0.62, 0.5).translate(s * 1.27, CAVE.top + 0.31, WELL.head + 0.05), 1.03); cap.push(box(0.58, 0.1, 0.58).translate(s * 1.27, CAVE.top + 0.67, WELL.head + 0.05)); cap.push(new THREE.ConeGeometry(0.3, 0.16, 4).rotateY(Math.PI / 4).translate(s * 1.27, CAVE.top + 0.8, WELL.head + 0.05));
+    }
+    // the face across the foot, where the stair goes in under the turf: stones round an arch, and a ring of voussoirs
+    const f = caveFloorAt(0, WELL.face), spring = f + 1.45, R = 1.05, ring = 0.36;
+    for (let y = f - 0.3, row = 0; y < T - 0.05; row++) {
+      const h = 0.28 + rnd() * 0.08, top = Math.min(T, y + h);
+      for (let u = -WELL.wall + (row % 2 ? 0 : -0.25); u < WELL.wall; ) {
+        const l = 0.5 + rnd() * 0.4, a = Math.max(u, -WELL.wall), b = Math.min(u + l, WELL.wall); u += l;
+        const m = (y + top) / 2, inOpen = (x: number) => Math.abs(x) < R + ring && (m < spring || Math.hypot(x, m - spring) < R + ring);
+        if (b - a < 0.08 || inOpen(a + 0.02) || inOpen(b - 0.02) || inOpen((a + b) / 2)) continue;
+        block(box(b - a - 0.012, top - y - 0.012, 0.42).translate((a + b) / 2, m, WELL.face + 0.21));
+      }
+      y = top;
+    }
+    for (const s of [-1, 1]) for (let y = f; y < spring - 0.05; ) { const h = Math.min(0.42 + rnd() * 0.1, spring - y); block(box(ring, h - 0.012, 0.46).translate(s * (R + ring / 2), y + h / 2, WELL.face + 0.21), 1.04); y += h; } // the jambs
+    { const K = 11; for (let k = 0; k < K; k++) { const a0 = Math.PI - (k / K) * Math.PI, a1 = Math.PI - ((k + 1) / K) * Math.PI, sh = new THREE.Shape(), r0 = R, r1 = R + ring + (k === (K - 1) / 2 ? 0.08 : 0);
+      sh.moveTo(Math.cos(a0 - 0.004) * r0, Math.sin(a0 - 0.004) * r0); sh.lineTo(Math.cos(a0 - 0.004) * r1, Math.sin(a0 - 0.004) * r1); sh.lineTo(Math.cos(a1 + 0.004) * r1, Math.sin(a1 + 0.004) * r1); sh.lineTo(Math.cos(a1 + 0.004) * r0, Math.sin(a1 + 0.004) * r0);
+      block(new THREE.ExtrudeGeometry(sh, { depth: 0.46, bevelEnabled: false }).translate(0, spring, WELL.face - 0.02), 1.05); } }
+    put(box(2 * WELL.wall, T - f + 0.3, 0.3).translate(0, (T + f - 0.3) / 2, WELL.face + 0.55), mats.stone); // the mortar behind
+    for (let u = -WELL.wall - 0.16; u < WELL.wall + 0.1; u += 0.98) cap.push(box(Math.min(0.96, WELL.wall + 0.18 - u), 0.13, 0.62).translate(u + Math.min(0.96, WELL.wall + 0.18 - u) / 2, T + 0.065, WELL.face + 0.24));
+    cap.push(box(2 * WELL.wall + 0.3, 0.1, 0.5).translate(0, CAVE.top + 0.0, WELL.head - 0.32)); // the sill at the head, where the grass meets the first step
+    const ashlar = kit.surface(nm("ashlar", new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), "rock");
+    for (const q of cap) block(q, 1.12); put(mergeGeometries(blocks)!, ashlar);
+  }
   /* where the hall comes out through the cliff: a frame of dressed stone round the opening */
   { const ring: THREE.BufferGeometry[] = []; for (const s of [-1, 1]) ring.push(box(0.5, 2.05, 0.5).translate(19.5 + s * 2.5, CAVE.low + 1.0, CAVE_FACE + 0.05)); const arc = new THREE.TorusGeometry(2.5, 0.27, 8, fancy ? 24 : 14, Math.PI); arc.scale(1, 1.4 / 2.5 * 1.25, 1); ring.push(arc.translate(19.5, CAVE.low + 2.0, CAVE_FACE + 0.05)); put(mergeGeometries(ring.map((q) => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute("uv"); return q; }))!, mats.stone); }
   kit.shadowed(all);
 
   /* lanterns on brackets: down the stair, and between the paintings in the hall */
   const lamp = nm("lantern", new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(1, 0.62, 0.26), emissiveIntensity: 2.4 })), iron = nm("iron", new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: 0.55, metalness: 0.5 }));
-  const lanterns: [number, number, number, number][] = [[1.1, CAVE.top + 1.95, 2.78, Math.PI], ...[4.6, 8.4, 12.2].map((u): [number, number, number, number] => [u, caveFloorAt(u, 9) + 2.05, stairMid(u) - 1.0, 0]), ...[14.35, 17.65, 20.95, 24.25].map((u): [number, number, number, number] => [u, CAVE.low + 2.45, 2.48, 0]), [25.4, CAVE.low + 2.45, 5.05, -Math.PI / 2]];
+  const lanterns: [number, number, number, number][] = [[1.1, CAVE.mid + 1.95, 2.78, Math.PI], [-WELL.half + 0.02, caveFloorAt(0, -3) + 1.9, -3, Math.PI / 2], [WELL.half - 0.02, caveFloorAt(0, -3) + 1.9, -3, -Math.PI / 2], ...[4.6, 8.4, 12.2].map((u): [number, number, number, number] => [u, caveFloorAt(u, 9) + 2.05, stairMid(u) - 1.0, 0]), ...[14.35, 17.65, 20.95, 24.25].map((u): [number, number, number, number] => [u, CAVE.low + 2.45, 2.48, 0]), [25.4, CAVE.low + 2.45, 5.05, -Math.PI / 2]];
   for (const [u, y, v, turn] of lanterns) {
     const g = new THREE.Group(); g.position.set(u, y, v); g.rotation.y = turn; all.add(g);
     put(box(0.05, 0.05, 0.3), iron, 0, 0.32, 0.12, 0, g); put(box(0.22, 0.04, 0.22), iron, 0, -0.15, 0.26, 0, g); put(new THREE.ConeGeometry(0.17, 0.16, 4).rotateY(Math.PI / 4), iron, 0, 0.21, 0.26, 0, g);

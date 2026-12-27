@@ -9,6 +9,10 @@ export type Edge = Height;
 /** Outside a round, with a joint's width between. */
 export const roundEdge = (c: { x: number; z: number; r: number }, joint = 0.02): Edge => (x, z) => Math.hypot(x - c.x, z - c.z) - c.r - joint;
 
+/** Outside a walk already laid along `pts`, `half` either side of its line. */
+export const besideEdge = (pts: [number, number][], half: number): Edge => { const some = pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1); return (x, z) => { let d = 99; for (let i = 0; i + 1 < some.length; i++) { const [ax, az] = some[i], [bx, bz] = some[i + 1]; if (Math.abs(ax - x) + Math.abs(az - z) > d + 3) continue; const u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(x - ax - u * t, z - az - v * t)); } return d - half - 0.02; }; };
+/** Beyond a course of stones laid across a walk at `cx, cz`, heading `h`, `deep` along it and fanned by `bend`: the next course is cut back to it at a sharp bend. */
+export const courseEdge = (cx: number, cz: number, h: number, deep: number, bend: number): Edge => { const fx = Math.sin(h), fz = Math.cos(h); return (a, b) => { const along = (a - cx) * fx + (b - cz) * fz, m = (a - cx) * fz - (b - cz) * fx; return along - (deep / 2) * (1 - bend * m) - 0.02; }; };
 const signed = (s: P2[]) => s.reduce((n, [x, z], i) => { const [u, v] = s[(i + 1) % s.length]; return n + (z * u - x * v) / 2; }, 0), area = (s: P2[]) => Math.abs(signed(s));
 /** What is left of an outline outside an edge; the outline itself when nothing had to go. The edge may cross it once. */
 function trim(shape: P2[], edge: Edge): P2[] {

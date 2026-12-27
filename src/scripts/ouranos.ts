@@ -45,7 +45,7 @@ import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-li
 import type { Far } from "./ouranos/far";
 import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
-import { makeMason, roundEdge } from "./ouranos/mason";
+import { besideEdge, courseEdge, type Edge, makeMason, roundEdge } from "./ouranos/mason";
 import { makeMix, makePost } from "./ouranos/desk-things";
 import { makeLetterbox, makeMirrorOfLight } from "./ouranos/letterbox";
 import type { Places, Seat } from "./ouranos/places";
@@ -1511,31 +1511,34 @@ function makePaving(scene: THREE.Scene) {
   round(CHAPEL.x, CHAPEL.z, 0.4, R_CHAPEL);
   for (const l of LOOKOUTS) round(l.x, l.z, 0, l.r);
   /** A walk laid in courses across its own line: every other course begins and ends with a half stone, so both edges run true. */
+  const laid: Edge[] = []; // walks already down: a later one is cut to them where they meet, so that no stone lies on another
   const walk = (at: (u: number) => [number, number], u0: number, u1: number, half: number) => {
-    const n = Math.round((2 * half) / SW), w = (2 * half) / n, du = Math.sign(u1 - u0) * 0.02;
-    let [px, pz] = at(u0), run = SD / 2, row = 0, last = NaN;
+    const n = Math.round((2 * half) / SW), w = (2 * half) / n, du = Math.sign(u1 - u0) * 0.02, line: [number, number][] = [], others = laid.slice();
+    let [px, pz] = at(u0), run = SD / 2, row = 0, last = NaN; const before: Edge[] = [];
     let end = null as { x: number; z: number; h: number } | null;
     for (let u = u0; (u1 - u) * du > 0; u += du) {
       const [x, z] = at(u), [ax, az] = at(u + du);
-      run += Math.hypot(x - px, z - pz); px = x; pz = z;
+      run += Math.hypot(x - px, z - pz); px = x; pz = z; if (line.length === 0 || Math.hypot(x - line[line.length - 1][0], z - line[line.length - 1][1]) > 0.5) line.push([x, z]);
       if (run < SD) continue;
       run -= SD;
-      const h = Math.atan2(ax - x, az - z), bend = Number.isNaN(last) ? 0 : (h - last) / SD; last = h;
+      const h = Math.atan2(ax - x, az - z), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / SD; last = h; // the turn since the last course, the short way round
       const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
       let o = -half;
       for (const c of cells) {
         const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; o += c;
         if (inCourt(sx, sz) || inHall(sx, sz, 0.4)) continue;
-        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006, rounds.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1)); // courses fan out around a bend
+        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006, rounds.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1), [...before, ...others]); // courses fan out around a bend
       }
+      before.unshift(courseEdge(x, z, h, SD, bend)); before.length = Math.min(before.length, 3); // where a sharp bend would lay the next course over the last ones, it is cut back to them
       end = { x, z, h };
     }
     // where it stops just short of a round, more courses, cut to the curve, until none of the ground shows
     const l = end && rounds.find((c) => { const d = Math.hypot(end!.x - c.x, end!.z - c.z) - c.r; return d > -0.6 && d < 2.6; });
     if (end && l) for (let k = 1; k < 7; k++) {
       const x = end.x + Math.sin(end.h) * SD * k, z = end.z + Math.cos(end.h) * SD * k, cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w); let o = -half;
-      for (const c of cells) { const m = o + c / 2; o += c; const sx = x + Math.cos(end.h) * m, sz = z - Math.sin(end.h) * m; if (Math.hypot(sx - l.x, sz - l.z) > l.r - 0.7 && !inCourt(sx, sz) && !inHall(sx, sz, 0.4)) lay(sx, sz, end.h, c, SD, 0.006, true); }
+      for (const c of cells) { const m = o + c / 2; o += c; const sx = x + Math.cos(end.h) * m, sz = z - Math.sin(end.h) * m; if (Math.hypot(sx - l.x, sz - l.z) > l.r - 0.7 && !inCourt(sx, sz) && !inHall(sx, sz, 0.4)) lay(sx, sz, end.h, c, SD, 0.006, true, others); }
     }
+    laid.push(besideEdge(line, half));
   };
   walk((u) => [0, u], HALL_Z + 12, 60, 1.9);
   walk((u) => [windX(u), u], -COL_R, -52, 1.7);
