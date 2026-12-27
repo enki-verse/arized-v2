@@ -23,12 +23,12 @@ export function makePond(kit: Kit) {
   }
   for (let i = 0; i < NA; i++) for (let j = 0; j < NR; j++) { const k = i * (NR + 1) + j; I.push(k, k + 1, k + NR + 2, k, k + NR + 2, k + NR + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("depth", new THREE.Float32BufferAttribute(D, 1)); geo.setIndex(I);
-  const seen = { value: null as THREE.CubeTexture | null }, has = { value: 0 };
+  const seen = { value: null as THREE.CubeTexture | null }, has = { value: 0 }, envEve = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uEve: DUSK, uT: waterTime, uBoat: afloat, uEnv: seen, uHas: has, uC: { value: new THREE.Vector3(POND.x, POND.y + 1.5, POND.z) }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) } },
+    uniforms: { uEnvEve: envEve, uEve: DUSK, uT: waterTime, uBoat: afloat, uEnv: seen, uHas: has, uC: { value: new THREE.Vector3(POND.x, POND.y + 1.5, POND.z) }, uSun: { value: kit.sun }, tBed: { value: kit.scan("earth_col", true) } },
     vertexShader: "attribute float depth; varying vec3 vP; varying float vD; void main() { vP = position; vD = depth; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vP; varying float vD; uniform float uT, uHas, uEve; uniform vec4 uBoat; uniform samplerCube uEnv; uniform vec3 uC, uSun; uniform sampler2D tBed;
+    fragmentShader: `varying vec3 vP; varying float vD; uniform float uT, uHas, uEve, uEnvEve; uniform vec4 uBoat; uniform samplerCube uEnv; uniform vec3 uC, uSun; uniform sampler2D tBed;
       #include <common>
       float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -55,20 +55,27 @@ export function makePond(kit: Kit) {
         vec2 q = p + T.xz * go;
         vec3 bed = texture2D(tBed, q * 0.45).rgb * vec3(0.9, 0.95, 0.75) * (0.75 + 0.5 * n2(q * 1.7)) * vec3(1.5, 1.3, 1.0);
         vec3 light = exp(-(go + deep) * vec3(2.6, 1.7, 2.2)), murk = vec3(0.03, 0.055, 0.032);
-        vec3 col = mix(murk * (1.0 - light) + bed * light, around(R), F);
+        vec3 under = murk * (1.0 - light) + bed * light, mir = around(R);
+        // in the evening the bed fades into the dark, the surface turns to a mirror of the dusk, and what it mirrors takes the dusk's colour
+        under *= mix(vec3(1.0), vec3(0.2, 0.23, 0.3), uEve); { float k = uEve * (1.0 - uEnvEve), lum = dot(mir, vec3(0.3, 0.59, 0.11)); mir = mix(mir, vec3(lum) * vec3(1.0, 0.74, 0.9) * 0.8, k * 0.85); } // until the dusk has its own picture, a day's sky is turned to the dusk's colours
+        vec3 col = mix(under, mir, mix(F, 0.3 + 0.7 * F, uEve));
         col += vec3(3.4, 2.4, 1.52) * 6.0 * pow(max(0.0, dot(normalize(R), uSun)), 900.0) * smoothstep(0.5, 1.0, vD); // by the banks, plants and boat stand in its way
-        if (uEve > 0.0) { // in the evening the pond dims with the sky, and a soft light rises from within it
-          col *= mix(vec3(1.0), vec3(0.6, 0.47, 0.6), uEve);
-          float glow = pow(n2(p * 0.9 + vec2(uT * 0.03, -uT * 0.02)), 2.0) * 0.7 + pow(n2(p * 4.1 - uT * 0.09), 6.0) * 1.6;
-          col += vec3(0.22, 0.85, 0.72) * glow * uEve * smoothstep(0.0, 0.25, vD) * 0.5;
+        if (uEve > 0.0) { // and a few small lights drift just under the surface, each brightening and fading in its own time
+          vec2 g = p * 1.6; float sp = 0.0;
+          for (int l = 0; l < 2; l++) { vec2 gg = g + float(l) * vec2(0.37, 0.71), cc = floor(gg); float hh = h2(cc + float(l) * 13.0); if (hh < 0.55) continue;
+            vec2 at = cc + 0.5 + 0.32 * vec2(sin(uT * 0.21 + hh * 31.0), cos(uT * 0.17 + hh * 17.0)); float d = length(gg - at), tw = 0.5 + 0.5 * sin(uT * (0.6 + hh) + hh * 40.0);
+            sp += (exp(-d * d * 900.0) * 1.4 + exp(-d * d * 60.0) * 0.12) * tw * tw; }
+          col += vec3(0.55, 1.0, 0.82) * sp * uEve * smoothstep(0.05, 0.3, vD);
         }
         gl_FragColor = vec4(col, max(smoothstep(0.0, 0.07, vD), F * smoothstep(-0.01, 0.02, vD)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const m = new THREE.Mesh(geo, mat); m.frustumCulled = true;
-  return { mesh: m, /** The same picture, for what runs out of it. */ mirrored: { seen, has } as Mirror, /** Take the picture that it mirrors. */ mirror() { m.visible = false; seen.value = kit.around(new THREE.Vector3(POND.x, POND.y + 1.5, POND.z), kit.fancy ? 256 : 128); has.value = 1; m.visible = true; } };
+  const m = new THREE.Mesh(geo, mat), pictures: { day?: THREE.CubeTexture; dusk?: THREE.CubeTexture } = {}; m.frustumCulled = true;
+  return { mesh: m, /** The same picture, for what runs out of it. */ mirrored: { seen, has } as Mirror, /** Take the picture that it mirrors. */ mirror(eve = 0) { // one picture by day, and one taken the first time the dusk has come; each kept
+    const take = () => { m.visible = false; const t = kit.around(new THREE.Vector3(POND.x, POND.y + 1.5, POND.z), kit.fancy ? 256 : 128); m.visible = true; return t; };
+    if (eve) seen.value = pictures.dusk ??= take(); else seen.value = pictures.day ??= take(); envEve.value = eve ? 1 : 0; has.value = 1; } };
 }
 
 /** The landing stage, and a small boat tied to it. */

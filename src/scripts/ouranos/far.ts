@@ -51,6 +51,7 @@ const byWater = (fine: number) => (u: number, v: number) => {
 
 /** `whole`: have the great room there from the start. `settled` is told whenever something large has been added. */
 export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: boolean; whole: boolean; settled: () => void }) {
+  let pondReady = false; // whether the pond has its first picture to mirror
   const { scene, fancy, mats, circs } = kit, all = new THREE.Group(), local = new THREE.Group();
   local.position.set(MID.x, 0, MID.z); scene.add(all, local);
   const here = (x: number, z: number) => farGround(x + MID.x, z + MID.z), turf = (x: number, z: number) => here(x, z) - sunk(x + MID.x, z + MID.z);
@@ -137,7 +138,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     great.wipe(); great.room.removeFromParent(); house.plug.visible = true; great = coming = null; kit.reshade();
   };
   if (whole) await fetchRoom();
-  await grown; library.frost(); pond.mirror();
+  await grown; library.frost(); pond.mirror(); pondReady = true;
   for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
 
   return {
@@ -157,6 +158,8 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     expect() { held = performance.now() + 60000; void fetchRoom(); },
     /** Light a point of the star in the library for an idea that has been found. */
     shine: library.shine,
+    /** The pond mirrors the dusk once the evening has come, and the day again after it. */
+    remirror(eve: number) { if (pondReady) pond.mirror(eve); },
     /** How far the ending has come, once the whole star is lit and someone stands inside. */
     get ending() { return library.ending; },
     set ending(v: number) { library.ending = v; },

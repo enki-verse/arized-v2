@@ -60,6 +60,9 @@ export function makeCourtyard(to: THREE.Object3D, kit: Kit) {
     for (const e of [-1, 1]) for (const [x, k] of [[-len / 2, 0], [len / 2, 0], [len / 2, 1], [-len / 2, 0], [len / 2, 1], [-len / 2, 1]] as const) { P.push(x, y - 0.04 * k, e * half); UV.push(x / 1.1, k * 0.04); } // the eaves' edge
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.computeVertexNormals();
     const parts = [g], k = Math.round(len / 0.21);
+    parts.push(new THREE.BoxGeometry(len, 0.06, 2 * half).translate(0, y - 0.03, 0).toNonIndexed()); // the bed the tiles are laid in, so from below it is closed and sits down on the wall
+    { const E: number[] = [], EU: number[] = []; for (const x of [-len / 2, len / 2]) { const d = x < 0 ? -1 : 1; for (const [zz, yy] of (d < 0 ? [[-half, y], [half, y], [0, y + rise + 0.03]] : [[half, y], [-half, y], [0, y + rise + 0.03]]) as [number, number][]) { E.push(x, yy, zz); EU.push(zz / 1.1, (yy - y) / 1.1); } }
+      const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(E, 3)); eg.setAttribute("uv", new THREE.Float32BufferAttribute(EU, 2)); eg.computeVertexNormals(); parts.push(eg); } // and its two ends closed
     for (let i = 0; i < k; i++) { const x = ((i + 0.5) / k - 0.5) * len;
       for (const e of [-1, 1]) parts.push(cover.clone().scale(1, 1, slope).rotateX(e * al).translate(x, y + rise / 2 + 0.03, (e * half) / 2));
       parts.push(cover.clone().scale(1.1, 1.1, 0.23).rotateY(Math.PI / 2).translate(x, y + rise + 0.035, 0)); }

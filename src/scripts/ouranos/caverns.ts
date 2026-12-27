@@ -137,7 +137,8 @@ export function makeCaverns(to: THREE.Object3D, kit: Kit, rough = false) {
     { const K = 11; for (let k = 0; k < K; k++) { const a0 = Math.PI - (k / K) * Math.PI, a1 = Math.PI - ((k + 1) / K) * Math.PI, sh = new THREE.Shape(), r0 = R, r1 = R + ring + (k === (K - 1) / 2 ? 0.08 : 0);
       sh.moveTo(Math.cos(a0 - 0.004) * r0, Math.sin(a0 - 0.004) * r0); sh.lineTo(Math.cos(a0 - 0.004) * r1, Math.sin(a0 - 0.004) * r1); sh.lineTo(Math.cos(a1 + 0.004) * r1, Math.sin(a1 + 0.004) * r1); sh.lineTo(Math.cos(a1 + 0.004) * r0, Math.sin(a1 + 0.004) * r0);
       block(new THREE.ExtrudeGeometry(sh, { depth: 0.46, bevelEnabled: false }).translate(0, spring, WELL.face - 0.02), 1.05); } }
-    put(box(2 * WELL.wall, T - f + 0.3, 0.3).translate(0, (T + f - 0.3) / 2, WELL.face + 0.55), mats.stone); // the mortar behind
+    { const sh = new THREE.Shape(), lo = f - 0.3; sh.moveTo(-WELL.wall, lo); sh.lineTo(-R, lo); sh.lineTo(-R, spring); for (let k = 1; k < 24; k++) { const a = Math.PI - (k / 24) * Math.PI; sh.lineTo(Math.cos(a) * R, spring + Math.sin(a) * R); } sh.lineTo(R, spring); sh.lineTo(R, lo); sh.lineTo(WELL.wall, lo); sh.lineTo(WELL.wall, T); sh.lineTo(-WELL.wall, T); sh.closePath();
+      put(new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }).translate(0, 0, WELL.face + 0.4), mats.stone); } // the mortar behind the face, open through the arch to the stair going down
     for (let u = -WELL.wall - 0.16; u < WELL.wall + 0.1; u += 0.98) cap.push(box(Math.min(0.96, WELL.wall + 0.18 - u), 0.13, 0.62).translate(u + Math.min(0.96, WELL.wall + 0.18 - u) / 2, T + 0.065, WELL.face + 0.24));
     cap.push(box(2 * WELL.wall + 0.3, 0.1, 0.5).translate(0, CAVE.top + 0.0, WELL.head - 0.32)); // the sill at the head, where the grass meets the first step
     const ashlar = kit.surface(nm("ashlar", new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), "rock");

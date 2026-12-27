@@ -3106,6 +3106,7 @@ export function start(data: Shown<Work>) {
     const d = DUSK.value, e = d * d * (3 - 2 * d); if (e === dusked) return; dusked = e;
     sun.intensity = 3.4 - 2.0 * e; sun.color.lerpColors(DAY.sun, EVE.sun, e); hemi.intensity = 0.36 - 0.17 * e; hemi.color.lerpColors(DAY.sky, EVE.sky, e); hemi.groundColor.lerpColors(DAY.ground, EVE.ground, e);
     scene.environmentIntensity = 0.3 - 0.15 * e; renderer.toneMappingExposure = EXPOSURE * (1 - 0.06 * e); if (below) below.evening = e;
+    if (e === 0 || e === 1) { far?.remirror(e); mirrors = true; } // the water mirrors the light as it now is
   };
   const place = (t: number, dt = 0) => {
     evening(dt);
