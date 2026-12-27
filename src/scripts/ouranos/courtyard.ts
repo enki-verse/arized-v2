@@ -56,15 +56,17 @@ export function makeCourtyard(to: THREE.Object3D, kit: Kit) {
   const cover = (() => { const c = new THREE.CylinderGeometry(0.075, 0.085, 1, fancy ? 8 : 6, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2); return c.toNonIndexed(); })();
   const coping = (ax: number, az: number, bx: number, bz: number, y: number, thick: number) => {
     const len = Math.hypot(bx - ax, bz - az), turn = Math.atan2(bz - az, bx - ax), half = thick / 2 + 0.08, rise = 0.15, slope = Math.hypot(half, rise), al = Math.atan2(rise, half), P: number[] = [], UV: number[] = [];
-    for (const e of [-1, 1]) for (const [x, sz] of [[-len / 2, 0], [len / 2, 0], [len / 2, 1], [-len / 2, 0], [len / 2, 1], [-len / 2, 1]] as const) { P.push(x, y + rise - rise * sz, e * half * sz); UV.push(x / 1.1, (sz * slope) / 1.1); }
+    for (const e of [-1, 1]) for (const [x, sz] of (e < 0 ? [[-len / 2, 0], [len / 2, 0], [len / 2, 1], [-len / 2, 0], [len / 2, 1], [-len / 2, 1]] : [[-len / 2, 0], [len / 2, 1], [len / 2, 0], [-len / 2, 0], [-len / 2, 1], [len / 2, 1]]) as [number, number][]) { P.push(x, y + rise - rise * sz, e * half * sz); UV.push(x / 1.1, (sz * slope) / 1.1); }
     for (const e of [-1, 1]) for (const [x, k] of [[-len / 2, 0], [len / 2, 0], [len / 2, 1], [-len / 2, 0], [len / 2, 1], [-len / 2, 1]] as const) { P.push(x, y - 0.04 * k, e * half); UV.push(x / 1.1, k * 0.04); } // the eaves' edge
+    { const n = P.length / 3; for (let t = 0; t < n; t += 3) for (const v of [t, t + 2, t + 1]) { P.push(P[v * 3], P[v * 3 + 1] - 0.03, P[v * 3 + 2]); UV.push(UV[v * 2], UV[v * 2 + 1]); } } // an underside a little below each face, so the slopes stay solid seen from below (a face merely turned round is lost when the bake welds them)
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.computeVertexNormals();
     const parts = [g], k = Math.round(len / 0.21);
     parts.push(new THREE.BoxGeometry(len, 0.06, 2 * half).translate(0, y - 0.03, 0).toNonIndexed()); // the bed the tiles are laid in, so from below it is closed and sits down on the wall
     { const E: number[] = [], EU: number[] = []; for (const x of [-len / 2, len / 2]) { const d = x < 0 ? -1 : 1; for (const [zz, yy] of (d < 0 ? [[-half, y], [half, y], [0, y + rise + 0.03]] : [[half, y], [-half, y], [0, y + rise + 0.03]]) as [number, number][]) { E.push(x, yy, zz); EU.push(zz / 1.1, (yy - y) / 1.1); } }
+      { const n = E.length / 3; for (let t = 0; t < n; t += 3) for (const v of [t, t + 2, t + 1]) { E.push(E[v * 3] - Math.sign(E[v * 3]) * 0.02, E[v * 3 + 1], E[v * 3 + 2]); EU.push(EU[v * 2], EU[v * 2 + 1]); } }
       const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(E, 3)); eg.setAttribute("uv", new THREE.Float32BufferAttribute(EU, 2)); eg.computeVertexNormals(); parts.push(eg); } // and its two ends closed
     for (let i = 0; i < k; i++) { const x = ((i + 0.5) / k - 0.5) * len;
-      for (const e of [-1, 1]) parts.push(cover.clone().scale(1, 1, slope).rotateX(e * al).translate(x, y + rise / 2 + 0.03, (e * half) / 2));
+      for (const e of [-1, 1]) parts.push(cover.clone().scale(1, 0.8, slope).rotateX(e * al).translate(x, y + rise / 2 - 0.012, (e * half) / 2));
       parts.push(cover.clone().scale(1.1, 1.1, 0.23).rotateY(Math.PI / 2).translate(x, y + rise + 0.035, 0)); }
     const all2 = mergeGeometries(parts)!; all2.rotateY(-turn).translate((ax + bx) / 2, 0, (az + bz) / 2); roofs.push(all2);
   };

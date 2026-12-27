@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { bakeLater, FAR_GROUND, groundLit, HOME_GROUND, loadLight } from "./baked";
 import { makeCascade, pondStones } from "./cascade";
 import { makeFauna } from "./fauna";
-import { makeMirror } from "./flow";
+import { makeMirror, type Mirror } from "./flow";
 import { byStream, covered, inMaze, MAZE, MAZE_GAPS, offHedge, OUTSIDE, PAVILION, pondEdge, PONDS, SHELTERS, SPAN, STATUE, taken, TELESCOPE } from "./garden-map";
 import { caveDepth, caveEdge, caveHollow, caveMouth, inCave, offCaveWalk, outOfCave, overCaves, rimV, thicketEdge, thicketIn, underGlass, WELL, wellIn, wellOpen } from "./below-map";
 import { makeMaze } from "./maze";
@@ -138,8 +138,10 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     great.wipe(); great.room.removeFromParent(); house.plug.visible = true; great = coming = null; kit.reshade();
   };
   if (whole) await fetchRoom();
-  await grown; library.frost(); pond.mirror(); pondReady = true;
-  for (const [m, eye] of [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const) { m.seen.value = kit.around(eye, fancy ? 128 : 64); m.has.value = 1; }
+  await grown; library.frost(); pond.mirror();
+  const pools = [[hillWater, cascade.eye], [mazeWater, maze.eye]] as const, kept = new Map<Mirror, { day?: THREE.CubeTexture; dusk?: THREE.CubeTexture }>();
+  const pictureAll = (eve: number) => { for (const [m, eye] of pools) { const k = kept.get(m) ?? {}; kept.set(m, k); m.seen.value = eve ? (k.dusk ??= kit.around(eye, fancy ? 128 : 64)) : (k.day ??= kit.around(eye, fancy ? 128 : 64)); m.has.value = 1; if (m.eve) m.eve.value = eve ? 1 : 0; } }; // by day, and at dusk once it has come; each picture kept
+  pictureAll(0); pondReady = true;
 
   return {
     edge: (x: number, z: number) => thicketEdge(x, z) ?? Math.max(farEdge(x, z), bridgeEdge(x, z), caveEdge(x, z)), // over the caverns only their own stair is open
@@ -159,7 +161,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     /** Light a point of the star in the library for an idea that has been found. */
     shine: library.shine,
     /** The pond mirrors the dusk once the evening has come, and the day again after it. */
-    remirror(eve: number) { if (pondReady) pond.mirror(eve); },
+    remirror(eve: number) { if (pondReady) { pond.mirror(eve); pictureAll(eve); } },
     /** How far the ending has come, once the whole star is lit and someone stands inside. */
     get ending() { return library.ending; },
     set ending(v: number) { library.ending = v; },

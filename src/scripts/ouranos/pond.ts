@@ -73,7 +73,7 @@ export function makePond(kit: Kit) {
       }`,
   });
   const m = new THREE.Mesh(geo, mat), pictures: { day?: THREE.CubeTexture; dusk?: THREE.CubeTexture } = {}; m.frustumCulled = true;
-  return { mesh: m, /** The same picture, for what runs out of it. */ mirrored: { seen, has } as Mirror, /** Take the picture that it mirrors. */ mirror(eve = 0) { // one picture by day, and one taken the first time the dusk has come; each kept
+  return { mesh: m, /** The same picture, for what runs out of it. */ mirrored: { seen, has, eve: envEve } as Mirror, /** Take the picture that it mirrors. */ mirror(eve = 0) { // one picture by day, and one taken the first time the dusk has come; each kept
     const take = () => { m.visible = false; const t = kit.around(new THREE.Vector3(POND.x, POND.y + 1.5, POND.z), kit.fancy ? 256 : 128); m.visible = true; return t; };
     if (eve) seen.value = pictures.dusk ??= take(); else seen.value = pictures.day ??= take(); envEve.value = eve ? 1 : 0; has.value = 1; } };
 }

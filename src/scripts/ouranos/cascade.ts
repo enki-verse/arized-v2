@@ -33,16 +33,17 @@ export function pondStones(kit: Kit, ms: THREE.Matrix4[], cs: THREE.Color[]) {
 
 export function makeCascade(to: THREE.Object3D, kit: Kit, mirror: Mirror) {
   const across = new THREE.Vector3(0.9063, 0, 0.4226), falls: THREE.BufferGeometry[] = [], group = new THREE.Group(); to.add(group);
-  const pour = (a: THREE.Vector3, b: THREE.Vector3, w: number) => { // over the lip, and down in the arc that falling water takes
-    const n = 16; falls.push(sheet(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, run = 0.22; if (t < run) return new THREE.Vector3().lerpVectors(a, b, (t / run) * 0.24).setY(a.y - 0.02 * (t / run) ** 2); const u = (t - run) / (1 - run); return new THREE.Vector3().lerpVectors(a, b, 0.24 + 0.76 * u).setY(a.y - 0.02 - (a.y - b.y) * (0.12 * u + 0.88 * u * u)); }), across, (t) => w * (0.85 + 0.45 * t), (t) => 1 - 0.55 * t, 6, 0.1)); };
+  const pour = (a: THREE.Vector3, b: THREE.Vector3, w: number, steps = 1) => { // over the lip, and down the ledge: tumbling from shelf to shelf of the rock, if it has shelves, and spreading as it goes
+    const n = 14 * steps + 4, H = a.y - b.y, S = (x: number) => x * x * (3 - 2 * x), at = (u: number) => { const k = Math.min(steps - 1e-6, u * steps), f = k - Math.floor(k), o0 = k < 1 ? 0.03 : 0.18, drop = (Math.floor(k) + S(Math.min(1, Math.max(0, (f - o0) / (1 - o0))) ** 1.6)) / steps; return new THREE.Vector3().lerpVectors(a, b, 0.06 + 0.94 * u).setY(a.y - 0.02 - H * drop); };
+    falls.push(sheet(Array.from({ length: n + 1 }, (_, i) => (i === 0 ? a.clone().setY(a.y - 0.01) : at(i / n))), across, (t) => w * (0.85 + 0.75 * t), (t) => (steps > 1 ? 0.9 - 0.25 * t : 1 - 0.55 * t), 6, 0.1)); };
   const lip = (i: number) => { let s = 1.5; while (s < 4 && pondEdge(i, at(i, s).x, at(i, s).z) < 0) s += 0.02; return s + 0.05; }; // just past the pond's own rim, downhill
   PONDS.forEach((p, i) => {
     const land = i ? at(i, -1.45, PONDS[i - 1].o - p.o) : at(0, -1.5);
     const m = new THREE.Mesh(pool(p.x, p.z, p.y, (x, z) => pondEdge(i, x, z), farGround, p.r), waterSkin(kit, mirror, { drop: [land.x, land.z, 1] })); m.renderOrder = 1; group.add(m); m.name = "pool";
-    pour(i ? at(i - 1, lip(i - 1)).setY(PONDS[i - 1].y + 0.01) : at(0, -2.9).setY(p.y + 1.15), land.setY(p.y - 0.03), i ? 0.42 : 0.3);
+    pour(i ? at(i - 1, lip(i - 1)).setY(PONDS[i - 1].y + 0.01) : at(0, -2.9).setY(p.y + 1.15), land.setY(p.y - 0.03), i ? 0.42 : 0.3, i ? 3 : 1);
   });
   pour(at(4, lip(4)).setY(PONDS[4].y), at(4, 4.6).setY(PONDS[4].y - 1.2), 0.3);
-  const fall = new THREE.Mesh(mergeGeometries(falls)!, fallSkin({ pace: 3.6, fine: 2.3 })); fall.renderOrder = 3; group.add(fall);
+  const fall = new THREE.Mesh(mergeGeometries(falls)!, fallSkin({ pace: 3.2, fine: 1.7, bright: 1.12 })); fall.renderOrder = 3; group.add(fall);
 
   /* the writing */
   const words = PONDS.map((_, i) => document.querySelector<HTMLTemplateElement>(`#ideas template[data-idea="step${i + 1}"]`)?.content.querySelector("h2")?.textContent ?? ""), S = 512;
