@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { NO_PAINTINGS } from "./ouranos/bare"; // first, so that a test without pictures is in place before anything loads
 import { makeGauge } from "./ouranos/gauge";
+import { usePlain } from "./ouranos/plain";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -2365,6 +2366,7 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.045), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
   edge.position.z = 0.03; // canvas edge: z 0.0075 to 0.0525
   const mat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  mat.userData.keep = true; // its picture comes later, and changes as the visitor comes near
   mat.onBeforeCompile = (sh) => {
     // Show the painting in its own colours. The scene's film-like tone curve deepens and saturates everything it
     // touches, so the canvas is passed through that curve backwards first and comes out as Ari painted it.
@@ -2444,6 +2446,8 @@ export function start(data: Shown<Work>) {
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
+  // a phone draws with a small shared set of simple materials, so that it makes a few dozen shaders rather than well over a hundred (?fine: the full ones)
+  if (params.has("plain") || (lean && !params.has("fine"))) usePlain(renderer);
   renderer.shadowMap.enabled = !lean; // a phone draws by the baked light alone, without a live shadow map
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // the sun is fixed: draw the shadow map only when something changes
@@ -2502,7 +2506,15 @@ export function start(data: Shown<Work>) {
   let loaded = 0;
   const dawn = document.getElementById("dawn")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
-  if (crossed) enter.textContent = crossed === "far" ? "Crossing to the second island…" : "Crossing back to the first island…";
+  /** The entry screen while the other island loads, so that a crossing never looks like the page starting over. */
+  const sayCrossing = (to: string) => {
+    const where = to === "far" ? "the second island" : "the first island";
+    enter.textContent = `Loading ${where}…`; dawn.setAttribute("aria-label", `Loading ${where}`);
+    const kick = document.querySelector(".intro-kicker"), h1 = document.querySelector(".intro h1");
+    if (kick) kick.textContent = "Over the bridge"; if (h1) h1.textContent = to === "far" ? "The second island" : "The first island";
+    for (const el of document.querySelectorAll<HTMLElement>(".intro .island, .intro .drift-words, .intro .keys, .intro .showing")) el.style.display = "none";
+  };
+  if (crossed) sayCrossing(crossed);
   let readyResolve: () => void;
   const ready = new Promise<void>((r) => (readyResolve = r));
   const onLoad = () => {
@@ -2790,7 +2802,7 @@ export function start(data: Shown<Work>) {
   function cross(x: number, z: number, facing: number) {
     if (crossing) return; crossing = true; halt(); saveSpot({ x, z, yaw: facing, pitch: 0.02 });
     try { sessionStorage.setItem(CROSSING, home ? "far" : "home"); } catch { /* private window */ }
-    enter.disabled = true; enter.textContent = home ? "Crossing to the second island…" : "Crossing back to the first island…";
+    enter.disabled = true; sayCrossing(home ? "far" : "home");
     intro.classList.remove("hidden"); document.body.classList.remove("inside");
     const u = new URL(location.href);
     if (u.searchParams.has("side") || u.searchParams.has("onlyhome")) { u.searchParams.delete("onlyhome"); u.searchParams.set("side", home ? "far" : "home"); }
@@ -3058,6 +3070,8 @@ export function start(data: Shown<Work>) {
   let started = false;
   enter.addEventListener("click", () => {
     started = true;
+    // zoomed in by a stray double tap on the entry screen: back to the whole screen before walking
+    if ((visualViewport?.scale ?? 1) > 1.01) { const v = document.querySelector<HTMLMetaElement>('meta[name="viewport"]'); if (v) { const was = v.content; v.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"; setTimeout(() => { v.content = was; }, 300); } }
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);

@@ -19,6 +19,8 @@ export function makeGauge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, whe
   const before = read(), box = document.createElement("div"), t0 = performance.now();
   box.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9999;max-width:96vw;padding:6px 8px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none";
   document.body.append(box);
+  // for a probe: which shaders the page has made, by kind of material
+  (window as unknown as { __gauge: unknown }).__gauge = { programs: () => (renderer.info.programs ?? []).map((p) => { const q = p as unknown as { name: string; cacheKey: string }; return q.name || "~" + q.cacheKey.split(",")[0].slice(0, 40) + " " + (q.cacheKey.match(/(USE_INSTANCING|USE_MAP|VERTEX_COLORS|DOUBLE_SIDED)/g) ?? []).length; }) };
   let due = 0, peak = 0, line = "";
   const measure = () => {
     const seen = new Set<object>(); let shapes = 0, pictures = 0;
