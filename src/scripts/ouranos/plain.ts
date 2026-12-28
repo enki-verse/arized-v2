@@ -1,7 +1,8 @@
 /*
  * Phones: one small shared set of simple materials in place of the many fine ones. A phone has to prepare a shader for every kind
  * of material it draws, and the fine materials come in well over a hundred kinds; these come in a few dozen. Each keeps its colour,
- * picture, baked light, transparency and sides. A material marked `userData.keep` (the paintings, whose pictures change) stays as it is.
+ * picture, baked light, transparency and sides. A material marked `userData.keep` (the paintings, whose pictures change) stays as it is,
+ * and so does everything in a group marked `userData.fine` (the places underground, which are built one at a time).
  */
 import * as THREE from "three";
 
@@ -53,7 +54,13 @@ export function plainOf(m: THREE.Material): THREE.Material {
 export function usePlain(renderer: THREE.WebGLRenderer) {
   const draw = renderer.render.bind(renderer), lent: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
   renderer.render = (scene: THREE.Object3D, camera: THREE.Camera) => {
-    scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const f = m.material; lent.push([m, f]); m.material = Array.isArray(f) ? f.map(plainOf) : plainOf(f); });
+    const visit = (o: THREE.Object3D) => {
+      if (!o.visible || o.userData.fine) return; // a group marked fine keeps its full materials, all the way down
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { const f = m.material; lent.push([m, f]); m.material = Array.isArray(f) ? f.map(plainOf) : plainOf(f); }
+      for (const c of o.children) visit(c);
+    };
+    visit(scene);
     try { draw(scene, camera); } finally { for (const [m, f] of lent) m.material = f; lent.length = 0; }
   };
 }

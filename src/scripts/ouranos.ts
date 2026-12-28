@@ -2448,7 +2448,7 @@ export function start(data: Shown<Work>) {
   renderer.toneMappingExposure = EXPOSURE;
   // a phone draws with a small shared set of simple materials, so that it makes a few dozen shaders rather than well over a hundred (?fine: the full ones)
   if (params.has("plain") || (lean && !params.has("fine"))) usePlain(renderer);
-  renderer.shadowMap.enabled = !lean; // a phone draws by the baked light alone, without a live shadow map
+  renderer.shadowMap.enabled = true; // a phone too: a small map, but without it the sun would shine into the caverns and the halls
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // the sun is fixed: draw the shadow map only when something changes
 
@@ -2460,8 +2460,8 @@ export function start(data: Shown<Work>) {
   scene.add(sky);
   const hemi = new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
-  sun.castShadow = !lean;
-  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, params.has("lowres") ? 1024 : fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
+  sun.castShadow = true;
+  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, params.has("lowres") ? 1024 : fancy ? 6144 : tight ? 1536 : lean ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
     // frame the shadow map tightly around the island as the sun sees it, with a strip of its own for the second land
@@ -2472,7 +2472,7 @@ export function start(data: Shown<Work>) {
   }
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.1;
-  if (!lean) lightShadow(sun, sun.shadow.mapSize.x, sun.shadow.mapSize.y * 1.6);
+  lightShadow(sun, sun.shadow.mapSize.x, sun.shadow.mapSize.y * 1.6);
   scene.add(sun, sun.target);
 
   const island = new THREE.Group();

@@ -35,6 +35,7 @@ export function makeBelow(to: THREE.Object3D, kit: Kit, o: { baked: boolean; who
   /** One place after another, so that each knows its own walls and a phone never carries the making of two at once. */
   const fetch = (p: Place) => (p.coming ??= (turn = turn.then(() => kit.alone(async () => {
     const home = new THREE.Group(), before = new Set(blocks());
+    home.userData.fine = true; // on a phone too, the places underground keep their full materials: their rock and stone are their whole look
     home.visible = kit.fancy; to.add(home); // a phone shows it once it is whole and slim, so that nothing reaches the graphics chip in full
     const m = await p.make(home);
     if (!kit.fancy) { slim(home); home.visible = true; }
