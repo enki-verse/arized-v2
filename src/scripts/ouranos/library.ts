@@ -628,7 +628,7 @@ function makeUnseen(kit: Kit) {
   return {
     group,
     show(k: number, t: number) {
-      group.visible = k > 0.001; if (!group.visible) return;
+      group.visible = k > 0.001 && !U.placeholder; if (!group.visible) return; // no stand-in for visitors: until the picture is chosen, the ending is the dusk and the glowing worlds
       fade.value = k; (face.material as THREE.MeshBasicMaterial).opacity = k; (said.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.smoothstep(k, 0.5, 1);
       group.rotation.y = 0.04 * Math.sin(t * 0.3); // it turns a little, as if breathing
     },
