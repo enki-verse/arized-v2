@@ -49,8 +49,9 @@ import type { Far } from "./ouranos/far";
 import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
 import { besideEdge, courseEdge, type Edge, makeMason, roundEdge } from "./ouranos/mason";
-import { makeMix, makePost } from "./ouranos/desk-things";
+import { makeJoin, makeMix, makePost } from "./ouranos/desk-things";
 import { makeLetterbox, makeMirrorOfLight } from "./ouranos/letterbox";
+import { UNSEEN } from "./ouranos/unseen";
 import type { Places, Seat } from "./ouranos/places";
 import { DUSK } from "./ouranos/dusk";
 import type { Below } from "./ouranos/below";
@@ -2669,12 +2670,12 @@ export function start(data: Shown<Work>) {
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
   addEventListener("keydown", (e) => {
-    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); post.shut(); } return; } // typing, not walking
+    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); post.shut(); join.shut(); } return; } // typing, not walking
     keys.add(e.code);
     if (spy?.on) { if (!e.repeat && /Escape|KeyE|Key[WASD]|Arrow/.test(e.code)) spy.shut(); return; }
     if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); else if (started && reader.near && !busy()) reader.open(); }
     if (!started || e.repeat) return;
-    if (e.code === "Escape") { hud.shut(); reader.shut(); post.shut(); mix.shut(); }
+    if (e.code === "Escape") { hud.shut(); reader.shut(); post.shut(); join.shut(); mix.shut(); }
     if (reader.shown) return; // only reading
     if (e.code === "KeyM") { if (hud.shown) hud.shut(); else openMap(); }
     if (e.code === "KeyT") startTour();
@@ -2905,7 +2906,7 @@ export function start(data: Shown<Work>) {
   }
   function startTour() {
     if (tour || !started) return;
-    hud.shut(); reader.shut(); post.shut(); mix.shut(); seat = null;
+    hud.shut(); reader.shut(); post.shut(); join.shut(); mix.shut(); seat = null;
     opening?.own();
     const stops = highlights.filter(standing).map((o) => o.f);
     count.add("tours");
@@ -2966,11 +2967,11 @@ export function start(data: Shown<Work>) {
   /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
   const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
-  const busy = () => hud.shown || reader.shown || post.shown || mix.shown || !!spy?.on;
+  const busy = () => hud.shown || reader.shown || post.shown || join.shown || mix.shown || !!spy?.on;
   const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
   const halt = () => { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); };
   let made: Places | null = null, seat: Seat | null = null, below: Below | null = null;
-  const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
+  const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), join = makeJoin({ onClose: () => lock(), onSent: () => sound.paper() }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
   /** Get up from a bench, a step in front of it. */
   const rise = () => { if (!seat) return; pos.x += Math.sin(seat.look) * 0.75; pos.z += Math.cos(seat.look) * 0.75; seat = null; };
   /** Things that can be done rather than read. */
@@ -2996,6 +2997,8 @@ export function start(data: Shown<Work>) {
     deeds.push({ kind: "deed", say: "Look through the telescope", act: () => spy?.open(), x: TELESCOPE.x, z: TELESCOPE.z, y: land.scope.lens.y, near: 1.9 });
     const lamp = land.readables.find((r) => r.kind === "deed"); if (lamp) lamp.act = () => { land.lamp(); sound.click(); };
     sound.add([{ ...land.falls.rim, gain: 0.55 }, { ...land.falls.drips, gain: 0.05 }, ...land.falls.notes.map((n) => ({ ...n, gain: 0.3 }))]);
+    // the sign over the star, once the ending has brought it
+    if (!UNSEEN.picture) deeds.push({ kind: "deed", say: "Subscribe", act() { halt(); join.open(); }, x: LIBRARY.x, z: LIBRARY.z - 0.2, y: LIBRARY.y + LIBRARY.floor + 2.15, get near() { return land.ending > 0.7 ? 5 : 0; } });
     far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
     farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
