@@ -14,7 +14,7 @@ import type { Readable } from "./reader";
 import { landTop, landUnder } from "./land";
 import { nextFrame } from "./scanned";
 import { DUSK } from "./dusk";
-import { UNSEEN } from "./unseen";
+import { SIGN, UNSEEN } from "./unseen";
 import { asset } from "../../lib/asset";
 
 const { x: X, y: Y, z: Z, in: IN, out: OUT, floor: F } = LIBRARY;
@@ -397,7 +397,7 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
       const e = THREE.MathUtils.smoothstep(ending, 0, 0.45), show = THREE.MathUtils.smoothstep(ending, 0.4, 1);
       dusk.value += ((glows ? 1 : 0) * (1 - e) - dusk.value) * (dt ? Math.min(1, dt * 3.2) : 1); // a still picture shows where it settles pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
       worlds.balls.forEach((b, i) => { const h = b.userData.halo as THREE.Mesh; h.visible = e > 0.01; (h.material as THREE.ShaderMaterial).uniforms.uOn.value = e * (0.75 + 0.25 * Math.sin(t * (1.3 + i * 0.37) + b.userData.phase)); });
-      unseen.show(show, t);
+      unseen.show(show, t, Math.atan2(cam.x - X, cam.z - (Z - 0.2)));
     },
   };
 }
@@ -604,18 +604,24 @@ function writing(kit: Kit) {
   });
 }
 
+/** The sign at the end: midnight blue with a gold line round it and a small star, lettered by hand. */
+function signboard(kit: Kit) {
+  return kit.picture(1024, (c, D) => {
+    const g = c.createRadialGradient(D * 0.5, D * 0.4, D * 0.05, D * 0.5, D * 0.5, D * 0.75); g.addColorStop(0, "#34336a"); g.addColorStop(1, "#14122e"); c.fillStyle = g; c.fillRect(0, 0, D, D);
+    c.strokeStyle = "#d9b566"; c.lineWidth = D * 0.012; c.strokeRect(D * 0.04, D * 0.04, D * 0.92, D * 0.92); c.lineWidth = D * 0.003; c.strokeRect(D * 0.062, D * 0.062, D * 0.876, D * 0.876);
+    c.fillStyle = "#e6c67c"; c.beginPath(); for (let i = 0; i < 14; i++) { const a = (i * Math.PI) / 7 - Math.PI / 2, r = D * (i % 2 ? 0.026 : 0.066); c.lineTo(D * 0.5 + Math.cos(a) * r, D * 0.185 + Math.sin(a) * r); } c.fill();
+    c.fillStyle = "#f6ead0"; c.textAlign = "center"; c.font = `600 ${D * 0.115}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.title, D / 2, D * 0.385);
+    c.font = `${D * 0.062}px "Playfair Display", Georgia, serif`; SIGN.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.51 + i * 0.09)));
+    c.fillStyle = "#e6c67c"; c.font = `italic ${D * 0.075}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.by, D / 2, D * 0.86);
+  });
+}
 /**
- * The piece that appears at the end: a painting never shown before, standing in the air over the star in a soft light of its own, with
- * Ari's words beneath it. Until he chooses it, a marked stand-in says what will be there.
+ * What appears at the end, standing in the air over the star in a soft light of its own: a painting never shown before with Ari's words
+ * beneath it, or, until there is one, a painted sign that asks the visitor to subscribe.
  */
 function makeUnseen(kit: Kit) {
   const group = new THREE.Group(), U = UNSEEN, fade = { value: 0 }; group.visible = false; group.userData.area = "";
-  const art = U.picture ? new THREE.TextureLoader().load(asset(U.picture)) : kit.picture(512, (c, D) => {
-    const g = c.createRadialGradient(D * 0.5, D * 0.42, D * 0.05, D * 0.5, D * 0.5, D * 0.7); g.addColorStop(0, "#3d3a6e"); g.addColorStop(1, "#0f0d22"); c.fillStyle = g; c.fillRect(0, 0, D, D);
-    c.strokeStyle = "rgba(240,220,170,0.7)"; c.lineWidth = D * 0.012; c.setLineDash([D * 0.03, D * 0.02]); c.strokeRect(D * 0.08, D * 0.08, D * 0.84, D * 0.84);
-    c.fillStyle = "#f2e6c8"; c.textAlign = "center"; c.font = `600 ${D * 0.07}px "Playfair Display", Georgia, serif`; c.fillText("PLACEHOLDER", D / 2, D * 0.4);
-    c.font = `${D * 0.045}px "Playfair Display", Georgia, serif`; ["A painting or drawing of Ari's", "that has never been shown", "will appear here."].forEach((l, i) => c.fillText(l, D / 2, D * (0.52 + i * 0.07)));
-  });
+  const art = U.picture ? new THREE.TextureLoader().load(asset(U.picture)) : signboard(kit);
   art.colorSpace = THREE.SRGBColorSpace;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(U.w, U.h), new THREE.MeshBasicMaterial({ map: art, transparent: true, opacity: 0, depthWrite: false })); group.add(face);
   const words = kit.picture(512, (c, D) => { c.clearRect(0, 0, D, D); c.fillStyle = "#f4e9cf"; c.textAlign = "center"; c.font = `italic ${D * 0.055}px "Playfair Display", Georgia, serif`; U.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.18 + i * 0.09))); });
@@ -627,10 +633,11 @@ function makeUnseen(kit: Kit) {
   glow.position.z = -0.02; glow.renderOrder = 3; face.renderOrder = 5; said.renderOrder = 5; group.add(glow);
   return {
     group,
-    show(k: number, t: number) {
+    /** `toward`: which way the visitor stands, since it always turns its face to them. */
+    show(k: number, t: number, toward: number) {
       group.visible = k > 0.001; if (!group.visible) return;
       fade.value = k; (face.material as THREE.MeshBasicMaterial).opacity = k; (said.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.smoothstep(k, 0.5, 1);
-      group.rotation.y = 0.04 * Math.sin(t * 0.3); // it turns a little, as if breathing
+      group.rotation.y = toward + 0.04 * Math.sin(t * 0.3); // it turns a little, as if breathing
     },
   };
 }

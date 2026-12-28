@@ -332,6 +332,17 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       <button class="send" type="submit">Put it in the letterbox</button>
       <p class="said" id="postSaid" role="status"></p>
     </form>
+    <form class="ask" id="join" name="newsletter" method="POST" action="/thanks?form=newsletter" data-netlify="true" netlify-honeypot="company" aria-label="Subscribe">
+      <button class="map-close" id="joinClose" type="button" aria-label="Close">×</button>
+      <h2>Subscribe</h2>
+      <input type="hidden" name="form-name" value="newsletter" />
+      <input type="hidden" name="source" value="Ouranos" />
+      <p class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off" /></label></p>
+      <label>First name<input name="name" id="joinName" autocomplete="given-name" /></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+      <button class="send" type="submit">Subscribe</button>
+      <p class="said" id="joinSaid" role="status"></p>
+    </form>
     <div class="ask mix" id="mix" role="dialog" aria-label="Four colours to mix">
       <button class="map-close" id="mixClose" type="button" aria-label="Close">×</button>
       <h2>Four colours</h2>
