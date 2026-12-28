@@ -21,7 +21,7 @@ export function makeGauge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, whe
   document.body.append(box);
   // for a probe: which shaders the page has made, by kind of material
   (window as unknown as { __gauge: unknown }).__gauge = { programs: () => (renderer.info.programs ?? []).map((p) => { const q = p as unknown as { name: string; cacheKey: string }; return q.name || "~" + q.cacheKey.split(",")[0].slice(0, 40) + " " + (q.cacheKey.match(/(USE_INSTANCING|USE_MAP|VERTEX_COLORS|DOUBLE_SIDED)/g) ?? []).length; }) };
-  let due = 0, peak = 0, line = "";
+  let due = 0, peak = 0, line = "", notes = ""; // notes: what happened, kept below each reading from then on
   const measure = () => {
     const seen = new Set<object>(); let shapes = 0, pictures = 0;
     scene.traverse((ob) => {
@@ -39,12 +39,12 @@ export function makeGauge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, whe
     line = `${Math.round((performance.now() - t0) / 1000)}s · ${where()}\nshapes ${s.toFixed(0)} MB · pictures ${pictures.toFixed(0)} MB · total ${total.toFixed(0)} MB (most ${peak.toFixed(0)})\n` +
       `${i.memory.geometries} shapes · ${i.memory.textures} pictures · ${i.programs?.length ?? 0} shaders · ${i.render.calls} draws · ${Math.round(i.render.triangles / 1000)}k triangles` +
       (heap ? ` · page ${Math.round(heap.usedJSHeapSize / 1048576)} MB` : "") + ` · ${renderer.getPixelRatio().toFixed(2)}x`;
-    keep(line);
-    box.textContent = (before ? "Before the last reload:\n" + before + "\n\n" : "") + "Now:\n" + line;
+    keep(line + notes);
+    box.textContent = (before ? "Before the last reload:\n" + before + "\n\n" : "") + "Now:\n" + line + notes;
   };
   return {
     update(now: number) { if (now >= due) { due = now + 1000; measure(); } },
     /** Something happened that the readout should remember, such as the graphics chip giving up. */
-    note(what: string) { keep(line + "\n" + what); },
+    note(what: string) { notes += "\n" + what; keep(line + notes); },
   };
 }

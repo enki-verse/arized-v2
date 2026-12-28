@@ -2611,7 +2611,7 @@ export function start(data: Shown<Work>) {
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
   const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note("then the graphics chip gave up, and the page reloaded itself"); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note(`then the graphics chip gave up${lean ? ", and the page reloaded itself" : ""}`); savePos(); if (lean) { isTight(true); location.reload(); } }); // a phone has given up its own copies of the shapes and pictures, so they cannot be drawn again: also before anyone has entered, or the screen would stay dark
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
