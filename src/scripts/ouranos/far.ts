@@ -65,7 +65,7 @@ export async function makeFarView(kit: Kit) {
     const m = new THREE.Mesh(tower(h, r, 300 + i, 0.4), mats.rock); m.position.set(x, farGround(x, z) - 1.2, z); m.castShadow = true; all.add(m);
   }
   await nextFrame();
-  const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group, makeChains(kit));
+  const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group); // the chains under the land wait for the land itself
   void loadLight(FAR_GROUND.name + "-s").then((t) => { FAR_GROUND.light.value = t; }).catch(() => {});
   return { update(t: number, cam: THREE.Vector3) { hung.update(t, cam, kit.calm()); } };
 }
@@ -121,7 +121,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   // trees and boulders on the cliff top over the caverns stand on the turf, not in the passages beneath: they do not bar the way down there
   for (let i = kit.circs.length - 1; i >= 0; i--) { const c = kit.circs[i]; if (overCaves(c.x, c.z) > -1 && caveDepth(c.x, c.z) > -c.r - 1.3) kit.circs.splice(i, 1); }
   for (let i = kit.segs.length - 1; i >= 0; i--) { const q = kit.segs[i], x = (q.ax + q.bx) / 2, z = (q.az + q.bz) / 2; if (overCaves(x, z) > -1 && caveDepth(x, z) > -Math.hypot(q.bx - q.ax, q.bz - q.az) / 2 - q.r - 1.3) kit.segs.splice(i, 1); }
-  kit.flowers(fancy ? 2600 : 1200, {
+  kit.flowers(fancy ? 2600 : 500, {
     on: FAR_GROUND, rnd: kit.dice(43), spot, height: farGround,
     drift: (x, z) => farEdge(x, z) > 3 && taken(x, z) > 0.3 && offPath(x, z) > 0.8 && !solid(x, z, 0) && gold(x, z) < 0.2 && shore(x, z) > 3 && COUNTRIES.every((k) => k === "blossom" || country(k, x, z) < 0.3), // the rest has flowers of its own
     one: (x, z) => farEdge(x, z) > 0.6 && taken(x, z) > 0.1 && offPath(x, z) > 0.1 && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.8 && !solid(x, z, 0),
@@ -129,7 +129,7 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
   await nextFrame();
   const hue = new THREE.Color();
   const grass = await kit.grass({
-    on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 85,
+    on: FAR_GROUND, rnd: kit.dice(42), reach: land.reach, edge: farEdge, height: farGround, gone: fancy ? 130 : 45,
     bare: (x, z) => offStone(x, z) < 0.05 || covered(x, z) || offWing(x, z) < 0.3 || offDirt(x, z) < 0.12 + 0.55 * (chance(x, z) - 0.62) || shore(x, z) < 0.25 || onJetty(x, z, 0.1) || underBridge(x, z) || chance(z + 3.1, x) > turfAt(x, z).thick || circs.some((c) => c.r > 2 && Math.hypot(c.x - x, c.z - z) < c.r * 0.9),
     tall: (x, z) => (1 + 0.75 * gold(x, z)) * turfAt(x, z).tall * (0.45 + 0.55 * S(offDirt(x, z), -0.2, 0.9)) * (Math.hypot(x - MAZE.x, z - MAZE.z) < MAZE.r ? 0.62 : 1), // trodden short beside the paths
     tint: (x, z, c) => { const g = gold(x, z), k = turfAt(x, z); c.lerp(hue.setRGB(...k.hue), k.dye); if (g > 0) c.lerp(hue.setRGB(2.5, 1.45, 0.75), g * 0.9); },

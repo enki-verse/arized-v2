@@ -4,7 +4,8 @@
  * Plain three.js, no physics engine: collisions are circles and segments.
  */
 import * as THREE from "three";
-import { NO_PAINTINGS } from "./ouranos/bare"; // first, so that a test without pictures is in place before anything loads
+import { NO_PAINTINGS } from "./ouranos/bare";
+import { makeGauge } from "./ouranos/gauge"; // first, so that a test without pictures is in place before anything loads
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -1395,7 +1396,7 @@ function setBoulders(scene: THREE.Scene, ms: THREE.Matrix4[], cs: THREE.Color[],
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
       mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
       im.castShadow = im.receiveShadow = true; im.name = "stones";
-      const o = inSquares(im, 32, (s) => (s > 0.8 ? Infinity : 40 + s * 90)); scene.add(o); small.push({ o, on }); // a scan is about two units across
+      const o = inSquares(im, 32, (s) => (PHONE ? (s > 0.8 ? 110 : 14 + s * 40) : s > 0.8 ? Infinity : 40 + s * 90)); // a phone keeps the scanned stones to those close by scene.add(o); small.push({ o, on }); // a scan is about two units across
     }
   });
 }
@@ -1674,7 +1675,7 @@ type Field = {
   tint?: (x: number, z: number, c: THREE.Color) => void;
 };
 const HOME_FIELD: Field = {
-  on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: Infinity,
+  on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: PHONE ? 45 : Infinity, // a phone leaves out the blades far off; the turf's colour carries the meadow
   bare: (x, z) => Math.hypot(x, z) < COL_R + 2 || isPath(x, z) || linkEdge(x, z) < 0.05 || underBridge(x, z) || underEnd(x, z) || inHall(x, z, -1) || circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9),
   // cropped short around the lookouts, so nothing stands in front of the view
   tall: (x, z) => LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1),
@@ -1691,7 +1692,7 @@ function dressGrass(field: Field, x: number, z: number, rnd: () => number, m: TH
 /** Sown a tile at a time, so that a second field can grow while the visitor walks about. */
 function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: number, field = HOME_FIELD): Generator<void, (cam: THREE.Vector3) => void> {
   const { on, rnd, edge, height } = field;
-  const geo = grassClump(blades);
+  const geo = grassClump(blades, PHONE ? 2 : 4); // a phone: two joints to a blade, not four
   const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6), on);
   const TILE = 10, R = field.reach;
   const tiles: { im: THREE.InstancedMesh; x: number; z: number; n: number }[] = [];
@@ -2421,6 +2422,7 @@ export function start(data: Shown<Work>) {
   const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
   /* A phone holds one land at a time: the one the visitor stands on, with the other as bare ground across the gap. Walking over a
      bridge, or choosing a place over there on the map, loads the page afresh on the other side. */
+  let gauge: ReturnType<typeof makeGauge> | null = null; // ?stats
   const crossed = (() => { try { const v = sessionStorage.getItem(CROSSING); sessionStorage.removeItem(CROSSING); return v; } catch { return null; } })();
   const sideAsked = params.get("side") ?? (params.has("onlyhome") ? "home" : null), oneSide = (lean && !shotMode) || !!sideAsked;
   // sent to a painting, by a link or back from its page: begin on the land where it hangs
@@ -2436,13 +2438,13 @@ export function start(data: Shown<Work>) {
   if (farSide && !(startSpot && edge(startSpot.x, startSpot.z) < 0)) { const b = BRIDGES[0]; saveSpot({ x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 }); } // asked for the far side: begin on its first bridge
   if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
   if (lean) watchUploads();
-  const sharpest = params.has("lowres") ? 1 : Math.min(devicePixelRatio, touch ? 1.6 : 2); // ?lowres: a test for phones that crash
+  const sharpest = params.has("lowres") ? 1 : Math.min(devicePixelRatio, lean ? (tight ? 1.15 : 1.35) : touch ? 1.6 : 2); // ?lowres: a test for phones that crash
   const pace = makePace({ from: shotMode ? +(params.get("pace") ?? 0) : tight || settings.quality === "light" ? 2 : lean ? 1 : 0, fixed: shotMode || settings.quality !== "auto", show: (px) => reshow(px), easy: () => easyGoing() });
   renderer.setPixelRatio(sharpest * pace.px);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lean; // a phone draws by the baked light alone, without a live shadow map
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // the sun is fixed: draw the shadow map only when something changes
 
@@ -2454,7 +2456,7 @@ export function start(data: Shown<Work>) {
   scene.add(sky);
   const hemi = new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
-  sun.castShadow = true;
+  sun.castShadow = !lean;
   { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, params.has("lowres") ? 1024 : fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
@@ -2466,7 +2468,7 @@ export function start(data: Shown<Work>) {
   }
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.1;
-  lightShadow(sun, sun.shadow.mapSize.x, sun.shadow.mapSize.y * 1.6);
+  if (!lean) lightShadow(sun, sun.shadow.mapSize.x, sun.shadow.mapSize.y * 1.6);
   scene.add(sun, sun.target);
 
   const island = new THREE.Group();
@@ -2480,8 +2482,8 @@ export function start(data: Shown<Work>) {
   }
   const treesReady = makePlants(scene, fancy, home);
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
-  const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = home ? atOnce(sowGrass(scene, ...sown)) : () => {};
-  const patches = home ? makeFlowers(scene, fancy ? 3500 : 1800) : [];
+  const sown = [fancy ? 7 : lean ? 1 : 3, fancy ? 30 : lean ? 8 : 13, fancy ? 24 : lean ? 8 : 15] as const, grass = home ? atOnce(sowGrass(scene, ...sown)) : () => {};
+  const patches = home ? makeFlowers(scene, fancy ? 3500 : lean ? 700 : 1800) : [];
   let farLife: typeof life | null = null, inRing = false;
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
@@ -2587,7 +2589,7 @@ export function start(data: Shown<Work>) {
   /* desktop: render through bloom and a gentle grade */
   let composer: EffectComposer | null = null;
   /** The device draws all this with time to spare: bring the finest leaves of the trees that visitors pass closest. */
-  const easyGoing = () => { if (lean && !tight) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
+  const easyGoing = () => { if (!lean && touch) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
   /** Once things have been drawn, a phone needs no second copy of them. */
   const shed = (last: boolean) => { slim(scene); letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
   if (lean) scene.onBeforeRender = () => slim(scene); // until all is built, so that nothing reaches the graphics chip in full
@@ -2597,7 +2599,7 @@ export function start(data: Shown<Work>) {
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
   const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note("then the graphics chip gave up, and the page reloaded itself"); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
@@ -2624,9 +2626,11 @@ export function start(data: Shown<Work>) {
   }
   let mirrors = false; // the water's reflections are due for a new picture
   for (const p of [islandUp, Promise.all([treesFine, baked])]) p.then(() => { mirrors = true; }).catch(() => {});
+  /** Whether the sun's shadow map is to be drawn afresh this frame; never on a phone, which has none, though `needsUpdate` stays raised there. */
+  const shadowDue = () => renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
   const draw = () => {
-    for (const o of shadowOnly) o.visible = renderer.shadowMap.needsUpdate;
-    showSquares(camera.position, renderer.shadowMap.needsUpdate);
+    for (const o of shadowOnly) o.visible = shadowDue();
+    showSquares(camera.position, shadowDue());
     if (composer) composer.render(); else renderer.render(scene, camera);
     if (!mirrors) return;
     mirrors = false;
@@ -2835,7 +2839,7 @@ export function start(data: Shown<Work>) {
       lock();
     },
   });
-  const walls = makeWalls(NO_PAINTINGS ? [] : hung, loader, { most: !lean ? 36 : tight ? 8 : 14, reach: !lean ? 34 : tight ? 11 : 16, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
+  const walls = makeWalls(NO_PAINTINGS ? [] : hung, loader, { most: !lean ? 36 : tight ? 4 : 6, reach: !lean ? 34 : tight ? 8 : 10, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
   const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (record) opening?.own(); if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
@@ -3212,6 +3216,7 @@ export function start(data: Shown<Work>) {
     if (started && far) { const here = Math.hypot(camera.position.x - far.glade.x, camera.position.z - far.glade.z) < far.glade.r; if (here && !inRing) sound.bells(); inRing = here; }
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
+  gauge = params.has("stats") ? makeGauge(renderer, scene, () => `${oneSide ? (home ? "home island" : "second island") : "both islands"} at ${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}${tight ? " · lighter mode" : ""}`) : null;
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
@@ -3245,7 +3250,7 @@ export function start(data: Shown<Work>) {
       stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
-      begin: () => { started = true; }, jump: (name: string) => { const p = hud.all().find((q) => q.name === name); if (p) goTo(p); return !!p; }, get side() { return oneSide ? (home ? "home" : "far") : "both"; }, get spot() { return [+pos.x.toFixed(1), +pos.z.toFixed(1), +yaw.toFixed(2)]; }, places: () => places.length,
+      begin: () => { started = true; }, gauge: () => gauge?.update(Infinity), tris: (n = 20) => { const by = new Map<string, number>(); scene.traverse((ob) => { const m = ob as THREE.InstancedMesh; if (!m.isMesh || !m.visible) return; let v = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) v &&= q.visible; if (!v) return; const g = m.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area || q.name; const k = `${area} ${m.name} ${(m.material as THREE.Material).name ?? ""}`; by.set(k, (by.get(k) ?? 0) + tri); }); return [...by].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v / 1000)}k ${k}`); }, jump: (name: string) => { const p = hud.all().find((q) => q.name === name); if (p) goTo(p); return !!p; }, get side() { return oneSide ? (home ? "home" : "far") : "both"; }, get spot() { return [+pos.x.toFixed(1), +pos.z.toFixed(1), +yaw.toFixed(2)]; }, places: () => places.length,
       // the picture for the map, straight down from far above
       stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
       get below() { return below; },
@@ -3326,6 +3331,7 @@ export function start(data: Shown<Work>) {
   let lastPick = 0;
   let lastEnv = -100, saveAt = 0, still = 0;
   renderer.setAnimationLoop(() => {
+    gauge?.update(performance.now());
     const gone = clock.getDelta(), dt = Math.min(0.05, gone), now = performance.now();
     t += dt;
     live(dt);
@@ -3333,7 +3339,7 @@ export function start(data: Shown<Work>) {
     if (now > saveAt) { saveAt = now + 2000; savePos(); } // a phone that closes the page gives no warning
     walls.update(camera.position, now / 1000);
     // while a phone's screen is covered by the book or the map, the island behind it keeps still, and the phone is free for the pages
-    if (!busy()) still = 0; else if (lean && (still += dt) > 0.6 && !renderer.shadowMap.needsUpdate) return;
+    if (!busy()) still = 0; else if (lean && (still += dt) > 0.6 && !shadowDue()) return;
     if (!started) yaw += dt * 0.03; // slow turn behind the intro
     place(t, dt);
     foliageTime.value = t;
