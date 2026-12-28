@@ -4,8 +4,8 @@
  * Plain three.js, no physics engine: collisions are circles and segments.
  */
 import * as THREE from "three";
-import { NO_PAINTINGS } from "./ouranos/bare";
-import { makeGauge } from "./ouranos/gauge"; // first, so that a test without pictures is in place before anything loads
+import { NO_PAINTINGS } from "./ouranos/bare"; // first, so that a test without pictures is in place before anything loads
+import { makeGauge } from "./ouranos/gauge";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -1396,7 +1396,7 @@ function setBoulders(scene: THREE.Scene, ms: THREE.Matrix4[], cs: THREE.Color[],
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
       mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
       im.castShadow = im.receiveShadow = true; im.name = "stones";
-      const o = inSquares(im, 32, (s) => (PHONE ? (s > 0.8 ? 110 : 14 + s * 40) : s > 0.8 ? Infinity : 40 + s * 90)); // a phone keeps the scanned stones to those close by scene.add(o); small.push({ o, on }); // a scan is about two units across
+      const o = inSquares(im, 32, (s) => (PHONE ? (s > 0.8 ? 110 : 14 + s * 40) : s > 0.8 ? Infinity : 40 + s * 90)); scene.add(o); small.push({ o, on }); // a scan is about two units across; a phone keeps to those close by
     }
   });
 }
