@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { FAR_GROUND, groundLit } from "./baked";
 import { country, type Country, farGround, gold, MID, offDirt, offStone, POND, shore } from "./far-map";
+import { byStream, ledge, pondEdge, PONDS } from "./garden-map";
 import type { Kit } from "./kit";
 import { nextFrame } from "./scanned";
 
@@ -20,7 +21,7 @@ async function landPicture(fancy: boolean) {
     if (j % 44 === 43) await nextFrame();
     for (let i = 0; i < n; i++) {
       const x = FAR_GROUND.x - FAR_GROUND.span / 2 + (i + 0.5) * cell, z = FAR_GROUND.z - FAR_GROUND.span / 2 + (j + 0.5) * cell;
-      const near = Math.hypot(x - POND.x, z - POND.z) < 28, w = near ? shore(x, z) : 9;
+      const near = Math.hypot(x - POND.x, z - POND.z) < 28, brook = byStream(x, z)[0] - 0.9, hill = Math.abs(x + 68) < 22 && Math.abs(z + 158) < 26 ? Math.min(...PONDS.map((_, i) => pondEdge(i, x, z))) : 9, w = Math.min(near ? shore(x, z) : 9, 2 * Math.max(-0.4, brook), 2.4 * Math.max(-0.4, hill), ledge(x, z) ? 0.4 : 9);
       data.set([Math.min(1, Math.max(0, (Math.min(offDirt(x, z), offStone(x, z) + 0.25) + 1) / 4)) * 255, country("wood", x, z) * 255, country("scrub", x, z) * 255, (1 - S(w, -0.4, 2.6)) * 255], (j * n + i) * 4);
     }
   }

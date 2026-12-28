@@ -1,6 +1,7 @@
 /* What the first island lends to whatever is built later: its materials, its plants and the way it lays stone. */
 import type * as THREE from "three";
 import type { Ground } from "./baked";
+import type { Edge } from "./mason";
 
 type Height = (x: number, z: number) => number;
 export type Kit = {
@@ -17,14 +18,14 @@ export type Kit = {
   nm: <T extends THREE.Material>(name: string, m: T) => T;
   surface: (m: THREE.MeshStandardMaterial, kind: "marble" | "plaster" | "rock" | "ground") => THREE.MeshStandardMaterial;
   scan: (name: string, color?: boolean) => THREE.Texture;
-  picture: (size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) => THREE.CanvasTexture;
+  picture: (size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, fine?: boolean) => THREE.CanvasTexture;
   shadowed: <T extends THREE.Object3D>(o: T) => T;
   pierced: (ri: number, ro: number, h: number, n: number, w: number, wh: number, y0: number) => { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry };
   arched: (w: number, h: number, depth: number, ow: number, oh: number, band?: number) => THREE.BufferGeometry;
   wallWith: (w: number, h: number, thick: number, holes: [number, number, number, number][]) => THREE.BufferGeometry;
-  mason: (height: Height, rnd: () => number, skip: (x: number, z: number) => boolean) => {
+  mason: (height: Height, rnd: () => number, skip: (x: number, z: number) => boolean, edges?: Edge[]) => {
     SW: number; SD: number; ms: THREE.Matrix4[]; cs: THREE.Color[]; cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] };
-    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
+    lay: (x: number, z: number, turn: number, w: number, d: number, sink?: number, fill?: boolean, more?: Edge[]) => void; round: (cx: number, cz: number, r0: number, r1: number) => void;
   };
   paving: (ms: THREE.Matrix4[], cs: THREE.Color[], cut: { pos: number[]; nor: number[]; uv: number[]; col: number[] }, on?: Ground) => THREE.Mesh[];
   /** Sow grass over a field a little in each frame; the answer thins it as the visitor moves. */
@@ -36,12 +37,16 @@ export type Kit = {
   blossom: (ms: THREE.Matrix4[]) => Promise<void>;
   /** Plant the weeping willow by the pond. */
   willow: (ms: THREE.Matrix4[]) => Promise<void>;
+  /** Plant the cedars of the cloister. */
+  cedar: (ms: THREE.Matrix4[]) => Promise<void>;
   /** Make small plants sway in the wind: how far, at what height. */
   sway: (m: THREE.MeshStandardMaterial, amount: number, height: number) => THREE.MeshStandardMaterial;
   /** Whether the visitor asked for less movement. */
   calm: () => boolean;
   /** Wait for a frame between two large pieces of work; on a phone, long enough to let go of what is held twice. */
   rest: (ms?: number) => Promise<void>;
+  /** Do a large piece of work: at once on a computer; on a phone after any other that was begun, so that it never holds the makings of two. A job never waits for another inside it. */
+  alone: <T>(job: () => Promise<T>) => Promise<T>;
   /** Scanned boulders at these places. */
   boulders: (ms: THREE.Matrix4[], cs: THREE.Color[]) => Promise<unknown>;
   /** The first island's ground, for the model of it in the library. */

@@ -6,7 +6,7 @@ const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args
 const p = await (await b.newContext({ viewport: { width: W, height: H }, isMobile: mob, hasTouch: mob })).newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 await p.goto("http://localhost:4321/gallery?shot" + (process.env.RAW ? "&raw" : ""), { waitUntil: "load" });
-await p.waitForFunction(() => window.__ouranos); await Promise.race([p.evaluate(() => window.__ouranos.ready), p.waitForTimeout(process.env.MAP ? 100000 : 40000)]);
+await p.waitForFunction(() => window.__ouranos); await Promise.race([p.evaluate(() => window.__ouranos.ready), p.waitForTimeout(process.env.MAP ? 165000 : 40000)]);
 if (process.env.MAP) {
   await p.setViewportSize({ width: 1000, height: 1000 }); await p.waitForTimeout(800);
   await p.evaluate(() => { window.__ouranos.map(); document.querySelectorAll("body > :not(canvas), .ui, #start").forEach((e) => { if (!e.querySelector?.("canvas")) e.style.visibility = "hidden"; }); });

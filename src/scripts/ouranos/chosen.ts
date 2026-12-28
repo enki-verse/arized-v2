@@ -3,15 +3,15 @@
  * if Ari has opened another since, or a date has passed, its paintings are fetched instead. `?draft=` shows Ari an unopened one.
  */
 import type { HallPlan, LibraryWall } from "../../lib/hang";
-import { housed, type Hanging, type PlanIds } from "../../../netlify/shared/hang";
-export type Shown<W> = { rotunda: (W | null)[]; chapel: W | null; halls: HallPlan<W>[]; library: LibraryWall<W>[]; house: (W | null)[] };
+import { complete, type Hanging, type PlanIds } from "../../../netlify/shared/hang";
+export type Shown<W> = { rotunda: (W | null)[]; chapel: W | null; halls: HallPlan<W>[]; library: LibraryWall<W>[]; house: (W | null)[]; open: (W | null)[] };
 type Page<W> = { mark: string; title: string; words: string; plan: PlanIds; works: Record<string, W> };
 
 /** Turn painting names into paintings; one that has left the catalogue leaves its place empty. */
 export function resolve<W extends { w: number; h: number }>(plan: PlanIds, works: Record<string, W>): Shown<W> {
-  const p = housed(plan, (id) => (Object.hasOwn(works, id) ? works[id] : null));
+  const p = complete(plan, (id) => (Object.hasOwn(works, id) ? works[id] : null));
   const one = (id: string | null) => (id && Object.hasOwn(works, id) ? works[id] : null), row = (v: (string | null)[]) => v.map(one), all = (v: string[]) => v.map(one).filter((x): x is Awaited<W> & W => !!x);
-  return { rotunda: row(p.rotunda), chapel: one(p.chapel), halls: p.halls.map((h) => ({ ahead: row(h.ahead), behind: row(h.behind), walls: h.walls.map((w) => ({ ...w, set: all(w.set) })) })), library: p.library.map((w) => ({ ...w, set: all(w.set) })), house: row(p.house) };
+  return { rotunda: row(p.rotunda), chapel: one(p.chapel), halls: p.halls.map((h) => ({ ahead: row(h.ahead), behind: row(h.behind), walls: h.walls.map((w) => ({ ...w, set: all(w.set) })) })), library: p.library.map((w) => ({ ...w, set: all(w.set) })), house: row(p.house), open: row(p.open) };
 }
 const ask = async (url: string, ms: number) => { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 

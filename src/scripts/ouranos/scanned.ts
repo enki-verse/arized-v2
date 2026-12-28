@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { asset } from "../../lib/asset";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { spent } from "./lean";
 import { detail } from "./pace";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
@@ -16,12 +17,12 @@ async function unpack(url: string) {
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const raw = await res.arrayBuffer(), head = new Uint8Array(raw, 0, 2);
   if (head[0] !== 0x1f || head[1] !== 0x8b) return raw; // already unpacked on the way
-  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const all = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); spent(raw); return all;
 }
 /** Load a model's meshes by name. `gently` spreads the work over many frames, for loading while the visitor walks about. */
 export async function loadMeshes(name: string, gently = false) {
   const out = new Map<string, THREE.BufferGeometry>();
-  const g = await gltf.parseAsync(await unpack(asset(`/models/${name}.glbz`)), "");
+  const file = await unpack(asset(`/models/${name}.glbz`)), g = await gltf.parseAsync(file, "");
   g.scene.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
@@ -31,6 +32,8 @@ export async function loadMeshes(name: string, gently = false) {
     if (gently) await nextFrame();
     out.set(m.name, geo.applyMatrix4(m.matrixWorld));
   }
+  const parts = (q: THREE.BufferGeometry) => [...Object.values(q.attributes), q.index].filter((x) => !!x).map((x) => ((x as THREE.InterleavedBufferAttribute).data ?? x).array.buffer);
+  const kept = new Set([...out.values()].flatMap(parts)); spent(...[file, ...meshes.flatMap((m) => parts(m.geometry))].filter((b) => !kept.has(b)));
   return out;
 }
 /* Long jobs are written as generators that pause now and then: run straight through, or a few milliseconds in each frame. */

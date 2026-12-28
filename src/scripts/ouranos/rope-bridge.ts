@@ -145,7 +145,7 @@ function ropeBridge(b: Bridge, ground: Ends, kit: Kit, hairs: THREE.Texture, see
   const build = (from: Bag, shadow: boolean, into: THREE.Object3D) => {
     for (const [list, mat] of [[from.ropes, rope], [from.woods, wood], [from.hairs, fuzz]] as const) {
       if (!list.length) continue;
-      const m = new THREE.Mesh(mergeGeometries(list)!, mat); m.castShadow = shadow; m.receiveShadow = true; m.name = "rope bridge"; into.add(m);
+      const m = new THREE.Mesh(mergeGeometries(list)!, mat); m.castShadow = shadow; m.receiveShadow = true; m.userData.airy = true; m.name = "rope bridge"; into.add(m);
     }
     return into;
   };

@@ -10,6 +10,7 @@ import { between, sameShape, sortPlaces } from "./squares";
 import { asset } from "../../lib/asset";
 import { loadPacked, PACKED } from "./packed";
 import { loadMeshes, shadowOnly } from "./scanned";
+import { DUSK_LIGHT, withDusk } from "./dusk";
 
 export const AREAS = ["court", "rotunda", "hall-e", "hall-w", "outer"] as const;
 const areaOf = (o: THREE.Object3D | null): string | undefined => (o ? o.userData.area ?? areaOf(o.parent) : undefined);
@@ -49,8 +50,9 @@ export async function exportForBake(scene: THREE.Scene, planted: Record<string, 
 
 /** Brightest irradiance a light map can hold (RANGE in blender/bake.py). */
 const RANGE = 6;
-const replaceAmbient = (irradiance: string) => `#include <lights_fragment_maps>
+const replaceAmbient = (irradiance: string, steady = false) => `#include <lights_fragment_maps>
   ${irradiance}
+  ${steady ? "" : DUSK_LIGHT}
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     radiance *= clamp(dot(irradiance, vec3(0.333)) * 0.9, 0.0, 1.0); // sheltered stone cannot mirror the open sky
   #endif`;
@@ -59,20 +61,21 @@ const CHAPEL_EYE = "2.3 / (1.0 + 0.5 * dot(irradiance, vec3(0.333)))";
 /** The painted halls: deep colours swallow the light, so their shade is lifted a good deal and the floor only a little. */
 const HALL_EYE = "1.45 / sqrt(max(dot(irradiance, vec3(0.333)), 0.03))";
 /** A copy of a material that takes its general light from a light map instead of the scene's even glow. `room` is a GLSL test on vRoom, the place in the world: true indoors. */
-function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: string, eye = CHAPEL_EYE) {
+function litVariant(src: THREE.MeshStandardMaterial, map: THREE.Texture, room?: string, eye = CHAPEL_EYE, steady = false) {
   const m = src.clone();
   if (m.side === THREE.BackSide) m.side = THREE.FrontSide; // Blender turns the dome's lining to face inward
   m.lightMap = map; m.lightMapIntensity = RANGE;
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient("irradiance = lightMapIrradiance;" + (room ? `
-      if (${room}) irradiance *= ${eye};` : "")));
+      if (${room}) irradiance *= ${eye};` : ""), steady)); withDusk(sh);
     if (room) {
       sh.vertexShader = "varying vec3 vRoom;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRoom = (modelMatrix * vec4(position, 1.0)).xyz;");
       sh.fragmentShader = "varying vec3 vRoom;\n" + sh.fragmentShader;
     }
   };
-  m.customProgramCacheKey = () => src.customProgramCacheKey() + "|map" + (room ? "|room" + eye : "");
+  m.customProgramCacheKey = () => src.customProgramCacheKey() + "|map" + (room ? "|room" + eye : "") + (steady ? "|steady" : "");
   return m;
 }
 /** For things in a room that move, or are too many to bake: their general light is worked out from `irradiance`, a GLSL expression that may use vRoomN, the way a surface faces. */
@@ -80,7 +83,7 @@ export function roomLit(m: THREE.MeshStandardMaterial, irradiance: string) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient(`{ vec3 vRoomN = inverseTransformDirection(normal, viewMatrix); irradiance = ${irradiance}; }`));
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient(`{ vec3 vRoomN = inverseTransformDirection(normal, viewMatrix); irradiance = ${irradiance}; }`)); withDusk(sh);
   };
   m.customProgramCacheKey = () => key + "|room" + irradiance;
   return m;
@@ -88,15 +91,16 @@ export function roomLit(m: THREE.MeshStandardMaterial, irradiance: string) {
 /** Columns share one shape and one picture: each has a strip of light, angle across and height upward. */
 function columnMaterial(src: THREE.MeshStandardMaterial, strips: THREE.Texture, count: number, height: number) {
   const m = src.clone();
+  const made = src.onBeforeCompile; // as it is now: what is done to `src` from here on, such as growing dark with the lamp, is done to the copy too
   m.onBeforeCompile = (sh, r) => {
-    src.onBeforeCompile(sh, r);
+    made.call(src, sh, r);
     sh.uniforms.tStrips = { value: strips };
     sh.uniforms.uTall = { value: height };
     sh.vertexShader = "attribute float strip; varying vec4 vStrip;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vStrip = vec4(position, strip);");
     sh.fragmentShader = "uniform sampler2D tStrips; uniform float uTall; varying vec4 vStrip;\n" + sh.fragmentShader.replace("#include <lights_fragment_maps>", replaceAmbient(`{
       vec2 st = vec2(atan(vStrip.x, vStrip.z) / 6.28318530718, clamp(vStrip.y / uTall, 0.011, 0.989));
       irradiance = texture2D(tStrips, vec2(st.x, (floor(vStrip.w + 0.5) + st.y) / ${count.toFixed(1)})).rgb * ${RANGE.toFixed(1)};
-    }`));
+    }`)); withDusk(sh);
   };
   m.customProgramCacheKey = () => src.customProgramCacheKey() + "|column";
   return m;
@@ -109,8 +113,8 @@ evenLight.colorSpace = THREE.SRGBColorSpace; evenLight.needsUpdate = true;
 export type Ground = { name: string; x: number; z: number; span: number; light: { value: THREE.Texture } };
 export const HOME_GROUND: Ground = { name: "ground", x: 0, z: 0, span: 272, light: { value: evenLight } };
 export const FAR_GROUND: Ground = { name: "far-ground", x: -42, z: -130, span: 352, light: { value: evenLight } };
-/** Make a material take its general light from the ground's light map at its place in the world. */
-export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
+/** Make a material take its general light from the ground's light map at its place in the world. `open`: how much of the sky reaches it at the least, for what stands above ground that lies in deep shade. */
+export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND, open = 0) {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
@@ -125,9 +129,9 @@ export function groundLit(m: THREE.MeshStandardMaterial, on = HOME_GROUND) {
         vGL = (gw.xz - vec2(${on.x.toFixed(1)}, ${on.z.toFixed(1)})) / ${on.span.toFixed(1)} + 0.5;
       }`);
     sh.fragmentShader = "uniform sampler2D tGround; varying vec2 vGL;\n" + sh.fragmentShader
-      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};`));
+      .replace("#include <lights_fragment_maps>", replaceAmbient(`irradiance = texture2D(tGround, vGL).rgb * ${RANGE.toFixed(1)};${open ? ` irradiance = max(irradiance, vec3(0.97, 1.11, 1.4) * ${open.toFixed(2)});` : ""}`)); withDusk(sh);
   };
-  m.customProgramCacheKey = () => key + "|" + on.name;
+  m.customProgramCacheKey = () => key + "|" + on.name + (open ? open.toFixed(2) : "");
   return m;
 }
 
@@ -164,8 +168,11 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
   }
   await Promise.all(AREAS.map((area) => swapArea(scene, all, area, small, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE)));
 }
+/** Lit by lanterns, not the sky: the evening leaves them as they are. */
+const STEADY = new Set(["caverns"]);
 /** Put one area's baked pieces in place of those built in code. They go where the code-built ones hung. */
 async function swapArea(scene: THREE.Object3D, all: ReturnType<typeof bakeable>, area: string, small: boolean, room?: string, eye?: string) {
+  const steady = STEADY.has(area);
   const pieces = all.filter((a) => a.area === area && !a.m.userData.column && matOf(a.m).type === "MeshStandardMaterial");
   const got = await Promise.all([loadLight(area + (small ? "-s" : "")), loadMeshes(`baked-${area}`)]).catch((e) => console.warn("Ouranos: no baked light for", area, e));
   if (!got) return; // keep the pieces built in code
@@ -176,7 +183,7 @@ async function swapArea(scene: THREE.Object3D, all: ReturnType<typeof bakeable>,
     if (!src) { console.warn("Ouranos: no material for", name); continue; }
     swapped.add(src.name);
     // glass and gilding are all reflection, so they keep mirroring the sky
-    const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, room, eye));
+    const m = new THREE.Mesh(geo, /glass|gold/.test(src.name) ? src : litVariant(src, map, room, eye, steady));
     m.castShadow = m.receiveShadow = true;
     scene.add(m);
   }

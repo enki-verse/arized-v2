@@ -4,6 +4,9 @@
  * Plain three.js, no physics engine: collisions are circles and segments.
  */
 import * as THREE from "three";
+import { NO_PAINTINGS } from "./ouranos/bare"; // first, so that a test without pictures is in place before anything loads
+import { makeGauge } from "./ouranos/gauge";
+import { usePlain } from "./ouranos/plain";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -13,7 +16,10 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { HallPlan } from "../lib/hang";
 import { hangWall, LIBRARY_WALLS, mid, ROOM } from "../lib/wall";
-import { makeReader } from "./ouranos/reader";
+import { makeReader, type Readable } from "./ouranos/reader";
+import { FRAME, makeCastle, makeFrame } from "./ouranos/glass";
+import { makeSpyglass } from "./ouranos/spyglass";
+import { ARCH, MAZE, OUTSIDE, PAVILION, POND_STEPS, PONDS, STATUE, TELESCOPE } from "./ouranos/garden-map";
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
@@ -35,15 +41,23 @@ import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
-import { forgetAll, letGo, lightShadow, makeWalls, watchUploads, type Hung } from "./ouranos/lean";
+import { forgetAll, letGo, lightShadow, makeWalls, slim, watchUploads, type Hung } from "./ouranos/lean";
 import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
-import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
+import { isTight, lastPage, mayRetry, settled, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
+import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
+import { besideEdge, courseEdge, type Edge, makeMason, roundEdge } from "./ouranos/mason";
+import { makeMix, makePost } from "./ouranos/desk-things";
+import { makeLetterbox, makeMirrorOfLight } from "./ouranos/letterbox";
+import type { Places, Seat } from "./ouranos/places";
+import { DUSK } from "./ouranos/dusk";
+import type { Below } from "./ouranos/below";
+import { CLOISTER, STUDIO, THEATRE } from "./ouranos/places-map";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
-import { GREAT, HOUSE, HOUSE_SIDES, onSide } from "./ouranos/house-map";
-import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, underBridge } from "./ouranos/bridges";
+import { GREAT, HOUSE, HOUSE_SIDES, onSide, IDEAS } from "./ouranos/house-map";
+import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, onBridge, underBridge } from "./ouranos/bridges";
 import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
 type Work = {
@@ -66,20 +80,13 @@ const CHAPEL = { x: 0, z: -57, h: 4.2 };
 const THOLOS = { x: 57, z: -15, h: [3.6, 3.2] }; // h for the west and east knolls // belvedere temples at (±x, z), on a levelled knoll
 
 const rand = mulberry32(7);
-function mulberry32(a: number) {
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /* ---------- small canvas textures ---------- */
-function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
-  const c = document.createElement("canvas");
+/** On a phone the large ones are kept at half size, unless they are read or walked on (`fine`). */
+function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, fine = false) {
+  let c = document.createElement("canvas");
   c.width = c.height = size;
   draw(c.getContext("2d")!, size);
+  if (PHONE && !fine && size >= 1024) { const half = document.createElement("canvas"); half.width = half.height = size / 2; half.getContext("2d")!.drawImage(c, 0, 0, size / 2, size / 2); c.width = c.height = 0; c = half; }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -155,10 +162,10 @@ function makeSkyLight() {
 /** Clear blue with a few high wisps, haze at the horizon and a sea of cloud below. The cumulus stand in front of it. */
 function makeSky() {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+    side: THREE.BackSide, depthWrite: false, uniforms: { uEve: DUSK },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      varying vec3 vDir;
+      varying vec3 vDir; uniform float uEve;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -184,6 +191,15 @@ function makeSky() {
           float n = fbm(p * 1.3), lit = fbm(p * 1.3 - sun.xz * 0.16);
           vec3 sea = mix(vec3(0.40, 0.50, 0.80), vec3(1.12, 1.10, 0.92), clamp(0.55 + (n - lit) * 6.0 + (n - 0.5) * 0.9, 0.0, 1.0));
           col = mix(col, sea, smoothstep(0.02, 0.4, -d.y));
+        }
+        if (uEve > 0.0) {
+          // the evening: rose and gold low down, deepening to violet overhead; the clouds below keep their shapes in the last light
+          float l = dot(col, vec3(0.3, 0.5, 0.2));
+          vec3 eve = mix(vec3(1.18, 0.66, 0.42), vec3(0.42, 0.34, 0.62), smoothstep(-0.04, 0.42, d.y));
+          eve = mix(eve, vec3(0.13, 0.13, 0.34), smoothstep(0.4, 0.95, d.y));
+          eve = mix(eve, vec3(0.62, 0.42, 0.56) * (0.45 + 0.7 * l), smoothstep(0.0, 0.3, -d.y));
+          eve += vec3(1.0, 0.55, 0.25) * (0.25 * pow(near, 5.0) + 0.6 * pow(near, 50.0));
+          col = mix(col, eve * (0.7 + 0.45 * l), uEve);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -216,6 +232,9 @@ function chapelFloor(x: number, z: number) {
 }
 /** The second land across the clouds, once it is built. */
 let far: Far | null = null;
+const CROSSING = "ouranos-crossing";
+/** On a phone on the first land, the second as bare ground, with its bridges. */
+let farView: { update(t: number, cam: THREE.Vector3): void } | null = null;
 /** Where the walker stands: the ground, a floor, a bridge, or the second land. */
 function walkH(x: number, z: number) {
   const f = hallFloor(x, z);
@@ -715,7 +734,7 @@ function makeRotunda(scene: THREE.Scene) {
     }
     c2.strokeStyle = "rgba(120,100,80,0.35)"; c2.lineWidth = 2;
     for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; c2.beginPath(); c2.moveTo(cx + Math.cos(a) * S * 0.31, cx + Math.sin(a) * S * 0.31); c2.lineTo(cx + Math.cos(a) * S * 0.45, cx + Math.sin(a) * S * 0.45); c2.stroke(); }
-  });
+  }, true);
   inlay.anisotropy = 8;
   const floorDisc = new THREE.Mesh(new THREE.CircleGeometry(ROT_R - 0.05, 96), nm("inlay", new THREE.MeshStandardMaterial({ map: inlay, roughness: 0.3, envMapIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));
   floorDisc.rotation.x = -Math.PI / 2; floorDisc.position.y = 0.095;
@@ -1378,7 +1397,7 @@ function setBoulders(scene: THREE.Scene, ms: THREE.Matrix4[], cs: THREE.Color[],
       const im = new THREE.InstancedMesh(geos.get(`r${k}`)!.scale(size[k], size[k], size[k]), new THREE.MeshStandardMaterial({ map: scanTex(`scan-r${k}_col`, true), normalMap: scanTex(`scan-r${k}_nrm`), roughness: 0.95 }), mine.length);
       mine.forEach((i, j) => { im.setMatrixAt(j, ms[i]); im.setColorAt(j, cs[i]); });
       im.castShadow = im.receiveShadow = true; im.name = "stones";
-      const o = inSquares(im, 32, (s) => (s > 0.8 ? Infinity : 40 + s * 90)); scene.add(o); small.push({ o, on }); // a scan is about two units across
+      const o = inSquares(im, 32, (s) => (PHONE ? (s > 0.8 ? 110 : 14 + s * 40) : s > 0.8 ? Infinity : 40 + s * 90)); scene.add(o); small.push({ o, on }); // a scan is about two units across; a phone keeps to those close by
     }
   });
 }
@@ -1489,80 +1508,43 @@ function makeBlobs(scene: THREE.Scene) {
   scene.add(im);
 }
 type Height = (x: number, z: number) => number;
-/** Lays flagstones on uneven ground: single ones, and rounds about a point. */
-function makeMason(height: Height, rnd: () => number, skip: (x: number, z: number) => boolean) {
-  const SW = 0.9, SD = 0.6;
-  const ms: THREE.Matrix4[] = [], cs: THREE.Color[] = [];
-  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), q = new THREE.Quaternion(), qy = new THREE.Quaternion();
-  const lay = (x: number, z: number, turn: number, w: number, d: number, sink = 0) => {
-    const e = 0.3;
-    nrm.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
-    q.setFromUnitVectors(up, nrm).multiply(qy.setFromAxisAngle(up, turn + (rnd() - 0.5) * 0.02));
-    ms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, height(x, z) + 0.012 - sink, z), q, new THREE.Vector3(w - 0.03 - rnd() * 0.02, 1, d - 0.03 - rnd() * 0.02)));
-    const l = 0.68 + rnd() * 0.2;
-    cs.push(new THREE.Color().setRGB(l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)));
-  };
-  // rounds of stone, about the rotunda, belvederes, chapel and lookouts: every stone is cut to a wedge, so the joints stay even
-  const cut = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[] };
-  const wedge = (cx: number, cz: number, a: number, r: number, span: number, d: number) => {
-    const slip = (rnd() - 0.5) * 0.02, ga = 0.03 + rnd() * 0.02, gd = 0.03 + rnd() * 0.02, l = 0.68 + rnd() * 0.2;
-    const tone = [l, l * (0.8 + rnd() * 0.05), l * (0.58 + rnd() * 0.08)];
-    const ri = Math.max(0, r - d / 2 + gd / 2), ro = r + d / 2 - gd / 2, n = Math.max(2, Math.ceil(span / 0.12));
-    const at = (rr: number, i: number, y: number) => {
-      const t = a + slip / 4 + (i / n - 0.5) * Math.max(0, span - ga / Math.max(rr, 0.15)), x = cx + Math.sin(t) * rr, z = cz + Math.cos(t) * rr;
-      return new THREE.Vector3(x, height(x, z) + y, z);
-    };
-    const TOP = 0.042, LOW = -0.03, e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-    const quad = (p: THREE.Vector3, q: THREE.Vector3, s: THREE.Vector3, t: THREE.Vector3) => {
-      const no = e1.subVectors(s, p).cross(e2.subVectors(t, q)).normalize();
-      for (const v of [p, q, s, p, s, t]) { cut.pos.push(v.x, v.y, v.z); cut.nor.push(no.x, no.y, no.z); cut.uv.push(v.x, v.z); cut.col.push(...tone); }
-    };
-    for (let i = 0; i < n; i++) {
-      quad(at(ri, i, TOP), at(ro, i, TOP), at(ro, i + 1, TOP), at(ri, i + 1, TOP));
-      quad(at(ro, i, TOP), at(ro, i, LOW), at(ro, i + 1, LOW), at(ro, i + 1, TOP));
-      if (ri > 0) quad(at(ri, i + 1, TOP), at(ri, i + 1, LOW), at(ri, i, LOW), at(ri, i, TOP));
-    }
-    quad(at(ri, 0, TOP), at(ri, 0, LOW), at(ro, 0, LOW), at(ro, 0, TOP));
-    quad(at(ro, n, TOP), at(ro, n, LOW), at(ri, n, LOW), at(ri, n, TOP));
-  };
-  const round = (cx: number, cz: number, r0: number, r1: number) => {
-    const rows = Math.max(1, Math.round((r1 - r0) / SD)), d = (r1 - r0) / rows;
-    for (let k = 0; k < rows; k++) {
-      const r = r0 + (k + 0.5) * d, n = Math.max(3, Math.round((2 * Math.PI * r) / SW));
-      for (let i = 0; i < n; i++) {
-        const a = ((i + (k % 2) / 2) / n) * Math.PI * 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-        if (!skip(x, z)) wedge(cx, cz, a, r, (2 * Math.PI) / n, d);
-      }
-    }
-  };
-  return { SW, SD, ms, cs, cut, lay, round };
-}
 /** Flagstones laid over every walk, court and plaza, in running bond. */
 function makePaving(scene: THREE.Scene) {
-  const { SW, SD, ms, cs, cut, lay, round } = makeMason(groundH, rand, (x, z) => inCourt(x, z) || inHall(x, z, 0.4));
-  const R_PLAZA = COL_R + 2.3, R_THOLOS = 5.25, R_CHAPEL = 7;
+  const R_PLAZA = COL_R + 2.3, R_THOLOS = 5.25, R_CHAPEL = 7, rounds = [{ x: 0, z: 0, r: R_PLAZA }, { ...CHAPEL, r: R_CHAPEL }, ...[-1, 1].map((e) => ({ x: e * THOLOS.x, z: THOLOS.z, r: R_THOLOS })), ...LOOKOUTS];
+  const { SW, SD, ms, cs, cut, lay, round } = makeMason(groundH, rand, (x, z) => inCourt(x, z) || inHall(x, z, 0.4), rounds.map((c) => roundEdge(c)));
   round(0, 0, COL_R + 1.05, R_PLAZA);
   for (const sx of [-1, 1]) round(sx * THOLOS.x, THOLOS.z, 4.05, R_THOLOS);
   round(CHAPEL.x, CHAPEL.z, 0.4, R_CHAPEL);
   for (const l of LOOKOUTS) round(l.x, l.z, 0, l.r);
   /** A walk laid in courses across its own line: every other course begins and ends with a half stone, so both edges run true. */
+  const laid: Edge[] = []; // walks already down: a later one is cut to them where they meet, so that no stone lies on another
   const walk = (at: (u: number) => [number, number], u0: number, u1: number, half: number) => {
-    const n = Math.round((2 * half) / SW), w = (2 * half) / n, du = Math.sign(u1 - u0) * 0.02;
-    let [px, pz] = at(u0), run = SD / 2, row = 0, last = NaN;
+    const n = Math.round((2 * half) / SW), w = (2 * half) / n, du = Math.sign(u1 - u0) * 0.02, line: [number, number][] = [], others = laid.slice();
+    let [px, pz] = at(u0), run = SD / 2, row = 0, last = NaN; const before: Edge[] = [];
+    let end = null as { x: number; z: number; h: number } | null;
     for (let u = u0; (u1 - u) * du > 0; u += du) {
       const [x, z] = at(u), [ax, az] = at(u + du);
-      run += Math.hypot(x - px, z - pz); px = x; pz = z;
+      run += Math.hypot(x - px, z - pz); px = x; pz = z; if (line.length === 0 || Math.hypot(x - line[line.length - 1][0], z - line[line.length - 1][1]) > 0.5) line.push([x, z]);
       if (run < SD) continue;
       run -= SD;
-      const h = Math.atan2(ax - x, az - z), bend = Number.isNaN(last) ? 0 : (h - last) / SD; last = h;
+      const h = Math.atan2(ax - x, az - z), bend = Number.isNaN(last) ? 0 : Math.atan2(Math.sin(h - last), Math.cos(h - last)) / SD; last = h; // the turn since the last course, the short way round
       const cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w);
       let o = -half;
       for (const c of cells) {
         const m = o + c / 2, sx = x + Math.cos(h) * m, sz = z - Math.sin(h) * m; o += c;
-        if (inCourt(sx, sz) || inHall(sx, sz, 0.4) || Math.hypot(sx, sz) < R_PLAZA - 0.1 || Math.hypot(sx - CHAPEL.x, sz - CHAPEL.z) < R_CHAPEL - 0.1 || Math.hypot(Math.abs(sx) - THOLOS.x, sz - THOLOS.z) < R_THOLOS - 0.1 || LOOKOUTS.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1)) continue;
-        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006); // courses fan out around a bend
+        if (inCourt(sx, sz) || inHall(sx, sz, 0.4)) continue;
+        lay(sx, sz, h, c, SD * (1 + bend * -m), 0.006, rounds.some((l) => Math.hypot(sx - l.x, sz - l.z) < l.r - 0.1), [...before, ...others]); // courses fan out around a bend
       }
+      before.unshift(courseEdge(x, z, h, SD, bend)); before.length = Math.min(before.length, 3); // where a sharp bend would lay the next course over the last ones, it is cut back to them
+      end = { x, z, h };
     }
+    // where it stops just short of a round, more courses, cut to the curve, until none of the ground shows
+    const l = end && rounds.find((c) => { const d = Math.hypot(end!.x - c.x, end!.z - c.z) - c.r; return d > -0.6 && d < 2.6; });
+    if (end && l) for (let k = 1; k < 7; k++) {
+      const x = end.x + Math.sin(end.h) * SD * k, z = end.z + Math.cos(end.h) * SD * k, cells = row++ % 2 ? [w / 2, ...Array(n - 1).fill(w), w / 2] : Array(n).fill(w); let o = -half;
+      for (const c of cells) { const m = o + c / 2; o += c; const sx = x + Math.cos(end.h) * m, sz = z - Math.sin(end.h) * m; if (Math.hypot(sx - l.x, sz - l.z) > l.r - 0.7 && !inCourt(sx, sz) && !inHall(sx, sz, 0.4)) lay(sx, sz, end.h, c, SD, 0.006, true, others); }
+    }
+    laid.push(besideEdge(line, half));
   };
   walk((u) => [0, u], HALL_Z + 12, 60, 1.9);
   walk((u) => [windX(u), u], -COL_R, -52, 1.7);
@@ -1694,7 +1676,7 @@ type Field = {
   tint?: (x: number, z: number, c: THREE.Color) => void;
 };
 const HOME_FIELD: Field = {
-  on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: Infinity,
+  on: HOME_GROUND, rnd: rand, reach: REACH, edge, height: groundH, gone: PHONE ? 45 : Infinity, // a phone leaves out the blades far off; the turf's colour carries the meadow
   bare: (x, z) => Math.hypot(x, z) < COL_R + 2 || isPath(x, z) || linkEdge(x, z) < 0.05 || underBridge(x, z) || underEnd(x, z) || inHall(x, z, -1) || circs.some((cc) => cc.r > 2 && Math.hypot(cc.x - x, cc.z - z) < cc.r * 0.9),
   // cropped short around the lookouts, so nothing stands in front of the view
   tall: (x, z) => LOOKOUTS.reduce((k, l) => Math.min(k, 0.22 + 0.78 * smooth(8, 15, Math.hypot(x - l.x, z - l.z))), 1),
@@ -1711,7 +1693,7 @@ function dressGrass(field: Field, x: number, z: number, rnd: () => number, m: TH
 /** Sown a tile at a time, so that a second field can grow while the visitor walks about. */
 function* sowGrass(scene: THREE.Scene, perM2: number, blades: number, near: number, field = HOME_FIELD): Generator<void, (cam: THREE.Vector3) => void> {
   const { on, rnd, edge, height } = field;
-  const geo = grassClump(blades);
+  const geo = grassClump(blades, PHONE ? 2 : 4); // a phone: two joints to a blade, not four
   const mat = groundLit(swayMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), 0.09, 0.6), on);
   const TILE = 10, R = field.reach;
   const tiles: { im: THREE.InstancedMesh; x: number; z: number; n: number }[] = [];
@@ -1815,10 +1797,10 @@ function makeFlowers(scene: THREE.Scene, count: number, meadow = HOME_MEADOW) {
 
 let plantUpdate: (cam: THREE.PerspectiveCamera, all?: boolean) => void = () => {};
 let growTrees: Kit["grow"] = () => {};
-let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {};
+let growViolet: Kit["blossom"] = async () => {}, growWillow: Kit["willow"] = async () => {}, growCedar: Kit["cedar"] = async () => {};
 /** Where everything grows, for the Blender light bake. */
 const PLANTED: Record<string, THREE.Matrix4[]> = {};
-function makePlants(scene: THREE.Scene, fancy: boolean) {
+function makePlants(scene: THREE.Scene, fancy: boolean, home = true) {
   const spots: [number, number][] = [];
   const clear = (x: number, z: number, pad: number) => {
     const r = Math.hypot(x, z);
@@ -1876,6 +1858,7 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
   const needleMat = foliageMaterial(white, 0.0015);
   needleMat.alphaTest = 0; needleMat.vertexColors = true; needleMat.roughness = 0.6; needleMat.color.setRGB(0.12, 0.17, 0.065);
   const pineBark = new THREE.MeshStandardMaterial({ map: scanTex("pine_bark_col", true), normalMap: scanTex("pine_bark_nrm"), normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.95, vertexColors: true, color: new THREE.Color(1.75, 1.7, 1.65) });
+  if (!home) for (const l of [olive, fig, pine, laurel]) l.length = 0; // a phone on the second land: the kinds are made, for its trees, but none planted here
   const near = fancy ? [24, 60] : [9, 34];
   const scans = Promise.all([
     plantScanned(scene, { model: "scan-olive", ms: olive, leaf: oliveLeaf, bark: scanMat("scan-olive-bark"), twigs, radius: 2.6 }, near[0], near[1]),
@@ -1900,6 +1883,10 @@ function makePlants(scene: THREE.Scene, fancy: boolean) {
       trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer blossom missing", e));
     };
     growWillow = async (ms) => { trees.push(await plantWillow(scene, ms, { fancy, foliage: foliageMaterial, white, bark: pineBark })); };
+    growCedar = async (ms) => {
+      const needles = foliageMaterial(white, 0.0012); needles.alphaTest = 0; needles.vertexColors = true; needles.roughness = 0.62; needles.color.setRGB(0.085, 0.145, 0.095);
+      const t = await plantScanned(scene, { model: "scan-cedar", ms, leaf: needles, bark: pineBark, radius: 6, finest: 2 }, fancy ? 24 : 8, fancy ? 75 : 26); trees.push(t); if (fancy) void t.refine().catch((e) => console.warn("Ouranos: finer cedars missing", e));
+    };
     growTrees = (more) => (["olive", "fig", "pine", "laurel"] as const).forEach((k, i) => trees[i].grow(more[k] ?? []));
     // the finest leaves, one kind after another, once everything else is in
     return async (first: number = trees.length) => { for (const t of trees.slice(0, first)) await t.refine().catch((e) => console.warn("Ouranos: finer trees missing", e)); };
@@ -2059,7 +2046,8 @@ function makeClouds(scene: THREE.Scene) {
         for (int i = 0; i < ${GLOWS}; i++) { vec3 to = uGlow[i].xyz - vSky; g += uGlow[i].w / (1.0 + dot(to, to) / 480.0); }
         vGlow = g * g / (0.35 + g);
       }`);
-      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
+      sh.uniforms.uEve = DUSK;
+      sh.fragmentShader = "varying vec3 vSky; varying float vGlow; uniform float uSkyT, uEve;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
       {
         vec4 px = texture2D(map, vMapUv);
         vec3 l = px.rgb * px.rgb * 1.25;
@@ -2073,6 +2061,7 @@ function makeClouds(scene: THREE.Scene) {
         float far = length(vSky - cameraPosition);
         c = mix(c, ${HAZE}, 0.62 * smoothstep(170.0, 760.0, far) );
         c = mix(c, ${GLOW}, 0.62 * smoothstep(60.0, -60.0, vSky.y) * smoothstep(150.0, 320.0, far));
+        c = mix(c, vec3(1.12, 0.6, 0.42) * lit * 1.05 + vec3(0.3, 0.22, 0.46) * l.g * 0.8, uEve * 0.85); // rose where the low sun still reaches them, violet in their shade
         // the creature's light falls on the billows facing it, and glows through thin edges
         float g = 1.0 - exp(-vGlow * (1.0 - 0.4 * smoothstep(0.35, 1.0, px.a)) * 2.7);
         c = mix(c, mix(vec3(1.15, 0.46, 0.09), vec3(2.7, 1.42, 0.38), smoothstep(0.32, 0.8, l.b) * (0.4 + 0.6 * g)), g * 0.9);
@@ -2377,6 +2366,7 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   const edge = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, 0.045), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.8 }));
   edge.position.z = 0.03; // canvas edge: z 0.0075 to 0.0525
   const mat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  mat.userData.keep = true; // its picture comes later, and changes as the visitor comes near
   mat.onBeforeCompile = (sh) => {
     // Show the painting in its own colours. The scene's film-like tone curve deepens and saturates everything it
     // touches, so the canvas is passed through that curve backwards first and comes out as Ari painted it.
@@ -2397,7 +2387,7 @@ function makePainting(w: Work, when: Promise<void>, loader: THREE.TextureLoader,
   face.position.z = 0.062;
   face.userData.work = w;
   const h: Hung = { face, url: w.img[PHONE ? 0 : 1], glance: null }; hung.push(h);
-  when.then(() => loader.load(w.glance[PHONE ? 0 : 1], (t) => {
+  when.then(() => NO_PAINTINGS ? onLoad() : loader.load(w.glance[PHONE ? 0 : 1], (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso; h.glance = t;
     mat.map = t; mat.color.set(0xffffff);
@@ -2432,15 +2422,33 @@ export function start(data: Shown<Work>) {
   const fancy = settings.quality === "auto" ? !touch : settings.quality === "best";
   // the last visit ended without a goodbye: the phone closed the page, most likely for want of memory, so this time it gets a smaller one
   const cut = touch && lastPage() === "cut short", lean = touch && !fancy, tight = lean && isTight(cut);
+  /* A phone holds one land at a time: the one the visitor stands on, with the other as bare ground across the gap. Walking over a
+     bridge, or choosing a place over there on the map, loads the page afresh on the other side. */
+  let gauge: ReturnType<typeof makeGauge> | null = null; // ?stats
+  const crossed = (() => { try { const v = sessionStorage.getItem(CROSSING); sessionStorage.removeItem(CROSSING); return v; } catch { return null; } })();
+  const sideAsked = params.get("side") ?? (params.has("onlyhome") ? "home" : null), oneSide = (lean && !shotMode) || !!sideAsked;
+  // sent to a painting, by a link or back from its page: begin on the land where it hangs
+  const sentTo = [history.state?.work, decodeURIComponent(location.hash.slice(1))].filter(Boolean), isSent = (w?: Work | null) => !!w && sentTo.includes(w.id);
+  const sentFar = [...data.library.flatMap((l) => l?.set ?? []), ...data.house, ...data.open].some(isSent);
+  const sentHome = !sentFar && [...data.rotunda, data.chapel, ...data.halls.flatMap((h) => [...h.ahead, ...h.behind, ...h.walls.flatMap((l) => l.set)])].some(isSent);
+  const newHere = !savedSpot();
+  if (oneSide && !sideAsked && (sentFar || sentHome)) {
+    const at = savedSpot(), b = BRIDGES[0];
+    if (sentFar !== (!!at && edge(at.x, at.z) < 0)) saveSpot(sentFar ? { x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 } : { x: 0, z: 56, yaw: 0, pitch: 0.02 });
+  }
+  const startSpot = savedSpot(), farSide = oneSide && (sideAsked ? sideAsked === "far" : !!startSpot && edge(startSpot.x, startSpot.z) < 0), home = !farSide;
+  if (farSide && !(startSpot && edge(startSpot.x, startSpot.z) < 0)) { const b = BRIDGES[0]; saveSpot({ x: b.a[0] + b.dx * 4, z: b.a[1] + b.dz * 4, yaw: Math.atan2(-b.dx, -b.dz), pitch: 0.02 }); } // asked for the far side: begin on its first bridge
   if (touch) watch(); // from the first moment, since a phone that is short of memory may close the page before anybody has walked
   if (lean) watchUploads();
-  const sharpest = Math.min(devicePixelRatio, touch ? 1.6 : 2);
+  const sharpest = params.has("lowres") ? 1 : Math.min(devicePixelRatio, lean ? (tight ? 1.15 : 1.35) : touch ? 1.6 : 2); // ?lowres: a test for phones that crash
   const pace = makePace({ from: shotMode ? +(params.get("pace") ?? 0) : tight || settings.quality === "light" ? 2 : lean ? 1 : 0, fixed: shotMode || settings.quality !== "auto", show: (px) => reshow(px), easy: () => easyGoing() });
   renderer.setPixelRatio(sharpest * pace.px);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
-  renderer.shadowMap.enabled = true;
+  // a phone draws with a small shared set of simple materials, so that it makes a few dozen shaders rather than well over a hundred (?fine: the full ones)
+  if (params.has("plain") || (lean && !params.has("fine"))) usePlain(renderer);
+  renderer.shadowMap.enabled = true; // a phone too: a small map, but without it the sun would shine into the caverns and the halls
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // the sun is fixed: draw the shadow map only when something changes
 
@@ -2450,10 +2458,10 @@ export function start(data: Shown<Work>) {
 
   const sky = makeSky(), skyLight = makeSkyLight();
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36));
+  const hemi = new THREE.HemisphereLight(0xa9c4f5, 0x9a7a50, 0.36); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffdcb0, 3.4);
   sun.castShadow = true;
-  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, fancy ? 6144 : tight ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
+  { const s = Math.min(renderer.capabilities.maxTextureSize / 1.6, params.has("lowres") ? 1024 : fancy ? 6144 : tight ? 1536 : lean ? 2048 : 3072); sun.shadow.mapSize.set(Math.floor(s), Math.floor(s)); }
   sun.shadow.radius = fancy ? 2.6 : 2;
   {
     // frame the shadow map tightly around the island as the sun sees it, with a strip of its own for the second land
@@ -2470,18 +2478,16 @@ export function start(data: Shown<Work>) {
   const island = new THREE.Group();
   island.add(makeGround(fancy ? 0.9 : 1.2), makeUnderside(fancy ? 1 : 0.7));
   scene.add(island);
-  makeRotunda(scene);
-  const fountain = makeFountain(scene);
-  makeCourt(scene);
-  for (const sx of [-1, 1] as const) makeTholos(scene, sx * THOLOS.x, THOLOS.z);
-  makeLookouts(scene);
-  makeCrags(scene, fancy ? 1 : 0.62);
-  makeBoulders(scene);
-  makePaving(scene);
-  const treesReady = makePlants(scene, fancy);
+  let fountain: (t: number) => void = () => {};
+  if (home) {
+    makeRotunda(scene); fountain = makeFountain(scene); makeCourt(scene);
+    for (const sx of [-1, 1] as const) makeTholos(scene, sx * THOLOS.x, THOLOS.z);
+    makeLookouts(scene); makeCrags(scene, fancy ? 1 : 0.62); makeBoulders(scene); makePaving(scene);
+  }
+  const treesReady = makePlants(scene, fancy, home);
   treesReady.then(() => { renderer.shadowMap.needsUpdate = true; });
-  const sown = [fancy ? 7 : 3, fancy ? 30 : 13, fancy ? 24 : 15] as const, grass = atOnce(sowGrass(scene, ...sown));
-  const patches = makeFlowers(scene, fancy ? 3500 : 1800);
+  const sown = [fancy ? 7 : lean ? 1 : 3, fancy ? 30 : lean ? 8 : 13, fancy ? 24 : lean ? 8 : 15] as const, grass = home ? atOnce(sowGrass(scene, ...sown)) : () => {};
+  const patches = home ? makeFlowers(scene, fancy ? 3500 : lean ? 700 : 1800) : [];
   let farLife: typeof life | null = null, inRing = false;
   const life = makeLife(scene, { homes: patches.filter(([x, z]) => Math.hypot(x, z) < 62 || onHeadlandWalk(x, z, 5)).flatMap((p) => [p, p, p]).slice(0, fancy ? 180 : 80), ground: groundH, petals: fancy ? 34 : 18, indoors: (x, z) => Math.hypot(x, z) < COL_R + 1 || inHall(x, z) });
   const rocks = makeRocks(scene);
@@ -2500,6 +2506,15 @@ export function start(data: Shown<Work>) {
   let loaded = 0;
   const dawn = document.getElementById("dawn")!;
   const enter = document.getElementById("enter") as HTMLButtonElement;
+  /** The entry screen while the other island loads, so that a crossing never looks like the page starting over. */
+  const sayCrossing = (to: string) => {
+    const where = to === "far" ? "the second island" : "the first island";
+    enter.textContent = `Loading ${where}…`; dawn.setAttribute("aria-label", `Loading ${where}`);
+    const kick = document.querySelector(".intro-kicker"), h1 = document.querySelector(".intro h1");
+    if (kick) kick.textContent = "Over the bridge"; if (h1) h1.textContent = to === "far" ? "The second island" : "The first island";
+    for (const el of document.querySelectorAll<HTMLElement>(".intro .island, .intro .drift-words, .intro .keys, .intro .showing")) el.style.display = "none";
+  };
+  if (crossed) sayCrossing(crossed);
   let readyResolve: () => void;
   const ready = new Promise<void>((r) => (readyResolve = r));
   const onLoad = () => {
@@ -2515,13 +2530,14 @@ export function start(data: Shown<Work>) {
     if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
-    enter.disabled = false; enter.textContent = saved ? "Return to Ouranos" : "Enter Ouranos";
+    settled(); enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
+    if (crossed) enter.click(); // over a bridge, or by the map: straight on
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
 
   const half = Math.PI / ROT_SIDES;
   data.rotunda.forEach((w, i) => {
-    if (!w) return;
+    if (!w || !home) return;
     const k = i + 1;
     const a = k * 2 * half;
     const [sx, sz] = dirOf(a);
@@ -2538,21 +2554,24 @@ export function start(data: Shown<Work>) {
     parent.add(p.group);
     faces.push(p.face);
   };
-  makeChapel(scene, data.chapel, hang);
-  makeHall(scene, 1, data.halls[0], hang, fancy);
-  makeHall(scene, -1, data.halls[1], hang, fancy);
+  if (home) { makeChapel(scene, data.chapel, hang); makeHall(scene, 1, data.halls[0], hang, fancy); makeHall(scene, -1, data.halls[1], hang, fancy); }
+  const there = !oneSide || farSide; // the paintings of the second land are hung only where it is built
   // four walls of Vatel's library, under its windows; they show once the library stands
   const inLibrary = new THREE.Group(); inLibrary.visible = false; inLibrary.position.set(LIBRARY.x, LIBRARY.y + LIBRARY.floor, LIBRARY.z); scene.add(inLibrary);
   LIBRARY_WALLS.forEach((k, i) => {
     const a = (k * Math.PI) / 4, n = Math.sin(a), c = Math.cos(a), r = LIBRARY.in - 0.03;
-    for (const { w, x, y } of data.library[i] ? hangWall(data.library[i].set, data.library[i].group, ROOM.library.w).spots : []) hang(w, inLibrary, n * r - c * x, y, c * r + n * x, a + Math.PI);
+    for (const { w, x, y } of there && data.library[i] ? hangWall(data.library[i].set, data.library[i].group, ROOM.library.w).spots : []) hang(w, inLibrary, n * r - c * x, y, c * r + n * x, a + Math.PI);
   });
 
   // the great room of the house on the hill, one large painting to a side; they show while the room is there
   const inHouse = new THREE.Group(); inHouse.visible = false; inHouse.position.set(HOUSE.x, HOUSE.y + GREAT.floor, HOUSE.z); inHouse.rotation.y = HOUSE.turn; scene.add(inHouse);
-  data.house.forEach((w, i) => { if (w) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
+  data.house.forEach((w, i) => { if (w && there) { const p = onSide(HOUSE_SIDES[i], 0, 0.02); hang(w, inHouse, p.x, Math.max(mid(w.h) + 0.3, w.h / 2 + 0.95), p.z, p.turn); } });
 
-  makeBlobs(scene);
+  // out in the open on the second land: the shelters by the paths and the pavilion on the headland
+  const outdoors = new THREE.Group(); outdoors.visible = false; scene.add(outdoors);
+  data.open.forEach((w, i) => { const o = OUTSIDE[i]; if (w && there) hang(w, outdoors, o.x, o.y + mid(w.h), o.z, o.turn); });
+
+  if (home) makeBlobs(scene);
 
   // light calculated in Blender: `raw` shows the scene without it (and is what gets sent to be baked)
   const baked = params.has("raw") ? Promise.resolve() : Promise.all([
@@ -2582,13 +2601,17 @@ export function start(data: Shown<Work>) {
   /* desktop: render through bloom and a gentle grade */
   let composer: EffectComposer | null = null;
   /** The device draws all this with time to spare: bring the finest leaves of the trees that visitors pass closest. */
-  const easyGoing = () => { if (lean && !tight) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
+  const easyGoing = () => { if (!lean && touch) void Promise.all([treesReady, farUp]).then(([refine]) => refine(2)).then(() => settleDown(2000)); };
   /** Once things have been drawn, a phone needs no second copy of them. */
-  const shed = (last: boolean) => { letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
+  const shed = (last: boolean) => { slim(scene); letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
+  if (lean) scene.onBeforeRender = () => slim(scene); // until all is built, so that nothing reaches the graphics chip in full
   const settleDown = (ms: number) => { if (lean) setTimeout(() => shed(true), ms); };
   /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. */
   const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); savePos(); if (lean) { isTight(true); if (started) location.reload(); } }); // the pictures given up above cannot be drawn again
+  /** One large piece of work after another on a phone, each let go of before the next. */
+  let turn: Promise<unknown> = Promise.resolve();
+  const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note(`then the graphics chip gave up${lean ? ", and the page reloaded itself" : ""}`); savePos(); if (!lean) return; isTight(true); if (started || mayRetry()) location.reload(); else { renderer.setAnimationLoop(null); document.getElementById("nowebgl")!.classList.add("show"); } }); // a phone has given up its own copies of the shapes and pictures, so they cannot be drawn again: also before anyone has entered, or the screen would stay dark
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
@@ -2615,14 +2638,16 @@ export function start(data: Shown<Work>) {
   }
   let mirrors = false; // the water's reflections are due for a new picture
   for (const p of [islandUp, Promise.all([treesFine, baked])]) p.then(() => { mirrors = true; }).catch(() => {});
+  /** Whether the sun's shadow map is to be drawn afresh this frame; never on a phone, which has none, though `needsUpdate` stays raised there. */
+  const shadowDue = () => renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
   const draw = () => {
-    for (const o of shadowOnly) o.visible = renderer.shadowMap.needsUpdate;
-    showSquares(camera.position, renderer.shadowMap.needsUpdate);
+    for (const o of shadowOnly) o.visible = shadowDue();
+    showSquares(camera.position, shadowDue());
     if (composer) composer.render(); else renderer.render(scene, camera);
     if (!mirrors) return;
     mirrors = false;
     for (const o of shadowOnly) o.visible = false;
-    for (const w of [courtWater, domeWater, eastWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
+    if (home) for (const w of [courtWater, domeWater, eastWater]) w.reflect(renderer, scene, fancy ? 512 : 256, flyers);
   };
 
   const around: Kit["around"] = (centre, size) => {
@@ -2644,11 +2669,12 @@ export function start(data: Shown<Work>) {
   const input: Input = { fwd: 0, side: 0, run: false };
   const keys = new Set<string>();
   addEventListener("keydown", (e) => {
-    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); } return; } // typing, not walking
+    if ((e.target as HTMLElement).closest?.("input, textarea, select")) { if (e.code === "Escape") { ask.shut(); reader.shut(); post.shut(); } return; } // typing, not walking
     keys.add(e.code);
+    if (spy?.on) { if (!e.repeat && /Escape|KeyE|Key[WASD]|Arrow/.test(e.code)) spy.shut(); return; }
     if (e.code === "KeyE" && !e.repeat) { if (near.on) near.close(); else if (hover && started) openWork(hover); else if (started && reader.near && !busy()) reader.open(); }
     if (!started || e.repeat) return;
-    if (e.code === "Escape") { hud.shut(); reader.shut(); }
+    if (e.code === "Escape") { hud.shut(); reader.shut(); post.shut(); mix.shut(); }
     if (reader.shown) return; // only reading
     if (e.code === "KeyM") { if (hud.shown) hud.shut(); else openMap(); }
     if (e.code === "KeyT") startTour();
@@ -2658,12 +2684,14 @@ export function start(data: Shown<Work>) {
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
-  let locked = false;
+  let locked = false, spy = null as ReturnType<typeof makeSpyglass> | null; // the telescope, once the second land is there
   document.addEventListener("pointerlockchange", () => {
     locked = document.pointerLockElement === canvas;
     document.body.classList.toggle("locked", locked);
+    if (!locked) spy?.shut();
   });
   const look = (dx: number, dy: number, k: number) => {
+    if (spy?.on) { spy.look(-dx, -dy); return; }
     yaw -= dx * k * settings.speed;
     pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * k * settings.speed));
     turnTo = null;
@@ -2676,6 +2704,7 @@ export function start(data: Shown<Work>) {
   const knob = joyEl.firstElementChild as HTMLElement;
   const lock = () => { if (!touch) Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {}); }; // refused after Esc: a click then takes hold again
   canvas.addEventListener("pointerdown", (e) => {
+    if (spy?.on) { if (locked) spy.shut(); else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 9 }; return; }
     if (near.away || busy()) return;
     if (e.pointerType === "mouse" && !touch) {
       if (!locked) {
@@ -2767,7 +2796,28 @@ export function start(data: Shown<Work>) {
     if (w) openWork(w);
     else walkTo(x, y);
   };
-  const savePos = () => { if (started) saveSpot({ x: pos.x, z: pos.z, yaw, pitch }); };
+  const savePos = () => { if (started && !crossing) saveSpot({ x: pos.x, z: pos.z, yaw, pitch }); }; // once crossing, the spot over there stands
+  /** On a phone, over to the other land: the page loads afresh there, so that a phone never holds both. */
+  let crossing = false;
+  function cross(x: number, z: number, facing: number) {
+    if (crossing) return; crossing = true; halt(); saveSpot({ x, z, yaw: facing, pitch: 0.02 });
+    try { sessionStorage.setItem(CROSSING, home ? "far" : "home"); } catch { /* private window */ }
+    enter.disabled = true; sayCrossing(home ? "far" : "home");
+    intro.classList.remove("hidden"); document.body.classList.remove("inside");
+    const u = new URL(location.href);
+    if (u.searchParams.has("side") || u.searchParams.has("onlyhome")) { u.searchParams.delete("onlyhome"); u.searchParams.set("side", home ? "far" : "home"); }
+    // give the graphics chip back before the page goes, so that the next one starts with all of it
+    setTimeout(() => { try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch { /* going anyway */ } location.replace(u.href); }, 120);
+  }
+  /** At the foot of a bridge, on the land the visitor is on, the crossing begins. */
+  const atCrossing = () => {
+    if (!oneSide || crossing || !started || busy()) return;
+    for (const b of BRIDGES) {
+      const [s, o] = onBridge(b, pos.x, pos.z); if (Math.abs(o) > b.half + 0.5) continue;
+      if (home && s > -2 && s < 3) return cross(b.a[0] + b.dx * 2.6, b.a[1] + b.dz * 2.6, Math.atan2(-b.dx, -b.dz));
+      if (!home && s > -1.5 && s < 1.2) return cross(b.a[0] - b.dx * 3.2, b.a[1] - b.dz * 3.2, Math.atan2(b.dx, b.dz));
+    }
+  };
   // the painting is looked at right here; its own page is one link away
   const voice = makeVoice(document.getElementById("lVoice") as HTMLButtonElement, { playing: (on) => { speaking = on; } });
   let speaking = false; // the island goes quiet, and the tour waits, while Ari talks
@@ -2801,7 +2851,7 @@ export function start(data: Shown<Work>) {
       lock();
     },
   });
-  const walls = makeWalls(hung, loader, { most: !lean ? 36 : tight ? 8 : 14, reach: !lean ? 34 : tight ? 11 : 16, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
+  const walls = makeWalls(NO_PAINTINGS ? [] : hung, loader, { most: !lean ? 36 : tight ? 4 : 6, reach: !lean ? 34 : tight ? 8 : 10, lean, held: () => near.held, init: (t) => renderer.initTexture(t) });
   const openWork = (w: Work, record = true) => { const f = faceOf(w); stroll = null; if (record) opening?.own(); if (f) near.open(f, record); };
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
@@ -2831,7 +2881,7 @@ export function start(data: Shown<Work>) {
   /* moving from painting to painting, in the order they hang: Next and Previous pass every one, the tour stops at a few */
   const faceOf = (w: Work) => faces.find((f) => f.userData.work === w);
   scene.updateMatrixWorld(true);
-  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY, house: HOUSE };
+  const HALLS = { x: HALL_X, z: HALL_Z, w: HALL_W, library: LIBRARY, house: HOUSE, open: OUTSIDE };
   const order = walkOrder(faces.map((f) => ({ f, at: f.getWorldPosition(new THREE.Vector3()), facing: f.getWorldDirection(new THREE.Vector3()) })), HALLS);
   const forSale = (o: (typeof order)[number]) => +((o.f.userData.work as Work).status === "available"), size = (o: (typeof order)[number]) => { const w = o.f.userData.work as Work; return w.w * w.h; };
   const highlights = tourStops(order, HALLS, (a, b) => forSale(b) - forSale(a) || size(b) - size(a));
@@ -2855,7 +2905,7 @@ export function start(data: Shown<Work>) {
   }
   function startTour() {
     if (tour || !started) return;
-    hud.shut(); reader.shut();
+    hud.shut(); reader.shut(); post.shut(); mix.shut(); seat = null;
     opening?.own();
     const stops = highlights.filter(standing).map((o) => o.f);
     count.add("tours");
@@ -2906,37 +2956,78 @@ export function start(data: Shown<Work>) {
     { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [80.5, -66] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [59.5, 67] },
   ];
   const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
+  /** A jump from the map: on a phone, a place on the other land means crossing there. */
+  const goTo = (p: Place) => { if (oneSide && (edge(p.x, p.z) < 0) === home) return cross(p.x, p.z, Math.atan2(p.x - p.look[0], p.z - p.look[1])); stroll = null; seat = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); };
   const hud = makeHud({
     settings, places, where: () => ({ x: pos.x, z: pos.z, yaw }),
-    goTo(p) { stroll = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); },
+    goTo,
     onOpen() { keys.clear(); input.fwd = input.side = 0; showLabel(null); }, onClose: () => lock(), changed: () => sound.start(),
   });
   /** Ideas from the Philosophy page that this visitor has come upon: each lights a point of the star in Vatel's library. */
   const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
-  const busy = () => hud.shown || reader.shown;
+  const busy = () => hud.shown || reader.shown || post.shown || mix.shown || !!spy?.on;
+  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  const halt = () => { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); };
+  let made: Places | null = null, seat: Seat | null = null, below: Below | null = null;
+  const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
+  /** Get up from a bench, a step in front of it. */
+  const rise = () => { if (!seat) return; pos.x += Math.sin(seat.look) * 0.75; pos.z += Math.cos(seat.look) * 0.75; seat = null; };
+  /** Things that can be done rather than read. */
+  const deeds: Readable[] = [];
+  let frame: ReturnType<typeof makeFrame> | null = null, tools!: Kit, letterbox: ReturnType<typeof makeLetterbox> | null = null, mirror: ReturnType<typeof makeMirrorOfLight> | null = null;
   /* the second land, once this one is up: built a little in each frame, while the visitor looks around */
   const farUp = (async () => {
     await (shotMode ? treesReady : islandUp.then(() => treesReady)); await rest(400);
-    const { makeFar } = await import("./ouranos/far");
-    const land = await makeFar({
+    const { makeFar, makeFarView } = await import("./ouranos/far");
+    const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
-    }, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, alone, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+    };
+    if (home) { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
+    if (home) mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);
+    const views = document.getElementById("views")!.dataset, picture = home ? makeFrame(scene, kit, views.frame!) : null;
+    if (oneSide && home) { frame = picture; farView = await makeFarView(kit); onFar(); renderer.shadowMap.needsUpdate = true; return; } // the other land as bare ground, with its bridges
+    const land = await makeFar(kit, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    if (!shotMode) await rest(400); // the land's shapes are on the graphics chip now: let go of ours before the paths are worked out
+    const castle = makeCastle(scene, land.scope.lens, asset("/models/floating-castle.webp"), views.castle!); frame = picture;
+    spy = makeSpyglass({ camera, lens: land.scope.lens, castle, aim: land.scope.aim, calm: () => settings.calm, found: () => {}, onOpen() { land.scope.hide(true); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose() { land.scope.hide(false); lock(); } });
+    deeds.push({ kind: "deed", say: "Look through the telescope", act: () => spy?.open(), x: TELESCOPE.x, z: TELESCOPE.z, y: land.scope.lens.y, near: 1.9 });
+    const lamp = land.readables.find((r) => r.kind === "deed"); if (lamp) lamp.act = () => { land.lamp(); sound.click(); };
+    sound.add([{ ...land.falls.rim, gain: 0.55 }, { ...land.falls.drips, gain: 0.05 }, ...land.falls.notes.map((n) => ({ ...n, gain: 0.3 }))]);
     far = land; found.forEach((idea) => land.shine(idea));
     const usual = new THREE.Color(0xfbe3df), violet = new THREE.Color(0xa987dc);
     farLife = makeLife(scene, { homes: land.homes.slice(0, fancy ? 90 : 40), ground: (x, z) => land.floor(x, z) ?? 0, petals: fancy ? 60 : 30, indoors: land.indoors, tint: (x, z, c) => { c.copy(usual).lerp(violet, land.blossoming(x, z)); } });
     nav.add(land.walks);
-    land.room.attach(inLibrary); inLibrary.visible = true;
+    land.room.attach(inLibrary); land.dims(inLibrary, 0.24); inLibrary.visible = outdoors.visible = true;
     renderer.shadowMap.needsUpdate = true;
     onFar();
   })().finally(() => { settleDown(4000); settleDown(15000); }).catch((e) => console.error("Ouranos: the second land is missing", e));
+  /* the other pages of the website as places, once everybody is well inside: they are small, and can wait */
+  const placesUp = farUp.then(async () => {
+    if (!far) return; if (!shotMode) await rest(1200); const { makePlaces } = await import("./ouranos/places");
+    made = await makePlaces(scene, tools, JSON.parse(document.getElementById("places")!.textContent!), { sit(s) { stroll = null; seat = s; turnTo = s.look + Math.PI; }, seated: () => !!seat, mix() { halt(); mix.open(); }, play(what) { sound.play(what); sound.click(); } }, { baked: !params.has("raw") });
+    nav.add(made.walks);
+    mirror?.look(fancy ? 256 : 96); settleDown(2500);
+  }).catch((e) => console.error("Ouranos: the places are missing", e));
+  /* round four, under and behind: the caverns, the glasshouse and the courtyard. A phone builds each only on the way there */
+  const belowUp = placesUp.then(async () => {
+    if (!far) return; const { makeBelow } = await import("./ouranos/below");
+    below = makeBelow(scene, tools, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    hud.add(below.places); await below.ready;
+  }).catch((e) => console.error("Ouranos: round four is missing", e));
+  void Promise.all([placesUp, belowUp]).finally(() => { scene.onBeforeRender = () => {}; });
   /** The second land has arrived: put it on the map. */
   function onFar() {
     hud.add([
-      { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [74, -160] },
-      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-161, -71] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -209] },
+      { name: "House on the hill", x: -31.5, z: -180.5, look: [-50, -200], at: [-50, -200] }, { name: "Vatel’s library", x: 80, z: -173.5, look: [80, -190], at: [82, -184] },
+      { name: "West meadows", x: -166, z: -52, look: [-172, -50], at: [-150, -76] }, { name: "Lily pond", x: 27.6, z: -196.4, look: [46, -194], at: [40, -213] },
+      { name: "Leaf maze", x: ARCH.x + Math.sin(ARCH.turn) * 5, z: ARCH.z + Math.cos(ARCH.turn) * 5, look: [MAZE.x, MAZE.z], at: [MAZE.x, MAZE.z], find: MAZE.r + 1.5 }, { name: "Pavilion", x: PAVILION.x + 5, z: PAVILION.z + 5, look: [PAVILION.x, PAVILION.z], at: [PAVILION.x, PAVILION.z], find: 5, dot: true },
+      { name: "Five ponds", x: POND_STEPS[6][0], z: POND_STEPS[6][1], look: [PONDS[3].x, PONDS[3].z], at: [PONDS[2].x, PONDS[2].z], find: 9 }, { name: "Telescope", x: TELESCOPE.x - 0.4, z: TELESCOPE.z + 1.3, look: [TELESCOPE.x, TELESCOPE.z], find: 3, dot: true },
+      { name: "Statue", x: STATUE.x + 2.6, z: STATUE.z + 1.4, look: [STATUE.x, STATUE.z], find: 3.5, dot: true }, { name: "Stream over the edge", x: 31.6, z: -177.4, look: [35, -172], at: [34.4, -175.4], find: 5, dot: true }, { name: "Cloister of years", x: 88.2, z: -146.4, look: [CLOISTER.x, CLOISTER.z], at: [CLOISTER.x, CLOISTER.z], find: 11 }, { name: "Studio", x: -137.6, z: -141.8, look: [STUDIO.x, STUDIO.z], at: [STUDIO.x, STUDIO.z], find: 5 }, { name: "Sky theatre", x: THEATRE.x - 9.4, z: THEATRE.z - 1, look: [THEATRE.x, THEATRE.z], at: [THEATRE.x + 4, THEATRE.z - 34], find: 9 }, { name: "Letterbox", x: LOOKOUTS[0].x + 0.9, z: LOOKOUTS[0].z + 1.9, look: [LOOKOUTS[0].x + 1.3, LOOKOUTS[0].z + 3.55], find: 2.6, dot: true },
+      { name: "Empty frame", x: FRAME.x, z: FRAME.z, look: [FRAME.at.x, FRAME.at.z], at: [24, -64], find: 2.2, dot: true },
+      ...["Shelter by the maze", "Shelter on the dry ridge", "Shelter by the long bridge", "Shelter under the pines", "Shelter by the pond"].map((name, i): Place => { const o = OUTSIDE[i]; return { name, x: o.x + Math.sin(o.turn) * 2.6, z: o.z + Math.cos(o.turn) * 2.6, look: [o.x, o.z], at: [o.x, o.z], find: 4.5, dot: true }; }),
     ]);
   }
   document.getElementById("mapBtn")!.addEventListener("click", openMap);
@@ -2979,6 +3070,8 @@ export function start(data: Shown<Work>) {
   let started = false;
   enter.addEventListener("click", () => {
     started = true;
+    // zoomed in by a stray double tap on the entry screen: back to the whole screen before walking
+    if ((visualViewport?.scale ?? 1) > 1.01) { const v = document.querySelector<HTMLMetaElement>('meta[name="viewport"]'); if (v) { const was = v.content; v.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"; setTimeout(() => { v.content = was; }, 300); } }
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);
@@ -3043,8 +3136,10 @@ export function start(data: Shown<Work>) {
         f = Math.cos(turn) * go; s = -Math.sin(turn) * go;
       }
     }
+    if (seat && (f || s || stroll)) rise();
     if (turnTo !== null) { const d = Math.atan2(Math.sin(turnTo - yaw), Math.cos(turnTo - yaw)); yaw += d * (1 - Math.exp(-dt * 2.5)); if (Math.abs(d) < 0.02 || stroll || f || s) turnTo = null; }
     marker.visible = !!stroll && !stroll.quiet;
+    if (seat) { const k = 1 - Math.exp(-dt * 4); pos.x += (seat.x - pos.x) * k; pos.z += (seat.z - pos.z) * k; pos.y += (seat.y - pos.y) * k; return; }
     const l = Math.hypot(f, s);
     if (l > 1) { f /= l; s /= l; }
     const speed = run ? 8 : 4;
@@ -3052,7 +3147,7 @@ export function start(data: Shown<Work>) {
     sideV.set(Math.cos(yaw), 0, -Math.sin(yaw));
     const ox = pos.x, oz = pos.z, oh = walkH(ox, oz);
     pos.addScaledVector(fwdV, f * speed * dt).addScaledVector(sideV, s * speed * dt);
-    collide();
+    collide(); atCrossing();
     // too steep to climb: stay put
     const moved = Math.hypot(pos.x - ox, pos.z - oz);
     if (stroll) stroll.idle = moved < dt * 0.4 ? stroll.idle + dt : 0; // stuck: give up
@@ -3063,11 +3158,23 @@ export function start(data: Shown<Work>) {
 
   const sunDir = new THREE.Vector3();
   let sunInit = false;
+  const ahead = new THREE.Vector3(0, 0, -1); // the way the visitor looks
+  /* the evening, for those who choose it: the sun low and golden, less of the sky's light, warm windows, a fire, frogs and crickets */
+  const DAY = { sun: sun.color.clone(), sky: hemi.color.clone(), ground: hemi.groundColor.clone() }, EVE = { sun: new THREE.Color(1.0, 0.55, 0.3), sky: new THREE.Color(0.48, 0.42, 0.72), ground: new THREE.Color(0.42, 0.28, 0.22) };
+  let dusked = -1;
+  const evening = (dt: number) => {
+    const goal = settings.evening ? 1 : 0; DUSK.value = THREE.MathUtils.clamp(DUSK.value + Math.sign(goal - DUSK.value) * dt / (settings.calm ? 2 : 5), Math.min(goal, DUSK.value), Math.max(goal, DUSK.value));
+    const d = DUSK.value, e = d * d * (3 - 2 * d); if (e === dusked) return; dusked = e;
+    sun.intensity = 3.4 - 2.0 * e; sun.color.lerpColors(DAY.sun, EVE.sun, e); hemi.intensity = 0.36 - 0.17 * e; hemi.color.lerpColors(DAY.sky, EVE.sky, e); hemi.groundColor.lerpColors(DAY.ground, EVE.ground, e);
+    scene.environmentIntensity = 0.3 - 0.15 * e; renderer.toneMappingExposure = EXPOSURE * (1 - 0.06 * e); if (below) below.evening = e;
+    if (e === 0 || e === 1) { far?.remirror(e); mirrors = true; } // the water mirrors the light as it now is
+  };
   const place = (t: number, dt = 0) => {
+    evening(dt);
     camera.position.copy(pos);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     if (far && !settings.calm) { const [x, y, z, lean] = far.sway(pos.x, pos.z); camera.position.x += x * 0.8; camera.position.y += y; camera.position.z += z * 0.8; camera.rotation.z = lean * 0.4; } // the rope bridge carries the visitor along
-    near.update(dt);
+    near.update(dt); frame?.update(dt, camera.position); spy?.update(t, dt);
     sky.position.set(camera.position.x, 0, camera.position.z);
     const w = worm(t);
     // a fixed afternoon sun from the south-west: steady, believable shadows (the creature no longer drives the light)
@@ -3084,7 +3191,8 @@ export function start(data: Shown<Work>) {
     rocks(t);
     birds(t);
     { const away = !!far && edge(camera.position.x, camera.position.z) < -6; life(t, camera.position, !away); farLife?.(t, camera.position, away); }
-    far?.update(t, dt, camera.position); inHouse.visible = !!far?.great;
+    made?.update(t, dt, camera.position); below?.update(t, dt, camera.position); letterbox?.update(dt); mirror?.update(t, camera.position);
+    far?.update(t, dt, camera.position, camera.getWorldDirection(ahead)); farView?.update(t, camera.position); inHouse.visible = !!far?.great;
     for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40;
     cloudTime.value = t; clouds(camera.position);
   };
@@ -3098,22 +3206,23 @@ export function start(data: Shown<Work>) {
   };
   addEventListener("resize", resize);
 
-  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
   for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
     const hall = Math.abs(z - HALL_Z) < HALL_W / 2 ? s(lz, -1, 4) * (1 - s(lz, HALL_IN - 1, HALL_IN + 1)) : 0, chapel = Math.abs(x) < 3.2 && Math.abs(z - CHAPEL.z) < 3.2 ? 0.8 : 0, dome = 0.62 * (1 - s(d, ROT_R - 2, ROT_R + 0.5));
-    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass" };
+    return { x, z, yaw: new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ").y, indoors: Math.max(hall * 0.92, chapel, dome, away?.indoors(x, z) || made?.indoors(x, z) ? 0.85 : 0), height: s(d, 55, 95), ground: away ? (away.planks(x, z) ? "wood" : away.paved(x, z) ? "stone" : "grass") : hall > 0 && lz > 0 ? "wood" : inCourt(x, z) || inHall(x, z) || d < COL_R + 2.3 || chapel || isPath(x, z) ? "stone" : "grass", birds: away?.birds, still: made?.still, radio: made?.near(x, z), evening: DUSK.value, frogs: away ? Math.max(1 / (1 + (Math.hypot(x - 44, z + 194.5) / 16) ** 2), ...PONDS.map((p) => 0.6 / (1 + (Math.hypot(x - p.x, z - p.z) / 7) ** 2))) : 0.25 / (1 + (Math.hypot(x, z - HALL_Z) / 14) ** 2), clock: away && away.room.visible ? Math.hypot(x - away.clock.x, z - away.clock.z) : undefined };
   };
   const heard = new THREE.Vector3();
   /** What the visitor does, or has done for them, in this moment. */
   const live = (dt: number) => {
     if (started && !near.away && !busy()) step(dt); // otherwise standing still, looking closely or reading the map
     if (tour && near.rested > DWELL && !ask.shown && !speaking) onward(1);
+    if (started && (far || oneSide) && !near.away) hud.visit(camera.position.x, camera.position.z);
     hud.tick(!started || near.away || busy());
     // the book on its lectern, or the letter, when the visitor stands before it and looks its way
-    const read = far?.readables.find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
+    const from = (b: Readable) => Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) - 0.12 * Math.hypot(b.x - camera.position.x, b.z - camera.position.z); // of several, the one looked at
+    const read = seat ? null : [...deeds, ...(far?.readables ?? []), ...(made?.readables ?? [])].sort((a, b) => from(b) - from(a)).find((b) => Math.abs(b.y - camera.position.y) < 2.5 && Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < b.near && Math.cos(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) - yaw) > 0.75);
     reader.offer(read ?? null, !started || near.away || busy());
     count.looking(near.on && !near.travelling ? (near.face!.userData.work as Work).id : null, dt);
     const gone = Math.hypot(camera.position.x - heard.x, camera.position.z - heard.z); heard.copy(camera.position);
@@ -3121,10 +3230,13 @@ export function start(data: Shown<Work>) {
     if (started && far) { const here = Math.hypot(camera.position.x - far.glade.x, camera.position.z - far.glade.z) < far.glade.r; if (here && !inRing) sound.bells(); inRing = here; }
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
+  gauge = params.has("stats") ? makeGauge(renderer, scene, () => `${oneSide ? (home ? "home island" : "second island") : "both islands"} at ${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}${tight ? " · lighter mode" : ""}`) : null;
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
-      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, ...texWaits]),
+      get far() { return far; }, get spy() { return spy; }, get frame() { return frame; },
+      get made() { return made; }, get seat() { return seat; }, get mirror() { return mirror; }, post, mix, sit(s: Seat | null) { seat = s; if (s) pos.set(s.x, s.y, s.z); }, reader,
+      ready: Promise.all([ready, baked, treesFine, cloudsReady, farUp, placesUp, belowUp, ...texWaits]),
       h: walkH,
       // walk in a straight line for a while with real collisions, and say where that ends
       walk(x: number, z: number, tx: number, tz: number, secs = 60) {
@@ -3152,8 +3264,17 @@ export function start(data: Shown<Work>) {
       stops: () => ({ all: order.map((o) => (o.f.userData.work as Work).id), at: order.map((o) => o.at.toArray().map((v) => +v.toFixed(2))), tour: highlights.map((o) => (o.f.userData.work as Work).id) }),
       visit: (id: string) => { started = true; near.go(faceOf(byId(id)!)!, false); },
       tour: () => { started = true; startTour(); }, onward,
+      begin: () => { started = true; }, gauge: () => gauge?.update(Infinity), tris: (n = 20) => { const by = new Map<string, number>(); scene.traverse((ob) => { const m = ob as THREE.InstancedMesh; if (!m.isMesh || !m.visible) return; let v = true; for (let q: THREE.Object3D | null = m; q; q = q.parent) v &&= q.visible; if (!v) return; const g = m.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area || q.name; const k = `${area} ${m.name} ${(m.material as THREE.Material).name ?? ""}`; by.set(k, (by.get(k) ?? 0) + tri); }); return [...by].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${Math.round(v / 1000)}k ${k}`); }, jump: (name: string) => { const p = hud.all().find((q) => q.name === name); if (p) goTo(p); return !!p; }, get side() { return oneSide ? (home ? "home" : "far") : "both"; }, get spot() { return [+pos.x.toFixed(1), +pos.z.toFixed(1), +yaw.toFixed(2)]; }, places: () => places.length,
       // the picture for the map, straight down from far above
       stand(x: number, z: number, facing: number) { pos.set(x, walkH(x, z) + EYE, z); yaw = facing; },
+      get below() { return below; },
+      /** Choose the evening, or the day, at once. */
+      /** Light the whole star, for checks; nothing is kept. */
+      seven() { for (const idea of IDEAS) if (!found.has(idea)) { found.add(idea); far?.shine(idea); } },
+      get ending() { return far?.ending ?? 0; },
+      /** Show the ending at once, for pictures. */
+      end() { this.seven(); if (far) far.ending = 1; },
+      evening(on: boolean) { settings.evening = on; DUSK.value = on ? 1 : 0; dusked = -1; evening(0); },
       great: () => !!far?.great, lit: () => { let n = 0; scene.traverse((o) => { if (o.name === "shine") n++; }); return n; },
       turn: (by: number) => { yaw += by; }, counted: () => count.peek(), opening: () => opening?.state(),
       sound: { start: () => sound.start(), at: (x: number, z: number, moved = 0) => { camera.position.set(x, 1.7, z); return sound.measure(ears(), moved); } },
@@ -3162,7 +3283,7 @@ export function start(data: Shown<Work>) {
         c.up.set(0, 0, -1); c.position.set(MAP.x, 1400, MAP.z); c.lookAt(MAP.x, 0, MAP.z); c.updateMatrixWorld();
         place(40); bakeEnv(); scene.fog = null; sky.visible = false; scene.background = new THREE.Color(0xc9d6ea);
         scene.traverse((ob) => { if (ob.userData.cloud || ob.userData.sky) ob.visible = false; });
-        far?.update(40, 0, new THREE.Vector3(-42, 0, -130)); for (const f of flyers) f.visible = false;
+        far?.update(40, 0, new THREE.Vector3(-42, 0, -130), ahead); for (const f of flyers) f.visible = false;
         plantUpdate(c); renderer.shadowMap.needsUpdate = true; for (const s of shadowOnly) s.visible = true;
         renderer.render(scene, c); scene.fog = fog;
       },
@@ -3185,7 +3306,8 @@ export function start(data: Shown<Work>) {
         const seen = new Set<object>(), out: [string, number][] = [];
         scene.traverse((ob) => {
           const m = ob as THREE.InstancedMesh; if (!m.isMesh) return; let area = ""; for (let q: THREE.Object3D | null = m; q; q = q.parent) area ||= q.userData.area || q.name;
-          let b = 0; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index, m.isInstancedMesh ? m.instanceMatrix : null, m.isInstancedMesh ? m.instanceColor : null]) { const d = a && ((a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute; if (d && !seen.has(d)) { seen.add(d); b += d.array.byteLength; } }
+          let b = 0; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index, m.isInstancedMesh ? m.instanceMatrix : null, m.isInstancedMesh ? m.instanceColor : null]) { const d = a && ((a as THREE.InterleavedBufferAttribute).data ?? a) as unknown as THREE.BufferAttribute; if (d && !seen.has(d)) { seen.add(d); b += d.count * ((d as unknown as THREE.InterleavedBuffer).stride ?? d.itemSize) * (d.array as Uint8Array).BYTES_PER_ELEMENT; // what the graphics chip holds, also when our own copy is gone
+            } }
           out.push([`shape ${area} ${m.name} ${(m.material as THREE.Material).name ?? ""}`, b / 1048576]);
           for (const mat of [m.material].flat()) for (const t of [...Object.values(mat), ...Object.values((mat as THREE.ShaderMaterial).uniforms ?? {}).map((u) => u.value)]) if (t?.isTexture && !seen.has(t.source)) { seen.add(t.source); const i = t.image ?? {}; out.push([`picture ${String(i.src ?? "drawn here").split("/").pop()} ${i.width}x${i.height}`, ((i.width ?? 0) * (i.height ?? 0) * 4 * 1.33) / 1048576]); }
         });
@@ -3210,7 +3332,7 @@ export function start(data: Shown<Work>) {
           place(o.t ?? 40); camera.position.copy(pos);
         }
         if (o.lookWorm) { const h = (o.lookHead ? worm(o.t ?? 40).head : worm(o.t ?? 40).mid).clone(); const d = h.clone().sub(pos); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); place(o.t ?? 40); }
-        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position); } // from anywhere, not only where one can stand
+        if (o.at && o.to) { camera.position.set(...o.at); camera.lookAt(...o.to); camera.updateMatrixWorld(); sky.position.set(camera.position.x, 0, camera.position.z); clouds(camera.position); plantUpdate(camera); grass(camera.position); far?.update(o.t ?? 40, 0, camera.position, camera.getWorldDirection(ahead)); below?.update(o.t ?? 40, 0, camera.position); made?.update(o.t ?? 40, 0, camera.position); for (const s of small) s.o.visible = s.on === HOME_GROUND ? edge(camera.position.x, camera.position.z) > -40 : !!far && far.edge(camera.position.x, camera.position.z) > -40; } // from anywhere, not only where one can stand
         if (mirrors) draw(); // the first picture is what the water mirrors
         draw();
       },
@@ -3223,6 +3345,7 @@ export function start(data: Shown<Work>) {
   let lastPick = 0;
   let lastEnv = -100, saveAt = 0, still = 0;
   renderer.setAnimationLoop(() => {
+    gauge?.update(performance.now());
     const gone = clock.getDelta(), dt = Math.min(0.05, gone), now = performance.now();
     t += dt;
     live(dt);
@@ -3230,7 +3353,7 @@ export function start(data: Shown<Work>) {
     if (now > saveAt) { saveAt = now + 2000; savePos(); } // a phone that closes the page gives no warning
     walls.update(camera.position, now / 1000);
     // while a phone's screen is covered by the book or the map, the island behind it keeps still, and the phone is free for the pages
-    if (!busy()) still = 0; else if (lean && (still += dt) > 0.6 && !renderer.shadowMap.needsUpdate) return;
+    if (!busy()) still = 0; else if (lean && (still += dt) > 0.6 && !shadowDue()) return;
     if (!started) yaw += dt * 0.03; // slow turn behind the intro
     place(t, dt);
     foliageTime.value = t;

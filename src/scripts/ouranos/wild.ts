@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { FAR_GROUND, groundLit } from "./baked";
 import { bridgeEdge } from "./bridges";
 import { country, type Country, farEdge, farGround, GLADE, JETTY, offPath, onJetty, POND, shore, WILLOW } from "./far-map";
+import { taken } from "./garden-map";
 import type { Kit } from "./kit";
 import { detail } from "./pace";
 import { loadMeshes, nextFrame } from "./scanned";
@@ -120,7 +121,7 @@ export async function makeWild(to: THREE.Object3D, kit: Kit, solid: (x: number, 
     }
   };
   const stand = (x: number, z: number, s: number, y = farGround(x, z) - 0.015, tip = 0.12) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * tip, rnd() * 6.28, (rnd() - 0.5) * tip)), new THREE.Vector3(s, s * (0.88 + rnd() * 0.24), s));
-  const free = (x: number, z: number, off: number) => farEdge(x, z) > 0.7 && offPath(x, z) > off && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.4 && !solid(x, z, 0.1);
+  const free = (x: number, z: number, off: number) => farEdge(x, z) > 0.7 && offPath(x, z) > off && bridgeEdge(x, z) < -0.5 && shore(x, z) > 0.4 && taken(x, z) > 0.1 && !solid(x, z, 0.1);
   /** Drifts of one plant through its country: `n` in all, in groups of about `group`, `spread` metres wide. */
   const drifts = (where: Country, n: number, group: number, spread: number, off: number, size: number, more = (_x: number, _z: number) => true) => {
     const ms: THREE.Matrix4[] = [];

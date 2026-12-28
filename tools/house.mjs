@@ -49,5 +49,5 @@ await p.evaluate(() => window.__ouranos.stand(80, -186, 0)); await run(0.3, true
 await stand(0, 60); await run(0.1); await arrived(); check("and comes back", true);
 // from painting to painting, without walking there
 await p.evaluate(() => window.__ouranos.stand(0, 56, 0)); await run(0.2); check("gone again at the arrival", !(await great()));
-await p.evaluate(() => window.__ouranos.visit("luna")); await run(20); await p.evaluate(() => window.__ouranos.onward(1)); await run(12); await arrived(); await run(20, true); l = await run(0.1); check("Next leads from the chapel into the great room", Math.hypot(l.pos[0] + 50, l.pos[1] + 200) < 12, l.pos.join(" ")); await snap("next");
+await p.evaluate(() => window.__ouranos.visit("luna")); await run(20); await p.evaluate(() => window.__ouranos.onward(1)); await run(12); await arrived(); await run(20, true); l = await run(0.1); check("Next leads from the chapel over the bridge to the first shelter", Math.hypot(l.pos[0] + 52.1, l.pos[1] + 149.9) < 4, l.pos.join(" ")); await snap("next");
 console.log(bad.length ? `BAD: ${bad.join("; ")}` : "all good"); await b.close(); process.exit(bad.length ? 1 : 0);

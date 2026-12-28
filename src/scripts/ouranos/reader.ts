@@ -1,5 +1,5 @@
 /*
- * What can be read in Vatel's library: The Magician's Castle, open on the lectern, and a letter that lies elsewhere in the room.
+ * What can be read on Ouranos: The Magician's Castle, open on the lectern, and a letter that lies elsewhere in the room.
  * The words come from the site's own pages of the book (src/pages/magicians-castle), one chapter at a time, so there is a single
  * copy to look after. The introduction there holds two more things: `data-story`, Ari's own story, which here is the letter,
  * and `data-site`, said only on the site. The lectern leaves both out.
@@ -9,7 +9,7 @@ import { IDEAS } from "./house-map";
 import { turnPage } from "./page-turn";
 
 /** `idea`: which part of the philosophy, on a blackboard or as the little castle on the balcony. */
-export type Readable = { kind: "book" | "letter" | "castle" | "board"; idea?: string; x: number; y: number; z: number; near: number };
+export type Readable = { kind: "book" | "letter" | "castle" | "board" | "stone" | "deed"; idea?: string; /** A thing to do rather than read, and what it is called. */ act?: () => void; say?: string; x: number; y: number; z: number; near: number };
 const KEY = "ouranos-book2"; // a new edition starts at its beginning
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -64,6 +64,7 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
   const shown = () => panel.classList.contains("show") || letter.classList.contains("show") || idea.classList.contains("show");
   const open = () => {
     if (shown() || !near) return;
+    if (near.act) { near.act(); return; }
     call.classList.remove("show"); o.onOpen();
     if (near.idea) { show(near.idea); return; }
     if (near.kind === "letter") { o.rustle(); void unfold(); letter.classList.add("show"); sheet.focus({ preventScroll: true }); return; }
@@ -85,7 +86,7 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
     open, shut,
     /** What the visitor stands before, if anything; `busy` while something else fills the screen. */
     offer(what: Readable | null, busy: boolean) {
-      if (what && what !== near) say.textContent = { book: "Read The Magician’s Castle", letter: "Read the letter", castle: "Look at the little castle", board: "Read the board" }[what.kind];
+      if (what && what !== near) say.textContent = what.say ?? { book: "Read The Magician’s Castle", letter: "Read the letter", castle: "Look at the little castle", board: "Read the board", stone: "Read the stone", deed: "" }[what.kind];
       near = what; call.classList.toggle("show", !!what && !busy);
     },
     get near() { return near !== null; },

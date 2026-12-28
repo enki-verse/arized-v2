@@ -14,7 +14,8 @@ await page(); await p.goto(url); await enter();
 await p.waitForFunction(() => [...document.querySelectorAll("#mapArt .place")].some((e) => /Vatel/.test(e.textContent)), null, { timeout: 240000 }); check("the second land is up", true);
 await p.waitForTimeout(6000); // by now the phone has let go of its second copies
 await p.locator("#mapBtn").dispatchEvent("click"); await p.locator("#mapArt .place", { hasText: "Vatel" }).dispatchEvent("click");
-await p.waitForTimeout(4000); const at = await spot(); check("at the library, and the place is kept", at && Math.hypot(at.x - 80, at.z + 173.5) < 3, JSON.stringify(at));
+await p.waitForTimeout(1000); await p.waitForFunction(() => document.body.classList.contains("inside"), null, { timeout: 240000 }); await p.waitForTimeout(3000); // the library is on the other island, so the page loads afresh there
+const at = await spot(); check("at the library, and the place is kept", at && Math.hypot(at.x - 80, at.z + 173.5) < 3, JSON.stringify(at));
 await p.evaluate(() => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: 80, z: -191.5, yaw: 0, pitch: 0 }))); // then in at the door, by way of a page that ends without a goodbye
 const cdp = await c.newCDPSession(p), left = await p.evaluate(() => sessionStorage.getItem("ouranos-open")); check("a visitor is known to be walking", left === "walking");
 const state = await p.evaluate(() => ({ ...sessionStorage })); cdp.send("Page.crash").catch(() => {}); await new Promise((r) => setTimeout(r, 1500)); await p.close().catch(() => {});
@@ -23,5 +24,5 @@ await p.goto(url); check("the next page asks for less", !!(await kept("ouranos-t
 await p.waitForFunction(() => document.getElementById("bookCall").classList.contains("show"), null, { timeout: 240000 }); check("the book is offered", true);
 await p.waitForFunction(() => +localStorage.getItem("ouranos-pace") >= 2, null, { timeout: 120000 }).catch(() => {}); check("the picture has fitted itself to this slow machine", +(await kept("ouranos-pace")) >= 2, "level " + (await kept("ouranos-pace"))); // it only times the frames while nothing is open
 await p.locator("#bookCall").dispatchEvent("click"); await p.waitForFunction(() => document.querySelector("#book.show")?.innerText.length > 2000, null, { timeout: 20000 }); check("the book opens", await shows("book"));
-check("nothing in the book leads away", !(await p.locator("#book .book-foot").innerText()).match(/Catalogues/i)); await p.locator("#bookNext").dispatchEvent("click"); await p.waitForTimeout(3000); check("the page turns", !(await p.locator(".page-stage").count()));
+check("nothing in the book leads away", !(await p.locator("#book .book-foot").innerText()).match(/Catalogues/i)); await p.locator("#bookNext").dispatchEvent("click"); await p.waitForTimeout(3000); await p.waitForFunction(() => !document.querySelector(".page-stage"), null, { timeout: 20000 }).catch(() => {}); check("the page turns", !(await p.locator(".page-stage").count()));
 console.log("errors", errs, "BAD", bad); await b.close(); process.exit(bad.length || errs.length ? 1 : 0);
