@@ -44,7 +44,7 @@ import { sowUnderfoot } from "./ouranos/underfoot";
 import { forgetAll, letGo, lightShadow, makeWalls, slim, watchUploads, type Hung } from "./ouranos/lean";
 import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
-import { isTight, lastPage, savedSpot, saveSpot, watch } from "./ouranos/page-life";
+import { isTight, lastPage, mayRetry, settled, savedSpot, saveSpot, watch } from "./ouranos/page-life";
 import type { Far } from "./ouranos/far";
 import { dice as mulberry32 } from "./ouranos/dice";
 import type { Kit } from "./ouranos/kit";
@@ -2530,7 +2530,7 @@ export function start(data: Shown<Work>) {
     if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
-    enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
+    settled(); enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
     if (crossed) enter.click(); // over a bridge, or by the map: straight on
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
@@ -2611,7 +2611,7 @@ export function start(data: Shown<Work>) {
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
   const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note(`then the graphics chip gave up${lean ? ", and the page reloaded itself" : ""}`); savePos(); if (lean) { isTight(true); location.reload(); } }); // a phone has given up its own copies of the shapes and pictures, so they cannot be drawn again: also before anyone has entered, or the screen would stay dark
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note(`then the graphics chip gave up${lean ? ", and the page reloaded itself" : ""}`); savePos(); if (!lean) return; isTight(true); if (started || mayRetry()) location.reload(); else { renderer.setAnimationLoop(null); document.getElementById("nowebgl")!.classList.add("show"); } }); // a phone has given up its own copies of the shapes and pictures, so they cannot be drawn again: also before anyone has entered, or the screen would stay dark
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
