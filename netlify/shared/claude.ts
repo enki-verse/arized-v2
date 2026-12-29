@@ -25,7 +25,7 @@ const facts = (edits: Edits | null) => {
   return (id: string) => {
     const w = at.get(id); if (!w) return null;
     const state = stateOf(w), off = sale.enabled && !w.excludeFromSale && w.price ? Math.round(w.price * (1 - sale.percentOff / 100)) : null;
-    return { title: w.title, line: `“${w.title}”, ${w.year}, ${w.medium}, ${w.dimensions || "size not recorded"}, ${state}${state === "available" && w.price ? `, US$${off ?? w.price}${off ? ` (reduced from US$${w.price})` : ""}` : ""}` };
+    return { title: w.title, line: `“${w.title}”, ${w.year}, ${w.medium}, ${w.dimensions || "size not recorded"}, ${state}${state === "available" && w.price ? `, A$${off ?? w.price}${off ? ` (reduced from A$${w.price})` : ""}` : ""}` };
   };
 };
 async function write(system: string, content: string, effort: "low" | "medium", timeout: number) {
