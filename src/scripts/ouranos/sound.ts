@@ -9,11 +9,12 @@ export type Ears = { x: number; z: number; yaw: number; indoors: number; /** How
 
 export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountains: Fall[] }) {
   let ac: AudioContext | null = null, out: GainNode, room: GainNode, windGain: GainNode, windTone: BiquadFilterNode, leaves: GainNode, birdsGain: GainNode, duck: BiquadFilterNode, loop: (type: BiquadFilterType, freq: number, q: number, to: AudioNode, rate?: number) => { b: BiquadFilterNode; g: GainNode };
+  let beat = -1, stuck = 0, up = 0; // the context's clock when last seen, how long it has stood still, and how long there has been sound
   let noise: AudioBuffer, nextBird = 3, nextSong = 1, nextTick = 0, nextGust = 0, gust = 0.5, walked = 0, foot = 1;
   const falls: { g: GainNode; pan: StereoPannerNode; tone: BiquadFilterNode; x: number; z: number; gain: number; hz?: number; ring?: BiquadFilterNode; next: number }[] = [];
 
   function build() {
-    ac = new AudioContext();
+    ac = new AudioContext(); falls.length = 0; radio = null; beat = -1; stuck = up = 0;
     const t = ac.currentTime, c = ac;
     out = c.createGain(); out.gain.value = 0;
     const calm = c.createDynamicsCompressor(); out.connect(calm); calm.connect(c.destination);
@@ -100,10 +101,13 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     const t = ac.currentTime, to = (p: AudioParam, v: number, s = 0.35) => p.setTargetAtTime(v, t, s), open = 1 - e.indoors;
     to(out.gain, o.on() && !document.hidden ? (o.hush?.() ? 0.2 : 0.9) : 0, 0.25);
     if (!o.on()) return;
+    // an iPhone can say that it is playing while nothing moves: then the next touch begins afresh
+    if (ac.state === "running") { stuck = t === beat ? stuck + dt : 0; if (t !== beat) up += dt; beat = t; }
+    const slow = up < 1.5 ? 0.12 : 1; // whoever has just come in hears the wind at once; later it swells and falls slowly
     if ((nextGust -= dt) < 0) { nextGust = 2.5 + Math.random() * 5; gust = 0.35 + Math.random() * 0.65; }
     // a bed of sound to be half noticed: gusts swell slowly and only a little, also out at the edge of the island
-    to(windGain.gain, (0.06 + 0.035 * gust * (1 + 0.5 * e.height)) * (0.25 + 0.75 * open), 2.6); to(windTone.frequency, 220 + 200 * gust, 2.8);
-    to(leaves.gain, 0.009 * gust * open, 2.4);
+    to(windGain.gain, (0.06 + 0.035 * gust * (1 + 0.5 * e.height)) * (0.25 + 0.75 * open), 2.6 * slow); to(windTone.frequency, 220 + 200 * gust, 2.8 * slow);
+    to(leaves.gain, 0.009 * gust * open, 2.4 * slow);
     to(duck.frequency, 18000 * Math.pow(0.05, e.indoors), 0.3); to(room.gain, e.indoors * 0.5); to(birdsGain.gain, 0.12 + 0.6 * open);
     for (const f of falls) {
       const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz), side = (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / Math.max(d, 1.5);
@@ -177,7 +181,11 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
         s.connect(g); g.connect(out); s.start(t); s.stop(t + long + 0.05); s.onended = () => g.disconnect();
       }));
     },
-    start() { if (!o.on()) return; if (!ac) build(); if (ac!.state !== "running") ac!.resume().catch(() => {}); }, // an iPhone also has "interrupted", after a call or another app
+    /** Whether it can be heard now: a phone may refuse, whatever it has been asked. */
+    get heard() { return ac?.state === "running" && ac.currentTime > 0; },
+    /** Before the page goes: hand the phone its speaker back, so that the next page can have it at once. */
+    close() { void ac?.close().catch(() => {}); ac = null; },
+    start() { if (!o.on()) return; if (ac && stuck > 1) { void ac.close().catch(() => {}); ac = null; } if (!ac) build(); if (ac!.state !== "running") ac!.resume().catch(() => {}); }, // an iPhone also has "interrupted", after a call or another app
     update,
     /** For checks: how loud it is now, between 0 and 1. */
     async measure(e: Ears, moved: number) { // renders nothing: listens to the mix for a moment

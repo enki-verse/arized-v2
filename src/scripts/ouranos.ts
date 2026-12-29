@@ -2534,7 +2534,7 @@ export function start(data: Shown<Work>) {
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
     enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
     // over a bridge, or by the map: straight on, but a phone gives no sound until the page has been touched, and this is a new page
-    if (crossed) { if (touch && settings.sound && !navigator.userActivation?.hasBeenActive) enter.textContent = crossed === "far" ? "Step onto the second island" : "Step onto the first island"; else enter.click(); }
+    if (crossed) { if (touch && settings.sound && !sound.heard) enter.textContent = crossed === "far" ? "Step onto the second island" : "Step onto the first island"; else enter.click(); }
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
 
@@ -2805,7 +2805,7 @@ export function start(data: Shown<Work>) {
   /** On a phone, over to the other land: the page loads afresh there, so that a phone never holds both. */
   let crossing = false;
   function cross(x: number, z: number, facing: number) {
-    if (crossing) return; crossing = true; halt(); saveSpot({ x, z, yaw: facing, pitch: 0.02 });
+    if (crossing) return; crossing = true; halt(); sound.close(); saveSpot({ x, z, yaw: facing, pitch: 0.02 });
     try { sessionStorage.setItem(CROSSING, home ? "far" : "home"); } catch { /* private window */ }
     enter.disabled = true; sayCrossing(home ? "far" : "home");
     intro.classList.remove("hidden"); document.body.classList.remove("inside");
@@ -3213,7 +3213,7 @@ export function start(data: Shown<Work>) {
   };
   addEventListener("resize", resize);
 
-  for (const kind of ["pointerup", "touchend", "keydown", "click"]) addEventListener(kind, () => { if (started || crossed) sound.start(); }); // also a tap while the other island loads
+  for (const kind of ["pointerup", "touchend", "keydown", "click"]) addEventListener(kind, () => { if ((started || crossed) && !crossing) sound.start(); }); // also a tap while the other island loads
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;
