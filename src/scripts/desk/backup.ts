@@ -24,7 +24,7 @@ const STATE = { available: "For sale", reserved: "Reserved", sold: "Sold", unava
 function sheet() {
   const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
   const rows = desk.now.works.map((w) => [w.title, w.year, w.medium, w.dimensions, STATE[stateOf(w)], w.price, desk.now.shows.filter((s) => s.artworks.includes(w.id)).map((s) => `${s.name} (${s.year})`).join("; "), w.description, isHidden(w.id) ? "no" : "yes", (desk.papers.originals[w.id] ?? []).map((o) => `${o.name}${o.w ? ` (${o.w} x ${o.h} pixels)` : ""}`).join("; "), w.id]);
-  return new Blob(["\ufeff", [["Title", "Year", "Medium", "Size, width x height", "Status", "Price in US$", "Exhibitions", "Words", "On the website", "Full-size pictures", "Id"], ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+  return new Blob(["\ufeff", [["Title", "Year", "Medium", "Size, width x height", "Status", "Price in A$", "Exhibitions", "Words", "On the website", "Full-size pictures", "Id"], ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
 }
 async function bring(i: Item): Promise<Blob | null> {
   for (let n = 0; n < 3; n++) {

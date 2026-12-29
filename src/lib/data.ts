@@ -40,9 +40,9 @@ export const statusLabel: Record<Status, string> = {
   unavailable: "Not available",
 };
 
-const money = new Intl.NumberFormat("en-US", {
+const money = new Intl.NumberFormat("en-US", { // this pairing writes A$, so overseas visitors see which dollars
   style: "currency",
-  currency: "USD",
+  currency: "AUD",
   maximumFractionDigits: 0,
 });
 export const formatMoney = (n: number) => money.format(n);

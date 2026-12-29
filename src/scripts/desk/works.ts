@@ -16,7 +16,7 @@ function boxes(w: Partial<Artwork> & { state?: string }) {
   const f = {
     title: field("Title", el("input", { value: w.title ?? "", maxLength: 200 })), year: field("Year", el("input", { value: String(w.year ?? ""), inputMode: "numeric", maxLength: 4 })),
     medium: field("Medium", el("input", { value: w.medium ?? "", maxLength: 120, placeholder: "Oil on canvas" })), dimensions: field("Size, width x height", el("input", { value: w.dimensions ?? "", maxLength: 60, placeholder: "61 x 76 cm" })),
-    price: field("Price in US$", el("input", { value: w.price == null ? "" : String(w.price), inputMode: "numeric" })), state: field("Status", choice(STATES, w.state ?? "unavailable")),
+    price: field("Price in A$", el("input", { value: w.price == null ? "" : String(w.price), inputMode: "numeric" })), state: field("Status", choice(STATES, w.state ?? "unavailable")),
   };
   const read = () => ({ title: f.title.input.value, year: f.year.input.value.trim(), medium: f.medium.input.value, dimensions: f.dimensions.input.value, price: f.price.input.value.replace(/[$,\s]/g, "") || null, state: f.state.input.value });
   return { f, read, grid: el("div", { className: "grid" }, ...Object.values(f).map((x) => x.label)) };

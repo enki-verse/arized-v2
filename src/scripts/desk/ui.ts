@@ -25,7 +25,7 @@ export function relay() { desk.now = lay(built.catalogue, desk.papers.edits, tru
 export const work = (id: string) => desk.now.works.find((w) => w.id === id);
 export const isHidden = (id: string) => desk.papers.edits.hidden.includes(id);
 export const pic = (path: string | undefined, w: number) => (path ? imageUrl(path, w) : "");
-export const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+export const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(n);
 
 /** Build an element; text is always set as text, since some of it is written by strangers. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string | false | null | undefined)[]) {
