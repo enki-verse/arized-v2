@@ -177,7 +177,7 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
         s.connect(g); g.connect(out); s.start(t); s.stop(t + long + 0.05); s.onended = () => g.disconnect();
       }));
     },
-    start() { if (!o.on()) return; if (!ac) build(); if (ac!.state === "suspended") ac!.resume(); },
+    start() { if (!o.on()) return; if (!ac) build(); if (ac!.state !== "running") ac!.resume().catch(() => {}); }, // an iPhone also has "interrupted", after a call or another app
     update,
     /** For checks: how loud it is now, between 0 and 1. */
     async measure(e: Ears, moved: number) { // renders nothing: listens to the mix for a moment

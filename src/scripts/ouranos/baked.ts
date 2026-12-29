@@ -144,7 +144,7 @@ export async function loadLight(name: string) {
 
 /** Swap each area's code-built pieces for the baked ones. */
 export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: string) {
-  const all = bakeable(scene);
+  const all = bakeable(scene), here = AREAS.filter((area) => all.some((a) => a.area === area)); if (!here.length) return; // a phone on the second land has none of the first
   const strips = await loadLight("columns");
   strips.wrapS = THREE.RepeatWrapping; strips.generateMipmaps = false; strips.minFilter = THREE.LinearFilter;
   const columns = all.filter((a) => a.m.userData.column), rows = new Map<string, number[]>();
@@ -166,7 +166,7 @@ export async function applyBake(scene: THREE.Scene, small: boolean, chapelRoom: 
     scene.add(slim); shadowOnly.push(slim);
     for (const i of list) columns[i].m.removeFromParent();
   }
-  await Promise.all(AREAS.map((area) => swapArea(scene, all, area, small, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE)));
+  await Promise.all(here.map((area) => swapArea(scene, all, area, small, area === "outer" ? chapelRoom : area.startsWith("hall") ? "true" : undefined, area.startsWith("hall") ? HALL_EYE : CHAPEL_EYE)));
 }
 /** Lit by lanterns, not the sky: the evening leaves them as they are. */
 const STEADY = new Set(["caverns"]);

@@ -2529,10 +2529,12 @@ export function start(data: Shown<Work>) {
   islandUp.then(async () => {
     if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
     if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
+    if (farSide && !shotMode) await Promise.race([belowUp, new Promise((r) => setTimeout(r, 45000))]); // on a phone every building is there before anyone walks, or walls would seem to be missing
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
     enter.disabled = false; enter.textContent = saved && !newHere ? "Return to Ouranos" : "Enter Ouranos";
-    if (crossed) enter.click(); // over a bridge, or by the map: straight on
+    // over a bridge, or by the map: straight on, but a phone gives no sound until the page has been touched, and this is a new page
+    if (crossed) { if (touch && settings.sound && !navigator.userActivation?.hasBeenActive) enter.textContent = crossed === "far" ? "Step onto the second island" : "Step onto the first island"; else enter.click(); }
   });
   const treesFine = Promise.all([treesReady, ready]).then(([refine]) => (lean ? undefined : refine())); // a phone gets the finest leaves once it has shown that it can take them
 
@@ -2582,8 +2584,10 @@ export function start(data: Shown<Work>) {
 
   {
     const first: Promise<unknown>[] = [treesReady, baked, cloudsReady, ...texWaits];
-    let done = 0;
-    for (const p of first) p.catch(() => {}).then(() => { done++; const up = done / first.length; document.getElementById("intro")!.style.setProperty("--up", up.toFixed(3)); dawn.setAttribute("aria-valuenow", String(Math.round(up * 100))); if (done === first.length) begin(); });
+    let done = 0, risen = 0;
+    const rise = (up: number) => { risen = Math.max(risen, up); document.getElementById("intro")!.style.setProperty("--up", risen.toFixed(3)); dawn.setAttribute("aria-valuenow", String(Math.round(risen * 100))); };
+    if (farSide) queueMicrotask(() => [farUp, placesUp, belowUp].forEach((p, i) => p.then(() => rise([0.75, 0.9, 1][i])))); // over there the buildings are still to come
+    for (const p of first) p.catch(() => {}).then(() => { done++; rise((done / first.length) * (farSide ? 0.5 : 1)); if (done === first.length) begin(); });
   }
 
   /* light from the sky itself: the cloud cocoon becomes an environment map */
@@ -2611,7 +2615,7 @@ export function start(data: Shown<Work>) {
   const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
-  const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(600); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
+  const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(started ? 600 : 250); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (crossing) return; gauge?.note(`then the graphics chip gave up${lean ? ", and the page reloaded itself" : ""}`); savePos(); if (!lean) return; isTight(true); if (mayRetry()) location.reload(); else { renderer.setAnimationLoop(null); const w = (started ? near.face?.userData.work : undefined) as Work | undefined, a = document.querySelector<HTMLAnchorElement>("#nowebgl a")!; if (w) { a.href = `/artworks/${w.id}`; a.textContent = `See “${w.title}” there`; } document.getElementById("nowebgl")!.classList.add("show"); } }); // a phone has given up its own copies of the shapes and pictures, so they cannot be drawn again: also before anyone has entered, or the screen would stay dark
   const reshow = (px: number) => { renderer.setPixelRatio(sharpest * px); composer?.setPixelRatio(sharpest * px); };
   if (fancy) {
@@ -2984,7 +2988,7 @@ export function start(data: Shown<Work>) {
     const kit: Kit = tools = {
       scene, fancy, sun: SUN_DIR, segs, circs, gates, mats: { marble, stone, gold, whitewash, wall: wallMat, rock: rockMat }, dice: mulberry32, nm, surface: surfaceDetail, scan: scanTex, picture: canvasTex,
       shadowed, pierced, arched, wallWith, mason: makeMason, paving: pavingMeshes, homeGround: groundH, around, reshade: () => { renderer.shadowMap.needsUpdate = true; },
-      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, alone, boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
+      grass: (field) => spread(sowGrass(scene, ...sown, field)), flowers: (n, meadow) => makeFlowers(scene, n, meadow), grow: growTrees, blossom: async (ms) => { await growViolet(ms); renderer.shadowMap.needsUpdate = true; }, willow: async (ms) => { await growWillow(ms); renderer.shadowMap.needsUpdate = true; }, cedar: async (ms) => { await growCedar(ms); renderer.shadowMap.needsUpdate = true; }, sway: swayMaterial, calm: () => settings.calm, rest, alone, pictures: () => Promise.race([Promise.all(texWaits), new Promise((r) => setTimeout(r, 8000))]), boulders: (ms, cs) => setBoulders(scene, ms, cs, FAR_GROUND), planted: PLANTED,
     };
     if (home) { const l = LOOKOUTS[0], x = l.x + 1.3, z = l.z + 3.55; letterbox = makeLetterbox(kit, { x, z, turn: Math.atan2(l.x - x, l.z - z) }); deeds.push({ kind: "deed", say: "Write a letter to Ari", act() { halt(); post.open(); }, x, z, y: letterbox.y, near: 1.8 }); }
     if (home) mirror = makeMirrorOfLight(kit, new THREE.Vector3(CHAPEL.x + 3.15 - 0.012, CHAPEL.h + 1.94, CHAPEL.z), -Math.PI / 2, CHAPEL.h + 0.3);
@@ -3009,7 +3013,7 @@ export function start(data: Shown<Work>) {
   })().finally(() => { settleDown(4000); settleDown(15000); }).catch((e) => console.error("Ouranos: the second land is missing", e));
   /* the other pages of the website as places, once everybody is well inside: they are small, and can wait */
   const placesUp = farUp.then(async () => {
-    if (!far) return; if (!shotMode) await rest(1200); const { makePlaces } = await import("./ouranos/places");
+    if (!far) return; if (!shotMode) await rest(started ? 1200 : 150); const { makePlaces } = await import("./ouranos/places");
     made = await makePlaces(scene, tools, JSON.parse(document.getElementById("places")!.textContent!), { sit(s) { stroll = null; seat = s; turnTo = s.look + Math.PI; }, seated: () => !!seat, mix() { halt(); mix.open(); }, play(what) { sound.play(what); sound.click(); } }, { baked: !params.has("raw") });
     nav.add(made.walks);
     mirror?.look(fancy ? 256 : 96); settleDown(2500);
@@ -3017,7 +3021,7 @@ export function start(data: Shown<Work>) {
   /* round four, under and behind: the caverns, the glasshouse and the courtyard. A phone builds each only on the way there */
   const belowUp = placesUp.then(async () => {
     if (!far) return; const { makeBelow } = await import("./ouranos/below");
-    below = makeBelow(scene, tools, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500) });
+    below = makeBelow(scene, tools, { baked: !params.has("raw"), whole: shotMode && !params.has("asneeded"), settled: () => settleDown(2500), from: pos });
     hud.add(below.places); await below.ready;
   }).catch((e) => console.error("Ouranos: round four is missing", e));
   void Promise.all([placesUp, belowUp]).finally(() => { scene.onBeforeRender = () => {}; });
@@ -3209,7 +3213,7 @@ export function start(data: Shown<Work>) {
   };
   addEventListener("resize", resize);
 
-  for (const kind of ["pointerup", "keydown", "click"]) addEventListener(kind, () => started && sound.start());
+  for (const kind of ["pointerup", "touchend", "keydown", "click"]) addEventListener(kind, () => { if (started || crossed) sound.start(); }); // also a tap while the other island loads
   /** What can be heard from where the visitor is. */
   const ears = (): Ears => {
     const { x, z } = camera.position, d = Math.hypot(x, z), away = far && (edge(x, z) < 0 || far.edge(x, z) > 0) ? far : null, lz = Math.abs(x) - HALL_X, s = THREE.MathUtils.smoothstep;

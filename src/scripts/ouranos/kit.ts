@@ -45,6 +45,8 @@ export type Kit = {
   calm: () => boolean;
   /** Wait for a frame between two large pieces of work; on a phone, long enough to let go of what is held twice. */
   rest: (ms?: number) => Promise<void>;
+  /** The pictures on every surface asked for so far have come, or have had a fair time to: until then those surfaces show black. */
+  pictures: () => Promise<unknown>;
   /** Do a large piece of work: at once on a computer; on a phone after any other that was begun, so that it never holds the makings of two. A job never waits for another inside it. */
   alone: <T>(job: () => Promise<T>) => Promise<T>;
   /** Scanned boulders at these places. */
