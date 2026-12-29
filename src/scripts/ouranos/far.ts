@@ -16,6 +16,7 @@ import { BRIDGES, bridgeEdge, LIBRARY, LINKS, type P2, underBridge } from "./bri
 import { makeChains } from "./chains";
 import { makeFarGround } from "./far-ground";
 import { CLEARINGS, COUNTRIES, country, type Country, curve, farEdge, farFloor, farGround, FORECOURT, GLADE, gold, GREAT, HOUSE, inHouse, JETTY, jettyAt, land, MID, octagon, offDirt, offOldPath, offPath, offStone, onJetty, PATHS, POND, shore, sunk, WILLOW } from "./far-map";
+import { makeFarHouse } from "./far-house";
 import { makeHouse } from "./house";
 import { EYE, fromWing, offWing, WING } from "./house-map";
 import type { HouseRoom } from "./house-room";
@@ -49,7 +50,7 @@ const byWater = (fine: number) => (u: number, v: number) => {
   return Math.abs(x + 68) < 14 && Math.abs(z + 158) < 24 ? fine + 0.6 * Math.max(0, Math.min(...PONDS.map((_, i) => pondEdge(i, x, z))) - 0.8) : 9;
 };
 
-/** For a phone on the first land: the second as bare ground and cliffs across the gap, and the bridges over to it, so that a phone never holds both. */
+/** For a phone on the first land: the second as bare ground and cliffs across the gap, the outline of the house on its hill, and the bridges over to it, so that a phone never holds both. */
 export async function makeFarView(kit: Kit) {
   const { scene, mats } = kit, all = new THREE.Group(), local = new THREE.Group();
   local.position.set(MID.x, 0, MID.z); scene.add(all, local);
@@ -64,7 +65,7 @@ export async function makeFarView(kit: Kit) {
     if (offPath(x, z) < r) continue;
     const m = new THREE.Mesh(tower(h, r, 300 + i, 0.4), mats.rock); m.position.set(x, farGround(x, z) - 1.2, z); m.castShadow = true; all.add(m);
   }
-  await nextFrame();
+  all.add(makeFarHouse(kit)); await nextFrame();
   const hung = await makeRopeBridges({ a: kit.homeGround, b: farGround }, kit); all.add(hung.group); // the chains under the land wait for the land itself
   void loadLight(FAR_GROUND.name + "-s").then((t) => { FAR_GROUND.light.value = t; }).catch(() => {});
   return { update(t: number, cam: THREE.Vector3) { hung.update(t, cam, kit.calm()); } };

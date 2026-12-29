@@ -58,9 +58,9 @@ p { margin: 0 0 1.1em; }
   position: fixed; top: 0; left: calc(-1 * var(--nav-w)); width: var(--nav-w); height: 100vh;
   background: #fff; border-right: 1px solid #e8e8e8; box-shadow: var(--shadow-lg);
   z-index: 1000; display: flex; flex-direction: column; padding: 32px 0 24px;
-  overflow-y: auto; transition: left 0.3s ease;
+  overflow-y: auto; visibility: hidden; transition: left 0.3s ease, visibility 0s 0.3s; /* hidden while shut, so that Tab passes it by */
 }
-.navigation.active { left: 0; }
+.navigation.active { left: 0; visibility: visible; transition: left 0.3s ease; }
 .nav-logo { display: flex; flex-direction: column; align-items: center; padding: 0 0 28px; margin: 0 24px 20px; border-bottom: 1px solid var(--line-2); }
 .nav-logo img { width: 48px; height: 48px; filter: invert(1); border-radius: 8px; margin-bottom: 14px; transition: transform 0.2s ease; }
 .nav-logo a:hover img { transform: scale(1.06); }
@@ -101,7 +101,7 @@ p { margin: 0 0 1.1em; }
 
 /* Desktop: sidebar always visible (except on the splash page) */
 @media (min-width: 1000px) {
-  body:not(.splash) .navigation { left: 0; box-shadow: none; }
+  body:not(.splash) .navigation { left: 0; visibility: visible; box-shadow: none; }
   body:not(.splash) .menu-toggle, body:not(.splash) .nav-overlay { display: none; }
   body:not(.splash):not(.viewer) .page-shell { margin-left: var(--nav-w); }
 }

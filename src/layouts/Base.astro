@@ -151,6 +151,8 @@ const on = (href: string) => path === href || path.startsWith(href + "/");
         overlay.classList.toggle("show", open);
         toggle?.classList.toggle("open", open);
         toggle?.setAttribute("aria-expanded", String(open));
+        if (open) nav.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+        else if (nav.contains(document.activeElement) || document.activeElement === document.body) toggle?.focus({ preventScroll: true });
       };
       toggle?.addEventListener("click", () => setOpen(!nav.classList.contains("active")));
       overlay.addEventListener("click", () => setOpen(false));

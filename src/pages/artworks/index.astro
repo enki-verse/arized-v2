@@ -36,6 +36,7 @@ const counts = {
   <SelectionTray />
 
   <script>
+    import { cameFrom, keepWalk, workIn } from "../../scripts/walk";
     const grid = document.getElementById("grid")!;
     const cards = Array.from(grid.querySelectorAll<HTMLAnchorElement>(".art-card"));
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".toolbar button[data-status]"));
@@ -47,7 +48,7 @@ const counts = {
     const params = new URLSearchParams(location.search);
     let st = params.get("status") || "all";
     let scale = params.get("view") === "scale";
-    ex.value = params.get("exhibition") || "";
+    ex.value = params.get("exhibition") || ""; q.value = params.get("q") || "";
 
     // Scale view: every painting drawn at the same pixels-per-centimetre,
     // so a 230 cm canvas stands next to a 25 cm one at true relative size.
@@ -83,8 +84,10 @@ const counts = {
       const p = new URLSearchParams();
       if (st !== "all") p.set("status", st);
       if (ex.value) p.set("exhibition", ex.value);
+      if (q.value.trim()) p.set("q", q.value.trim());
       if (scale) p.set("view", "scale");
       history.replaceState(null, "", p.size ? `?${p}` : location.pathname);
+      keepWalk({ search: p.size ? `?${p}` : "", works: p.size ? cards.filter((c) => !c.hidden).map((c) => ({ id: workIn(c.pathname)!, title: c.querySelector("img")!.alt })) : [] });
     }
     buttons.forEach((b) => b.addEventListener("click", () => { st = b.dataset.status || "all"; apply(); }));
     scaleBtn.addEventListener("click", () => { scale = !scale; apply(); });
@@ -92,5 +95,8 @@ const counts = {
     q.addEventListener("input", apply);
     addEventListener("resize", () => { if (scale) sizeCards(); });
     apply();
+    // Closed a painting: back at its place on the wall.
+    const seen = cameFrom();
+    if (seen) { const c = cards.find((c) => !c.hidden && workIn(c.pathname) === seen); c?.scrollIntoView({ block: "center" }); c?.focus({ preventScroll: true }); }
   </script>
 </Base>

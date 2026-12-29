@@ -14,9 +14,9 @@ export function lastPage(): "cut short" | "closed" { const was = read(tab, OPEN)
 export function isTight(cut: boolean) { if (cut) write(kept, TIGHT, String(Date.now())); return Date.now() - Number(read(kept, TIGHT) ?? 0) < DAYS; }
 export function savedSpot(): Spot | null { try { return JSON.parse(read(tab, SPOT) ?? "null"); } catch { return null; } }
 export const saveSpot = (s: Spot) => write(tab, SPOT, JSON.stringify(s));
-/** The graphics chip was lost while the gallery was loading: is it worth loading afresh? Twice in a row, and then no more, or a phone that cannot manage would go round for ever. */
+/** The graphics chip was lost: is it worth loading afresh? Twice in a row, and then no more, or a phone that cannot manage would go round for ever. */
 export function mayRetry() { const n = Number(read(tab, TRIES) ?? 0); write(tab, TRIES, n < 2 ? String(n + 1) : null); return n < 2; }
-/** The gallery is ready: the next trouble starts counting from nothing. */
+/** A visitor has been walking for a minute without trouble: the next trouble starts counting from nothing. */
 export const settled = () => write(tab, TRIES, null);
 /** Say that a visitor is walking about, until the page is left in the ordinary way or goes out of sight. */
 export function watch() {

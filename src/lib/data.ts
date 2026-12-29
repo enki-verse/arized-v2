@@ -19,7 +19,8 @@ export const published = desk?.published ?? 0, hangNow = desk?.hang ?? null;
 /** The catalogue before anything from the desk is laid over it. */
 export { original };
 const now = lay(original, desk?.edits ?? noEdits());
-export const { works: artworks, sale } = now;
+/** A description without a single letter, such as a full stop typed to get past a form, counts as none. */
+export const artworks = now.works.map((w) => (w.description && !/\p{L}/u.test(w.description) ? { ...w, description: "" } : w)), sale = now.sale;
 export const exhibitions = now.shows.slice().sort((a, b) => (b.year || 0) - (a.year || 0));
 
 const byId = new Map(artworks.map((a) => [a.id, a]));
