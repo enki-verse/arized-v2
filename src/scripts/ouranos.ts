@@ -23,6 +23,7 @@ import { ARCH, MAZE, OUTSIDE, PAVILION, POND_STEPS, PONDS, STATUE, TELESCOPE } f
 import { makeHud, loadSettings, MAP, type Place } from "./ouranos/hud";
 import { makeAsk } from "./ouranos/ask";
 import { makeSound, type Ears } from "./ouranos/sound";
+import { borrowed, page, shell } from "./ouranos/outer";
 import { makeCount } from "./ouranos/count";
 import { makeLife } from "./ouranos/life";
 import { makeOpening } from "./ouranos/opening";
@@ -41,7 +42,7 @@ import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
-import { forgetAll, letGo, lightShadow, makeWalls, slim, watchUploads, type Hung } from "./ouranos/lean";
+import { forgetAll, letGo, lightShadow, makeWalls, slim, spent, watchUploads, type Hung } from "./ouranos/lean";
 import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, mayRetry, settled, savedSpot, saveSpot, watch } from "./ouranos/page-life";
@@ -2429,7 +2430,7 @@ export function start(data: Shown<Work>) {
   const crossed = (() => { try { const v = sessionStorage.getItem(CROSSING); sessionStorage.removeItem(CROSSING); return v; } catch { return null; } })();
   const sideAsked = params.get("side") ?? (params.has("onlyhome") ? "home" : null), oneSide = (lean && !shotMode) || !!sideAsked;
   // sent to a painting, by a link or back from its page: begin on the land where it hangs
-  const sentTo = [history.state?.work, decodeURIComponent(location.hash.slice(1))].filter(Boolean), isSent = (w?: Work | null) => !!w && sentTo.includes(w.id);
+  const sentTo = [page.history.state?.work, decodeURIComponent(page.location.hash.slice(1))].filter(Boolean), isSent = (w?: Work | null) => !!w && sentTo.includes(w.id);
   const sentFar = [...data.library.flatMap((l) => l?.set ?? []), ...data.house, ...data.open].some(isSent);
   const sentHome = !sentFar && [...data.rotunda, data.chapel, ...data.halls.flatMap((h) => [...h.ahead, ...h.behind, ...h.walls.flatMap((l) => l.set)])].some(isSent);
   const newHere = !savedSpot();
@@ -2528,7 +2529,7 @@ export function start(data: Shown<Work>) {
   setTimeout(() => begin(), 12000); // on a slow connection, do not keep anyone waiting longer than this
   islandUp.then(async () => {
     if (saved && edge(saved.x, saved.z) < 0) { await farUp; if (far && far.edge(saved.x, saved.z) > 0) pos.y = walkH(pos.x, pos.z) + EYE; else pos.set(0, groundH(0, 56) + EYE, 56); } // last seen on a bridge or beyond: that must be there first
-    if (order.some((o) => !standing(o) && [history.state?.work, decodeURIComponent(location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
+    if (order.some((o) => !standing(o) && [page.history.state?.work, decodeURIComponent(page.location.hash.slice(1))].includes((o.f.userData.work as Work).id))) await farUp; // sent to a painting that hangs beyond
     if (farSide && !shotMode) await Promise.race([belowUp, new Promise((r) => setTimeout(r, 45000))]); // on a phone every building is there before anyone walks, or walls would seem to be missing
     // everything has been drawn once and the second copies are gone: only now is it safe to walk
     if (lean) { for (let i = 0; i < 3; i++) await nextFrame(); await rest(250); }
@@ -2812,7 +2813,12 @@ export function start(data: Shown<Work>) {
     const u = new URL(location.href);
     if (u.searchParams.has("side") || u.searchParams.has("onlyhome")) { u.searchParams.delete("onlyhome"); u.searchParams.set("side", home ? "far" : "home"); }
     // give the graphics chip back before the page goes, so that the next one starts with all of it
-    setTimeout(() => { try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch { /* going anyway */ } location.replace(u.href); }, 120);
+    setTimeout(() => { try { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); } catch { /* going anyway */ }
+      if (!shell) { location.replace(u.href); return; }
+      // the page around us stays, and the sound with it: hand back what is held here now, rather than when the phone next sweeps up
+      const held = new Set<ArrayBufferLike>(); scene.traverse((o) => { const m = o as THREE.InstancedMesh; for (const a of [...Object.values(m.geometry?.attributes ?? {}), m.geometry?.index, m.instanceMatrix, m.instanceColor]) { const b = ((a as THREE.InterleavedBufferAttribute | undefined)?.data ?? a as THREE.BufferAttribute | undefined)?.array?.buffer; if (b) held.add(b); } });
+      spent(...held); shell.cross(home ? "far" : "home", u.search);
+    }, 120);
   }
   /** At the foot of a bridge, on the land the visitor is on, the crossing begins. */
   const atCrossing = () => {
@@ -2861,7 +2867,7 @@ export function start(data: Shown<Work>) {
   const byId = (id?: string) => faces.find((f) => (f.userData.work as Work).id === id)?.userData.work as Work | undefined;
   document.getElementById("back")!.addEventListener("click", () => near.close());
   addEventListener("popstate", () => {
-    const w = byId(history.state?.work);
+    const w = byId(page.history.state?.work);
     if (!w) near.close(false);
     else if (started) { const f = faceOf(w)!; if (near.on) near.go(f, false); else near.open(f, false); }
   });
@@ -2972,7 +2978,7 @@ export function start(data: Shown<Work>) {
   const found = new Set<string>(); try { (localStorage.getItem("ouranos-found") ?? "").split(" ").filter(Boolean).forEach((k) => found.add(k)); } catch { /* private window */ }
   const reader = makeReader({ onOpen() { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); }, onClose: () => lock(), calm: () => settings.calm, rustle: () => sound.paper(), found(idea) { if (found.has(idea)) return; found.add(idea); far?.shine(idea); try { localStorage.setItem("ouranos-found", [...found].join(" ")); } catch { /* private window */ } } });
   const busy = () => hud.shown || reader.shown || post.shown || join.shown || mix.shown || !!spy?.on;
-  const sound = makeSound({ on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] });
+  const ourSound = { on: () => settings.sound, hush: () => speaking, fountains: [{ x: 0, z: HALL_Z, gain: 0.5 }, { x: 0, z: 0, gain: 0.1 }] }, sound = shell ? borrowed(shell.sound, ourSound) : makeSound(ourSound);
   const halt = () => { document.exitPointerLock?.(); keys.clear(); input.fwd = input.side = 0; stroll = null; showLabel(null); };
   let made: Places | null = null, seat: Seat | null = null, below: Below | null = null;
   const post = makePost({ onClose: () => lock(), onSent() { letterbox?.posted(); sound.paper(); } }), join = makeJoin({ onClose: () => lock(), onSent: () => sound.paper() }), mix = makeMix({ onClose: () => lock(), stirred: (dabs) => made?.stirred(dabs), dab: () => sound.click() });
@@ -3078,14 +3084,14 @@ export function start(data: Shown<Work>) {
   enter.addEventListener("click", () => {
     started = true;
     // zoomed in by a stray double tap on the entry screen: back to the whole screen before walking
-    if ((visualViewport?.scale ?? 1) > 1.01) { const v = document.querySelector<HTMLMetaElement>('meta[name="viewport"]'); if (v) { const was = v.content; v.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"; setTimeout(() => { v.content = was; }, 300); } }
+    if ((page.visualViewport?.scale ?? 1) > 1.01) { const v = page.document.querySelector<HTMLMetaElement>('meta[name="viewport"]'); if (v) { const was = v.content; v.content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1"; setTimeout(() => { v.content = was; }, 300); } }
     intro.classList.add("hidden");
     document.body.classList.add("inside");
     count.visit(touch);
     setTimeout(() => opening?.begin(), 600);
-    const back = byId(history.state?.work); // coming back from a painting's page: carry on looking at it
-    const sent = byId(decodeURIComponent(location.hash.slice(1))); // or following a link to a painting: start in front of it
-    if (sent && !back) history.replaceState(null, "", location.pathname + location.search);
+    const back = byId(page.history.state?.work); // coming back from a painting's page: carry on looking at it
+    const sent = byId(decodeURIComponent(page.location.hash.slice(1))); // or following a link to a painting: start in front of it
+    if (sent && !back) page.history.replaceState(null, "", page.location.pathname + page.location.search);
     const w = back ?? sent;
     if (w) {
       const f = faceOf(w)!, q = f.getWorldQuaternion(new THREE.Quaternion()), p = new THREE.Vector3(0, 0, 3.2).applyQuaternion(q).add(f.getWorldPosition(new THREE.Vector3())), [x, z] = nav.stand(p.x, p.z);

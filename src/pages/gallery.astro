@@ -415,13 +415,17 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
     <div class="nowebgl" id="nowebgl"><div><h1 style="font:400 2rem 'Playfair Display',serif">Ouranos needs WebGL</h1><p style="margin:12px 0 24px;color:#ccc">Your browser can't show the 3D gallery. The classic gallery has every painting.</p><a class="btn-gold" href="/artworks">Classic gallery</a></div></div>
 
     <script type="application/json" id="slides" set:html={JSON.stringify(slides).replace(/</g, "\\u003c")}></script>
-    <script>import "../scripts/ouranos/waiting";</script>
     <script type="application/json" id="places" set:html={JSON.stringify(places).replace(/</g, "\\u003c")}></script>
     <script type="application/json" id="works" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
     <script>
-      import { start } from "../scripts/ouranos";
-      import { chosen } from "../scripts/ouranos/chosen";
-      chosen<Parameters<typeof start>[0]["chapel"] & {}>().then(start);
+      import { outside, shell } from "../scripts/ouranos/outer";
+      // on a phone this page only keeps the sound and holds the world in a page within, which can be loaded afresh in silence (outer.ts)
+      if (outside()) void import("../scripts/ouranos/shell").then((s) => s.run());
+      else {
+        if (shell) { const top = document.createElement("base"); top.target = "_top"; document.head.append(top); shell.here(); } // links lead the whole page away
+        void import("../scripts/ouranos/waiting");
+        void Promise.all([import("../scripts/ouranos"), import("../scripts/ouranos/chosen")]).then(([{ start }, { chosen }]) => chosen<Parameters<typeof start>[0]["chapel"] & {}>().then(start));
+      }
     </script>
   </body>
 </html>
