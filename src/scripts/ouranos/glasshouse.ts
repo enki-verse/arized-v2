@@ -109,7 +109,7 @@ export function makeGlasshouse(to: THREE.Object3D, kit: Kit, eager = false) {
     group: all, loose, ready,
     update(t: number, dt: number, cam: THREE.Vector3) {
       const d = Math.hypot(cam.x - G.x, cam.z - G.z); tick.value = t; near.value = 1 - THREE.MathUtils.smoothstep(d, 10, 22); steam.visible = near.value > 0;
-      if (d < 20) fetchJungle(); else if (d > 34 && jungle && !eager) { jungle.wipe(); jungle = null; }
+      if (d < 32) fetchJungle(); else if (d > 46 && jungle && !eager) { jungle.wipe(); jungle = null; }
       open += ((jungle ? 1 : 0) - open) * Math.min(1, dt * 1.5); for (const { leaf, s } of doors) leaf.rotation.y = s * 1.9 * open;
       if (d > 26 || !jungle) return; loose.worldToLocal(eye.copy(cam)); jungle.update(dt, eye);
     },

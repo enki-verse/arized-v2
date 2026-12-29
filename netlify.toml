@@ -57,6 +57,11 @@
   from = "/about.html"
   to = "/about"
   status = 301
+# The Solar Wind was listed twice: once as it was in 2018, and once as repainted in 2026. It is one painting.
+[[redirects]]
+  from = "/artworks/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-"
+  to = "/artworks/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future/"
+  status = 301
 [[redirects]]
   from = "/artist.html"
   to = "/artist"

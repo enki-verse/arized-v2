@@ -14,7 +14,7 @@ await page(); await p.goto(url); await enter();
 await p.waitForFunction(() => [...document.querySelectorAll("#mapArt .place")].some((e) => /Vatel/.test(e.textContent)), null, { timeout: 240000 }); check("the second land is up", true);
 await p.waitForTimeout(6000); // by now the phone has let go of its second copies
 await p.locator("#mapBtn").dispatchEvent("click"); await p.locator("#mapArt .place", { hasText: "Vatel" }).dispatchEvent("click");
-await p.waitForTimeout(1000); await p.waitForFunction(() => document.body.classList.contains("inside"), null, { timeout: 240000 }); await p.waitForTimeout(3000); // the library is on the other island, so the page loads afresh there
+await p.waitForTimeout(1000); await p.waitForFunction(() => !document.getElementById("enter").disabled, null, { timeout: 240000 }); check("untouched since the crossing, it asks for a tap, which a phone needs for sound", /step onto/i.test(await p.locator("#enter").innerText())); await enter(); await p.waitForTimeout(3000); // the library is on the other island, so the page loads afresh there
 const at = await spot(); check("at the library, and the place is kept", at && Math.hypot(at.x - 80, at.z + 173.5) < 3, JSON.stringify(at));
 await p.evaluate(() => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: 80, z: -191.5, yaw: 0, pitch: 0 }))); // then in at the door, by way of a page that ends without a goodbye
 const cdp = await c.newCDPSession(p), left = await p.evaluate(() => sessionStorage.getItem("ouranos-open")); check("a visitor is known to be walking", left === "walking");

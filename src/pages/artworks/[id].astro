@@ -92,6 +92,19 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
   <script>
     import { makeVoice } from "../../scripts/voice";
     import { onPicked, wirePicks } from "../../scripts/selection";
+    import { walkHere, workIn } from "../../scripts/walk";
+
+    // Someone who chose, say, only the available paintings keeps walking among those, and Close leads back to them.
+    const walk = walkHere();
+    if (walk) {
+      (document.getElementById("lbClose") as HTMLAnchorElement).href = `/artworks${walk.search}`;
+      const at = walk.works.findIndex((w) => w.id === workIn(location.pathname));
+      for (const [side, name, w] of [["prev", "Previous", walk.works[at - 1]], ["next", "Next", walk.works[at + 1]]] as const) {
+        const a = document.createElement(w ? "a" : "span"); a.className = `lightbox-navigation nav-btn-${side}`;
+        if (w) { a.id = `${side}Btn`; (a as HTMLAnchorElement).href = `/artworks/${w.id}`; a.setAttribute("aria-label", `${name}: ${w.title}`); } else { a.classList.add("disabled"); a.setAttribute("aria-hidden", "true"); }
+        document.querySelector(`.nav-btn-${side}`)!.replaceWith(a);
+      }
+    }
     wirePicks();
     onPicked((list) => { const a = document.getElementById("seePicked")!; a.hidden = !list.length; a.textContent = `View selection (${list.length})`; });
 

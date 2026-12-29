@@ -226,7 +226,15 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .settings input[type="range"] { width: 100px; accent-color: var(--gold); }
       .settings input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--gold); }
       .settings select { font: inherit; padding: 6px; }
-      @media (max-width: 520px) { .place { font-size: 0.68rem; padding: 8px 9px; } }
+      /* small maps: the names shrink with the picture, so that they stay clear of each other */
+      @media (max-width: 520px), (max-height: 560px) { .map-art { container-type: inline-size; } .place { font-size: clamp(8.5px, 3cqw, 12px); padding: 2.2cqw 2.4cqw; } }
+      /* a phone held sideways: the settings beside the map rather than under it */
+      @media (max-height: 560px) and (orientation: landscape) {
+        .map { padding: 10px; }
+        .map-card { display: flex; width: auto; max-width: 100%; }
+        .map-art { flex: none; width: min(calc(100dvh - 20px), 62vw); align-self: flex-start; border-radius: 14px 0 0 14px; }
+        .map-side { flex: 0 1 270px; min-width: 0; max-height: calc(100dvh - 20px); overflow-y: auto; padding-top: 48px; }
+      }
       .book-call { position: fixed; left: 50%; bottom: max(34px, env(safe-area-inset-bottom)); transform: translate(-50%, 14px); z-index: 8; max-width: calc(100vw - 32px); padding: 14px 22px; border: 0; border-radius: 999px; background: #fffaf0; color: #2c1810; font: 400 1.02rem "Playfair Display", Georgia, serif; box-shadow: 0 8px 28px rgba(0,0,0,0.35); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility .25s; }
       .book-call.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
       .book-call kbd { font: 500 0.72rem "Space Grotesk", sans-serif; margin-left: 8px; padding: 3px 8px; border: 1px solid #cdbb99; border-radius: 5px; }
@@ -308,14 +316,14 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       <div class="map-card">
         <button class="map-close" id="mapClose" type="button" aria-label="Close the map">×</button>
         <div class="map-art" id="mapArt"><img src="/map/ouranos.webp" alt="" width="1000" height="1000" loading="lazy" /><span class="you" id="mapYou" aria-label="You are here"></span></div>
-        <p class="map-found"><span id="mapFound"></span><button type="button" id="mapAll">Show everything</button></p>
+        <div class="map-side"><p class="map-found"><span id="mapFound"></span><button type="button" id="mapAll">Show everything</button></p>
         <div class="settings">
           <label><input type="checkbox" id="setSound" /> Sound</label>
           <label><input type="checkbox" id="setEvening" /> Evening</label>
           <label><input type="checkbox" id="setCalm" /> Less movement</label>
           <label>Look speed <input type="range" id="setSpeed" min="0.4" max="2" step="0.1" /></label>
           <label>Picture <select id="setQuality"><option value="auto">Fits this device</option><option value="light">Faster</option><option value="best">Finest</option></select></label>
-        </div>
+        </div></div>
       </div>
     </div>
 

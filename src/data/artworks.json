@@ -1948,35 +1948,6 @@
       "dateAdded": "2025-07-28T05:23:06.740Z"
     },
     {
-      "id": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-",
-      "title": "The Solar Wind Is The Voice Of Eros Calling Us Towards The Future",
-      "year": 2018,
-      "medium": "Oil on canvas",
-      "dimensions": "40 x 51 cm",
-      "price": 0,
-      "category": "paintings",
-      "subjects": [
-        "infinite being, life world"
-      ],
-      "exhibitions": [
-        "Life world"
-      ],
-      "available": true,
-      "featured": false,
-      "forSale": true,
-      "images": {
-        "thumbnail": "images/artworks/thumbnails/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg",
-        "medium": "images/artworks/medium/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg",
-        "large": "images/artworks/large/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-.jpg"
-      },
-      "description": "",
-      "dateAdded": "2025-07-28T05:23:20.431Z",
-      "excludeFromSale": false,
-      "inAuction": false,
-      "startingBid": 0,
-      "auctionId": "the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-"
-    },
-    {
       "id": "thoughts-blinding-on-mountain-plane-robes-of-felt-andfat-",
       "title": "Thoughts Blinding On Mountain Plane. Robes Of Felt andFat ",
       "year": 2018,
@@ -6580,10 +6551,9 @@
       "dimensions": "40 x 51 cm",
       "price": 700,
       "category": "paintings",
-      "subjects": [
-        "."
-      ],
+      "subjects": [],
       "exhibitions": [
+        "Life world",
         "Imagined Worlds"
       ],
       "available": true,
@@ -6595,7 +6565,7 @@
         "medium": "images/artworks/medium/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future.jpg",
         "large": "images/artworks/large/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future.jpg"
       },
-      "description": ".",
+      "description": "",
       "dateAdded": "2026-09-02T09:43:05.127Z",
       "inAuction": true,
       "startingBid": 100,
