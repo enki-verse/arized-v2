@@ -1,6 +1,6 @@
 // Round four and five: the caverns, the glasshouse and the courtyard reached on foot with real collisions, a step before each of their
 // seventeen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
-// each place only as somebody comes near and lets it go again.
+// the caverns only as somebody comes near, and keeps the two that stand in the open.
 //   node --import tsx tools/below.mjs        (MOBILE=1 for the phone)
 import { chromium } from "playwright-core";
 import { OUTSIDE } from "../src/scripts/ouranos/garden-map.ts";
@@ -46,11 +46,13 @@ const live = mobile ? { bad: [] } : await p.evaluate(async () => {
 });
 const phone = !mobile ? { bad: [] } : await p.evaluate(async () => {
   const o = window.__ouranos, bad = [], go = (n, dt = 0.05) => { for (let i = 0; i < n; i++) o.tick(dt, false); }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), built = () => ["caverns", "glasshouse", "courtyard"].filter((n) => o.below.built(n));
-  o.stand(0, 20, 0); go(4); await wait(2000); go(4); const home = built(); if (home.length) bad.push(`built far away: ${home}`);
+  o.stand(0, 20, 0); go(4); await wait(2000); go(4); const home = built(), open = "glasshouse,courtyard"; if (`${home}` !== open) bad.push(`from far away only the two in the open should stand, but: ${home}`); // what can be seen across the meadow is always there; the caverns are not
   const before = o.weigh ? (await o.weigh()) : null;
   o.stand(104, -150, 1.57); for (let i = 0; i < 60 && !o.below.built("glasshouse"); i++) { go(2); await wait(500); } const near = built(); if (!near.includes("glasshouse")) bad.push("the glasshouse is not built close by");
   const with_ = o.weigh ? (await o.weigh()) : null;
-  o.stand(0, 20, 0); go(4); await wait(300); go(4); const after = built(); if (after.length) bad.push(`kept after leaving: ${after}`);
+  o.stand(0, 20, 0); go(4); await wait(300); go(4); const after = built(); if (`${after}` !== open) bad.push(`after leaving: ${after}`);
+  o.stand(-103, -124, 0); for (let i = 0; i < 60 && !o.below.built("caverns"); i++) { go(2); await wait(500); } if (!o.below.built("caverns")) bad.push("the caverns are not built close by");
+  o.stand(0, 20, 0); go(4); await wait(300); go(4); if (`${built()}` !== open) bad.push(`after leaving the caverns: ${built()}`);
   return { bad, home, near, after, weight: { before, with: with_ } };
 });
 const all = [...out.bad, ...live.bad, ...phone.bad];
