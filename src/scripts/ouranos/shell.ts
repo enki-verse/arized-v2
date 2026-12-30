@@ -13,11 +13,11 @@ export function run() {
   const shell: Shell = {
     sound: {
       set(a, b) { on = !!a; hush = !!b; }, get heard() { return voice.heard; },
-      play: (what) => voice.play(what), paper: () => voice.paper(), click: () => voice.click(), bells: () => voice.bells(), start: () => voice.start(),
+      play: (what) => voice.play(what), paper: () => voice.paper(), click: () => voice.click(), bells: () => voice.bells(), said: () => voice.said(), start: () => voice.start(),
       add(more) { for (const f of own(more)) { const k = `${f.x} ${f.z}`; if (!known.has(k)) { known.add(k); voice.add([f]); } } }, // coming back brings the same fountains again
       update(dt, e, moved) { if (alone) { clearInterval(alone); alone = 0; } last = own({ ...e, birds: undefined }); voice.update(dt, e, moved); },
     },
-    here() { if (last) goOn(); /* until the world speaks for itself again */ if (world) world.style.opacity = "1"; for (const el of document.body.children) if (el !== world) (el as HTMLElement).inert = true; },
+    here() { if (last) goOn(); /* until the world speaks for itself again */ if (world) world.style.opacity = "1"; for (const el of document.body.children) if (el !== world && el !== tap) (el as HTMLElement).inert = true; },
     cross(to, search) {
       const say = to === "far" ? "The second island" : "The first island", kick = intro.querySelector(".intro-kicker"), h1 = intro.querySelector("h1");
       if (kick) kick.textContent = "Over the bridge"; if (h1) h1.textContent = say; document.getElementById("enter")!.textContent = `Loading ${say.toLowerCase()}…`;
@@ -27,6 +27,15 @@ export function run() {
       setTimeout(() => { world?.remove(); world = null; setTimeout(() => bring(q), 400); }, 0); // a moment for the phone to take back what the last world held
     },
   };
+  // A phone may give sound only to the page that was touched. So while the entry button waits to be pressed, a clear one of this page lies over it.
+  const tap = document.createElement("button"); tap.id = "tap"; tap.tabIndex = -1; tap.setAttribute("aria-hidden", "true"); tap.style.cssText = "position:fixed;z-index:101;margin:0;padding:0;border:0;background:none;opacity:0;display:none";
+  const button = () => { const d = world?.contentDocument; return d?.body?.classList.contains("inside") ? null : (d?.getElementById("enter") as HTMLButtonElement | null | undefined) ?? null; };
+  setInterval(() => {
+    const b = button(), r = b && !b.disabled && world!.style.opacity === "1" ? b.getBoundingClientRect() : null;
+    tap.style.display = r?.width ? "block" : "none"; if (r) for (const k of ["left", "top", "width", "height"] as const) tap.style[k] = `${r[k]}px`;
+  }, 60);
+  tap.addEventListener("click", () => { voice.start(); tap.style.display = "none"; button()?.click(); });
+  document.body.append(tap);
   function bring(search: string) {
     const f = document.createElement("iframe") as HTMLIFrameElement & { shell?: Shell }; f.id = "world"; f.title = "Ouranos"; f.allow = "autoplay; fullscreen; web-share"; f.shell = shell;
     f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100;opacity:0"; f.src = location.pathname + search; world = f; document.body.append(f);

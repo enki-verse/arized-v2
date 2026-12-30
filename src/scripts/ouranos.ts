@@ -3243,7 +3243,7 @@ export function start(data: Shown<Work>) {
     if (started && far) { const here = Math.hypot(camera.position.x - far.glade.x, camera.position.z - far.glade.z) < far.glade.r; if (here && !inRing) sound.bells(); inRing = here; }
     if (started) sound.update(dt, ears(), gone < 0.8 && (!near.away || near.travelling) ? gone : 0);
   };
-  gauge = params.has("stats") ? makeGauge(renderer, scene, () => `${oneSide ? (home ? "home island" : "second island") : "both islands"} at ${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}${tight ? " · lighter mode" : ""}`) : null;
+  gauge = params.has("stats") ? makeGauge(renderer, scene, () => `${oneSide ? (home ? "home island" : "second island") : "both islands"} at ${pos.x.toFixed(0)}, ${pos.z.toFixed(0)}${tight ? " · lighter mode" : ""} · sound: ${sound.said()}`) : null;
   if (shotMode) {
     intro.classList.add("hidden");
     (window as any).__ouranos = {
