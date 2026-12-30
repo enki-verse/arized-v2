@@ -17,9 +17,12 @@ const uploaded = new WeakSet<object>(), waiting = new WeakSet<object>();
 export function watchUploads() {
   for (const kind of [THREE.BufferAttribute, THREE.InterleavedBuffer]) (kind.prototype as { onUploadCallback: () => void }).onUploadCallback = function (this: object) { uploaded.add(this); };
 }
+let back = 0;
+/** Bytes given back since this was last asked. */
+export const givenBack = () => { const n = back; back = 0; return n; };
 /** A working copy that nobody reads any more: give its memory back now, not when the browser next sweeps up. */
 export function spent(...all: (ArrayBufferLike | ArrayBufferView)[]) {
-  for (const x of all) { const b = (ArrayBuffer.isView(x) ? x.buffer : x) as ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }; try { b.transfer?.(0); } catch { /* then it goes with the next sweep */ } }
+  for (const x of all) { const b = (ArrayBuffer.isView(x) ? x.buffer : x) as ArrayBuffer & { transfer?: (n: number) => ArrayBuffer }; back += b.byteLength; try { b.transfer?.(0); } catch { /* then it goes with the next sweep */ } }
 }
 const slimmed = new WeakSet<object>(), swapped = new WeakMap<object, THREE.BufferAttribute>(), readers = new WeakMap<object, Set<object>>();
 /** Give a shape's numbers back to the system now, not when the browser next sweeps up; only once no other shape reads them. */

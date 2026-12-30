@@ -42,7 +42,7 @@ import { inSquares, showSquares } from "./ouranos/squares";
 import { splitShadow } from "./ouranos/sunmap";
 import { detail, makePace } from "./ouranos/pace";
 import { sowUnderfoot } from "./ouranos/underfoot";
-import { forgetAll, letGo, lightShadow, makeWalls, slim, spent, watchUploads, type Hung } from "./ouranos/lean";
+import { givenBack, forgetAll, letGo, lightShadow, makeWalls, slim, spent, watchUploads, type Hung } from "./ouranos/lean";
 import { plantWillow } from "./ouranos/willow";
 import { loadPacked, PACKED } from "./ouranos/packed";
 import { isTight, lastPage, mayRetry, settled, savedSpot, saveSpot, watch } from "./ouranos/page-life";
@@ -59,6 +59,7 @@ import type { Below } from "./ouranos/below";
 import { CLOISTER, STUDIO, THEATRE } from "./ouranos/places-map";
 import { endFloor, endPlaces, makeHallEnd, underEnd } from "./ouranos/hall-ends";
 import { GREAT, HOUSE, HOUSE_SIDES, onSide, IDEAS } from "./ouranos/house-map";
+import { fetchAhead } from "./ouranos/ahead";
 import { bridgeEdge, BRIDGES, LIBRARY, linkEdge, onBridge, underBridge } from "./ouranos/bridges";
 import { applyBake, exportForBake, FAR_GROUND, groundLit, HOME_GROUND, loadLight, type Ground } from "./ouranos/baked";
 
@@ -2612,8 +2613,8 @@ export function start(data: Shown<Work>) {
   const shed = (last: boolean) => { slim(scene); letGo(scene); if (last || PACKED) forgetAll(scene, (t) => renderer.initTexture(t)); }; // unpacked pictures may be wanted again until all is built
   if (lean) scene.onBeforeRender = () => slim(scene); // until all is built, so that nothing reaches the graphics chip in full
   const settleDown = (ms: number) => { if (lean) setTimeout(() => shed(true), ms); };
-  /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. */
-  const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms)); };
+  /** Between two large pieces of work: draw what has come and let go of the copies, so that a phone never holds everything twice at once. The pause is for the phone to take the memory back, so it is short when there was little. */
+  const rest = async (ms = 0) => { await nextFrame(); if (!lean) return; await nextFrame(); shed(false); await new Promise((r) => setTimeout(r, ms * Math.min(1, givenBack() / 6e6))); };
   /** One large piece of work after another on a phone, each let go of before the next. */
   let turn: Promise<unknown> = Promise.resolve();
   const alone = <T,>(job: () => Promise<T>): Promise<T> => { if (!lean) return job(); const mine = turn.then(job); turn = mine.catch(() => {}).then(() => { renderer.shadowMap.needsUpdate = true; return rest(started ? 600 : 250); }); return mine; }; // drawing the shadows sends what lies behind the visitor to the graphics chip too, so that our copy can go
@@ -2822,7 +2823,9 @@ export function start(data: Shown<Work>) {
   }
   /** At the foot of a bridge, on the land the visitor is on, the crossing begins. */
   const atCrossing = () => {
-    if (!oneSide || crossing || !started || busy()) return;
+    if (!oneSide || crossing || !started) return;
+    if (home && BRIDGES.some((b) => Math.hypot(pos.x - b.a[0], pos.z - b.a[1]) < 45)) fetchAhead(); // a short walk ahead of time
+    if (busy()) return;
     for (const b of BRIDGES) {
       const [s, o] = onBridge(b, pos.x, pos.z); if (Math.abs(o) > b.half + 0.5) continue;
       if (home && s > -2 && s < 3) return cross(b.a[0] + b.dx * 2.6, b.a[1] + b.dz * 2.6, Math.atan2(-b.dx, -b.dz));
@@ -2966,7 +2969,7 @@ export function start(data: Shown<Work>) {
     { name: "Chapel", x: 0, z: -48.5, look: [0, -57], at: [0, -64] }, { name: "West lookout", x: LOOKOUTS[0].x + 2.5, z: LOOKOUTS[0].z - 1, look: [0, 0], at: [-129.5, 58.5] },
     { name: "East lookout", x: LOOKOUTS[1].x - 2.5, z: LOOKOUTS[1].z + 0.5, look: [0, -40], at: [80.5, -66] }, { name: "Arrival", x: 0, z: 56, look: [0, 0], at: [59.5, 67] },
   ];
-  const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); };
+  const openMap = () => { if (!started || near.away) return; document.exitPointerLock?.(); hud.open(); if (oneSide && home) fetchAhead(); };
   /** A jump from the map: on a phone, a place on the other land means crossing there. */
   const goTo = (p: Place) => { if (oneSide && (edge(p.x, p.z) < 0) === home) return cross(p.x, p.z, Math.atan2(p.x - p.look[0], p.z - p.look[1])); stroll = null; seat = null; opening?.own(); pos.set(p.x, walkH(p.x, p.z) + EYE, p.z); yaw = Math.atan2(p.x - p.look[0], p.z - p.look[1]); pitch = 0.02; savePos(); };
   const hud = makeHud({
