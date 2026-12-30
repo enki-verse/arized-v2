@@ -183,6 +183,8 @@ export function makeSound(o: { on: () => boolean; hush?: () => boolean; fountain
     },
     /** Whether it can be heard now: a phone may refuse, whatever it has been asked. */
     get heard() { return ac?.state === "running" && ac.currentTime > 0; },
+    /** For ?stats: what the phone says of it. */
+    said: () => (ac ? `${ac.state} ${ac.currentTime.toFixed(1)} s, level ${out.gain.value.toFixed(2)}${stuck > 1 ? ", standing still" : ""}` : "not started"),
     /** Before the page goes: hand the phone its speaker back, so that the next page can have it at once. */
     close() { void ac?.close().catch(() => {}); ac = null; },
     start() { if (!o.on()) return; if (ac && stuck > 1) { void ac.close().catch(() => {}); ac = null; } if (!ac) build(); if (ac!.state !== "running") ac!.resume().catch(() => {}); }, // an iPhone also has "interrupted", after a call or another app

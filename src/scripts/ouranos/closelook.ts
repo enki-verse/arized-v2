@@ -3,6 +3,7 @@
  * stands to face the painting squarely, a sharper picture replaces the one on the wall, and the visitor
  * can zoom and move across it. Stepping back glides to exactly where they were.
  */
+import { page } from "./outer";
 import * as THREE from "three";
 
 export type CloseLook = ReturnType<typeof makeCloseLook>;
@@ -80,7 +81,7 @@ export function makeCloseLook(o: {
     zoom = tz = 1; px = py = tx = ty = 0;
     document.body.classList.remove("zoomed");
     f.getWorldPosition(c); f.getWorldQuaternion(q);
-    if (record) history[history.state?.work ? "replaceState" : "pushState"]({ work: f.userData.work.id }, "", o.address(f));
+    if (record) page.history[page.history.state?.work ? "replaceState" : "pushState"]({ work: f.userData.work.id }, "", o.address(f));
     o.onOpen(f);
     keep = o.margins();
     const mat = f.material as THREE.MeshStandardMaterial;
@@ -121,7 +122,7 @@ export function makeCloseLook(o: {
     on = false; tz = 1; tx = ty = 0; downs.clear(); canvas.style.cursor = "";
     document.body.classList.remove("zoomed");
     if (!calm()) secs = Math.min(secs, 0.8);
-    if (record && history.state?.work) history.back();
+    if (record && page.history.state?.work) page.history.back();
     o.onClose();
   }
   let settledAt = 0; // seconds spent in front of the present painting
