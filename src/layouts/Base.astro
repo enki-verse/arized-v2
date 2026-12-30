@@ -23,11 +23,11 @@ interface Props {
 }
 const {
   title,
-  description = "Ari Zed paints visionary worlds: figurative oil paintings of myth, imagination and the Enkiverse.",
+  description = "Oil paintings by Ari Zed: figures, myths and imagined worlds, made over many years in Australia.",
   image, heroImage, heroTone, heroTitle, heroSubtitle, heroTall = false, parallax, splash = false, viewer = false,
 } = Astro.props;
 
-const fullTitle = title === "Ari Zed" ? "Ari Zed · Visionary artist" : `${title} · Ari Zed`;
+const fullTitle = title === "Ari Zed" ? "Ari Zed · Paintings" : `${title} · Ari Zed`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = image ? new URL(image, Astro.site).toString() : undefined;
 const path = Astro.url.pathname.replace(/\/$/, "") || "/";

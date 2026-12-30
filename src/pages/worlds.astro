@@ -1,6 +1,11 @@
 ---
 import Base from "../layouts/Base.astro";
-import body from "../content-html/worlds.html?raw";
+import text from "../content-html/worlds.html?raw";
+import { artImage, getArtwork } from "../lib/data";
+
+// Four paintings to go in through, each from somewhere else.
+const doors = ["nyseion-2", "xanadu", "cloud-spaceships-on-life-world", "the-coronation-of-the-emperor-eolian"].map(getArtwork).filter((a) => !!a);
+const body = text.replace("<!-- paintings -->", `<div class="doors">${doors.map((a) => `<a href="/artworks/${a!.id}"><img src="${artImage(a!, 640)}" alt="" loading="lazy" /><span>${a!.title}</span></a>`).join("")}</div>`);
 ---
 <Base title="Worlds" description="The shared universe of Ari Zed's paintings: beings wandering the fields of infinite being." heroTitle="Worlds" heroImage="images/artworks/large/the-fairy-raid-230cm-140cm.jpg" parallax="images/artworks/large/yellow-brick-road.jpg" heroTall>
   <div class="prose" set:html={body} />

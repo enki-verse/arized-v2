@@ -1,7 +1,43 @@
 ---
 import Base from "../layouts/Base.astro";
-import body from "../content-html/philosophy.html?raw";
+import essay from "../content-html/philosophy.html?raw";
+import { getArtwork, imageUrl } from "../lib/data";
+
+// Ari's essay, word for word, with paintings where the text has <!-- picture: name -->.
+// Whole paintings come from the image store; details are cut from the same files, at their full size, into public/essay.
+const local = (p: string, w: number) => (import.meta.env.DEV ? p : `/.netlify/images?url=${encodeURIComponent(p)}&w=${w}&q=82`);
+const pictures: Record<string, { id: string; alt: string; detail?: string; size?: [number, number] }> = {
+  dreaming: { id: "who-is-dreaming-who", alt: "A woman lies back in a bath with her eyes closed, on a terrace above pink and turquoise clouds, while a figure in a dark red robe stands behind her", size: [2789, 3426] },
+  luna: { id: "luna", detail: "/essay/luna-detail.jpg", alt: "A red-haired woman with closed eyes, her shirt fallen open, rising out of the waves", size: [2200, 1466] },
+  castle: { id: "sky-castle", alt: "A violet tower of arches and hanging gardens, rising out of sight below through banks of cloud", size: [3290, 2737] },
+  surface: { id: "anima-entering-platos-cave", detail: "/essay/anima-surface.jpg", alt: "Close up, the paint is scratched, scraped and veined: rust, olive and rose, with a small figure's legs in the light above", size: [1560, 1040] },
+};
+const body = essay.replace(/<!-- picture: (\w+) -->/g, (_, name: string) => {
+  const p = pictures[name], a = p && getArtwork(p.id);
+  if (!a) throw new Error(`No painting for the essay's picture: ${name}`);
+  const at = (w: number) => (p.detail ? local(p.detail, w) : imageUrl(a.images.large, w));
+  const [w, h] = p.size!;
+  return `<figure class="${p.detail ? "detail" : "whole"}"><a href="/artworks/${a.id}"><img src="${at(1200)}"${import.meta.env.DEV ? "" : ` srcset="${[640, 1200, 2000].map((x) => `${at(x)} ${x}w`).join(", ")}" sizes="${p.detail ? "(min-width: 1000px) 1100px, 100vw" : "(min-width: 800px) 720px, 100vw"}"`} width="${w}" height="${h}" alt="${p.alt}" loading="lazy" /></a><figcaption><a href="/artworks/${a.id}"><em>${a.title}</em></a>${a.year ? `, ${a.year}` : ""}${p.detail ? " (detail)" : ""}</figcaption></figure>`;
+});
 ---
-<Base title="Philosophy" description="Consciousness as primary reality, and art as a bridge: the philosophy behind Ari Zed's paintings." heroTitle="Map<br>— <em>The Magician's Castle</em> —" heroImage="images/artworks/large/floating-castle.jpg" parallax="images/artworks/large/yellow-brick-road.jpg" heroTall>
-  <div class="prose" set:html={body} />
+<Base title="Philosophy" description="On imagination, desire and the creation of worlds: an essay by Ari Zed." heroTitle="Philosophy" heroSubtitle="On imagination, desire and the creation of worlds" heroImage="images/artworks/large/floating-castle.jpg" heroTall>
+  <article class="essay" set:html={body} />
+
+  <section class="essay-more" aria-labelledby="more">
+    <h2 id="more">Further exploration</h2>
+    <div class="essay-book">
+      <a href="/magicians-castle" tabindex="-1" aria-hidden="true"><img src="/magicians-castle/cover.webp" alt="" width="985" height="1400" loading="lazy" /></a>
+      <div>
+        <h3>The Magician's Castle</h3>
+        <p>My book explores these ideas in considerably greater depth, including the architecture of consciousness, active imagination, the evolution of individuality and the possibilities of human freedom.</p>
+        <p><a class="btn" href="/magicians-castle">Read The Magician's Castle →</a></p>
+      </div>
+    </div>
+    <div class="essay-studio">
+      <h3>In the studio</h3>
+      <p>Some of the ways these ideas find their way into my drawings, paintings and everyday creative practice.</p>
+      <p><a href="/process">Explore my painting process →</a></p>
+    </div>
+    <iframe src="https://www.youtube.com/embed/nCERFR4WfPk" allowfullscreen loading="lazy" title="Material Method Methodology and the Chain of Being"></iframe>
+  </section>
 </Base>

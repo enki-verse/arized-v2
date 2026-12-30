@@ -1,6 +1,8 @@
 # arized-v2
 
-The rebuild of [arized.art](https://arized.art): a classic website first, with the Enkiverse worlds (3D gallery, games, accounts) to be built on top.
+The rebuild of [arized.art](https://arized.art): Ari's paintings first, on a classic website, with a 3D gallery to walk around in as one more way to see them.
+
+**Direction (Ari, December 2026).** Painting is the central practice, and each painting is a complete, independent work. *Foundation Stones* explores the imagined worlds through narrative, character and relationships; *The Magician's Castle* explores the philosophical questions underneath. Ouranos, the 3D gallery, is one location within a much larger imagined universe: an artwork in its own right and an experiment in exhibiting paintings online, but neither the culmination of the work nor needed to experience it. Pages should not all end by sending people there. These projects inform one another and stay independent, and what comes next is open. Public copy: Australian English, no em dashes, no self-congratulation.
 
 - **Framework:** [Astro](https://astro.build), static output, deployed by Netlify.
 - **Data:** `src/data/artworks.json` and `src/data/documentation.json` are copied from the original `arized-website` repo. `src/lib/data.ts` cleans them (merges duplicate ids, marks auction sales as sold).
@@ -24,4 +26,4 @@ npm run build
 
 `/`, `/artworks`, `/artworks/<id>` (one per work), `/exhibitions`, `/exhibitions/<id>`, `/worlds`, `/philosophy`, `/process`, `/about`, `/artist`, `/cv`, `/contact`, `/selection` (paintings a visitor has collected, kept in their browser, to save as a PDF), `/auction` (Imagined Worlds archive), `/magicians-castle` and `/magicians-castle/<chapter>` (the book; its chapters are listed in `src/lib/book.ts`).
 
-Text pages are kept as HTML fragments in `src/content-html/`, extracted from the original site.
+Text pages are kept as HTML fragments in `src/content-html/`. About (`about.html`) and Philosophy (`philosophy.html`) are Ari's own text: do not reword them. `castle-ideas.html` is the older outline of the philosophy, which only Ouranos uses (blackboards, star, ponds and waiting screen).

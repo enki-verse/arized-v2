@@ -1,5 +1,5 @@
 /*
- * What is written on the blackboards of the house on the hill: Ari's philosophy, in the words of the site's Philosophy page, each part
+ * What is written on the blackboards of the house on the hill: Ari's philosophy, in the words of castle-ideas.html, each part
  * with a drawing in chalk. The words come from the page's own copy (`#ideas` in gallery.astro), so there is only one to look after.
  * The boards themselves belong to the house (wings.ts); the writing comes with the great room and goes with it.
  */

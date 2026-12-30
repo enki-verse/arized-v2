@@ -4,7 +4,7 @@ import { artworksSorted, hangNow, imageUrl, parseSize } from "../lib/data";
 import { hanging, missed, packs, plan } from "../lib/ouranos";
 import { asset } from "../lib/asset";
 import { NOTES, type PlaceData } from "../scripts/ouranos/places-data";
-import philosophy from "../content-html/philosophy.html?raw";
+import philosophy from "../content-html/castle-ideas.html?raw";
 import about from "../content-html/about.html?raw";
 import cv from "../content-html/cv.html?raw";
 import process from "../content-html/process.html?raw";
@@ -17,7 +17,7 @@ import documentation from "../data/documentation.json";
  * What hangs where comes from the desk, or from lib/hang.ts until Ari opens an exhibition there.
  */
 if (!hangNow && missed.length) console.warn("Ouranos: no room for", missed.map((x) => x.id));
-/** The philosophy in its parts, as it stands on the Philosophy page: written on the blackboards in Ouranos, and to be read up close there. */
+/** The philosophy in its parts (castle-ideas.html, the outline that was the Philosophy page until December 2026): written on the blackboards in Ouranos, and to be read up close there. */
 const part = (title: string) => philosophy.match(new RegExp(`<h[23]>${title}</h[23]>([\\s\\S]*?)(?=<h[23]|</div>)`))?.[1] ?? "";
 const five = [...philosophy.matchAll(/step-title">([^<]*)<\/div>\s*<div class="step-desc">([^<]*)</g)], steps = five.map(([, name, text]) => `<li><b>${name}.</b> ${text}</li>`).join("");
 const ideas: [string, string, string][] = [["reality", "Consciousness as Primary Reality"], ["ground", "The Ground of Being"], ["castle", "The Castle"], ["magician", "The Magician"], ["theatre", "The Theatre"], ["avatars", "Avatars"], ["transformation", "Transformation"], ["imagination", "Ideal Active Imagination Process"], ["bridge", "Art as Consciousness Bridge"]]
@@ -39,7 +39,7 @@ const places: PlaceData = {
   canvas: { img: pair(easel.images.large ?? easel.images.medium, 1024, 2048), w: size.w / 100, h: size.h / 100 },
   worlds: ["the-fairy-raid-230cm-140cm", "i-of-the-storm-120x160cm", "ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality", "floating-castle-2", "unlocked", "armchair-traveler", "luna", "wanderer"].map((id) => artworksSorted.find((a) => a.id === id)!).filter(Boolean).map((a) => pair(a.images.large ?? a.images.medium, 768, 1200)),
 };
-/** For the waiting screen: paintings to drift towards (with the point the eye is drawn to), and lines exactly as they stand on the Philosophy page. */
+/** For the waiting screen: paintings to drift towards (with the point the eye is drawn to), and lines exactly as they stand in castle-ideas.html. */
 const said = philosophy.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ");
 const slides = ([
   ["i-of-the-storm-120x160cm", "55% 30%", "My art and worldview takes consciousness as primary, and the material world is its extrinsic appearance."],
@@ -51,7 +51,7 @@ const slides = ([
   ["post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history", "48% 55%", "When truth and morality become unclear, beauty provides reliable navigation toward expanded consciousness."],
   ["the-fisher-king-esalan-institute", "60% 40%", "In this view of reality artwork is a bridge."],
 ] as const).flatMap(([id, toward, line]) => {
-  if (!said.includes(line)) throw new Error(`Not on the Philosophy page, word for word: ${line}`);
+  if (!said.includes(line)) throw new Error(`Not in castle-ideas.html, word for word: ${line}`);
   const a = artworksSorted.find((x) => x.id === id && x.images?.medium);
   return a ? [{ small: imageUrl(a.images.medium, 768), large: imageUrl(a.images.large ?? a.images.medium, 1600), title: a.title.replace(/\s*\d+x\d+cm$/, "").trim(), toward, line }] : [];
 });
