@@ -1,10 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
-import { artworksSorted, artImage, imageUrl } from "../lib/data";
+import { artworksSorted, artImage, FIRST, imageUrl } from "../lib/data";
 
-// The gallery scene and its depth map from the original splash page.
-const SCENE = "https://images.squarespace-cdn.com/content/v1/6337fd5c05f92c45277028bc/4dbdcfaf-2029-4712-a058-0db20ef0a0b8/enkiverse+gallery+disolving.png";
-const DEPTH = "https://images.squarespace-cdn.com/content/v1/6337fd5c05f92c45277028bc/0bbd7ee4-8501-4561-8ecb-b478d0f6834d/2.png";
+// The gallery that dissolves into sky, and how far away each part of it is.
+const SCENE = "/splash/gallery-to-sky.jpg";
+const DEPTH = "/splash/gallery-to-sky-depth.png";
+
+// The painting that Enter opens onto; the list of paintings if it is ever taken down.
+const first = artworksSorted.some((a) => a.id === FIRST) ? `/artworks/${FIRST}?enter` : "/artworks";
 
 // Fallback slideshow when WebGL is unavailable: featured works, then the newest.
 const featured = artworksSorted.filter((a) => a.featured);
@@ -12,7 +15,7 @@ const slides = [...featured, ...artworksSorted.filter((a) => !a.featured)].slice
 ---
 <Base title="Ari Zed" image={imageUrl("images/artworks/large/floating-castle.jpg", 1200)} splash>
   <link slot="head" rel="preload" as="image" href={SCENE} crossorigin="anonymous" />
-  <section class="splash-hero" id="splash" data-scene={SCENE} data-depth={DEPTH} data-slides={JSON.stringify(slides)}>
+  <section class="splash-hero" id="splash" data-scene={SCENE} data-depth={DEPTH} data-slides={JSON.stringify(slides)} data-first={first}>
     <div class="splash-bg" id="splashBg"></div>
     <button class="splash-enter" id="enter" type="button" aria-label="Enter the site">
       <img src="/logo-glow.png" alt="" width="360" height="360" />
@@ -34,7 +37,7 @@ const slides = [...featured, ...artworksSorted.filter((a) => !a.featured)].slice
 
     document.getElementById("enter")!.addEventListener("click", () => {
       hero.classList.add("zooming");
-      setTimeout(() => { location.href = "/artworks"; }, 700);
+      setTimeout(() => { location.href = hero.dataset.first!; }, 700);
     });
 
     function slideshow() {

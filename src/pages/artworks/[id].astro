@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import {
-  artworksSorted, artImage, imageUrl, status, statusLabel, formatMoney, onSale, salePrice,
+  artworksSorted, artImage, FIRST, imageUrl, status, statusLabel, formatMoney, onSale, salePrice,
   sale, exhibitionsFor, type Artwork,
 } from "../../lib/data";
 import { hanging } from "../../lib/ouranos";
@@ -25,6 +25,14 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
     <a class="lb-close" href="/artworks" id="lbClose" aria-label="Back to all artworks">×</a>
 
     <a class="lb-ouranos" href="/gallery" id="lbOuranos" hidden>← Back to Ouranos</a>
+
+    {art.id === FIRST && (
+      <nav class="lb-first" aria-label="Where to go next">
+        <a class="action-btn primary" href={hanging.has(art.id) ? `/gallery#${art.id}` : "/gallery"}>{hanging.has(art.id) ? "See it in Ouranos" : "Walk Ouranos"}</a>
+        <a class="action-btn" href="/artworks">All paintings</a>
+        <button class="action-btn" type="button" id="lbMore">About this painting</button>
+      </nav>
+    )}
 
     <div class="lightbox-content">
       <div class="lightbox-image-wrap">
@@ -93,6 +101,13 @@ const subject = encodeURIComponent(`Enquiry: ${art.title}`);
     import { makeVoice } from "../../scripts/voice";
     import { onPicked, wirePicks } from "../../scripts/selection";
     import { walkHere, workIn } from "../../scripts/walk";
+
+    // Someone who has just come in through the front page meets the painting by itself first; the details are a press away.
+    const more = document.getElementById("lbMore"), box = document.getElementById("lightbox")!;
+    if (more && new URLSearchParams(location.search).has("enter")) {
+      box.classList.add("first");
+      more.addEventListener("click", () => { box.classList.remove("first"); history.replaceState(null, "", location.pathname); });
+    }
 
     // Someone who chose, say, only the available paintings keeps walking among those, and Close leads back to them.
     const walk = walkHere();

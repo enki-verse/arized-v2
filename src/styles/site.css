@@ -499,3 +499,22 @@ body.viewer .main { max-width: none; padding: 0; }
 .castle-front li a { display: block; padding: 9px 0; border-bottom: 1px solid var(--line); font: 400 1.15rem var(--serif); color: var(--ink); text-decoration: none; }
 .castle-front li a:hover { color: var(--brown); }
 @media (max-width: 720px) { .castle-front { grid-template-columns: 1fr; } .castle-front img { max-width: 300px; margin: 0 auto; } }
+
+/* The first painting, met through the front page: nothing but the picture, its name and three ways on. */
+.lb-first { display: none; }
+.lightbox.first { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; padding: 2rem 1rem; }
+.lightbox.first .lightbox-content { display: block; flex: none; max-width: 1640px; width: 100%; padding: 0; }
+.lightbox.first .lightbox-image-wrap { min-height: 0; }
+.lightbox.first img { max-height: calc(100svh - 12rem); max-width: 100%; }
+.lightbox.first .lightbox-info { margin: 1.2rem auto 0; padding: 0; max-width: none; background: none; border: 0; box-shadow: none; text-align: center; }
+.lightbox.first .lightbox-info > :not(h1, h1 + p) { display: none; }
+.lightbox.first .lb-close, .lightbox.first .lightbox-navigation, .lightbox.first .zoom-controls { display: none; }
+.lightbox.first .lb-first { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; order: 2; }
+
+/* About: short paragraphs with air between them. */
+.about-content p { margin: 0 0 1.5em; line-height: 1.95; max-width: 42em; }
+.about-content p:last-child { margin-bottom: 0; }
+.about-content .about-section:first-child p:first-child { font: 400 clamp(1.35rem, 2.4vw, 1.7rem)/1.55 var(--serif); }
+.about-content .onward { margin: 0 0 1em; }
+.about-content .onward .btn { min-width: 17em; text-align: center; }
+.about-content img { margin: 2.4em auto 0; }

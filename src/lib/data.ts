@@ -67,6 +67,8 @@ export function artworksIn(e: Exhibition) {
 }
 
 /** Newest first: by year, then by date added. */
+/** The painting that the front page opens onto. */
+export const FIRST = "temple";
 export const artworksSorted = artworks.slice().sort((a, b) => {
   const y = Number(b.year || 0) - Number(a.year || 0);
   if (y) return y;
