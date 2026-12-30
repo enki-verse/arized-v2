@@ -12,14 +12,16 @@ const world = async () => { for (;;) { const f = p.frames().find((f) => f !== p.
 const enter = async () => { await (await world()).waitForFunction(() => !document.getElementById("enter").disabled, null, { timeout: 240000 }); const said = await (await world()).locator("#enter").innerText(); await (await world()).locator("#enter").dispatchEvent("click"); return said; };
 const shows = (id) => world().then((w) => w.evaluate((i) => document.getElementById(i).classList.contains("show"), id)), kept = (k) => world().then((w) => w.evaluate((k) => localStorage.getItem(k), k));
 const spot = () => world().then((w) => w.evaluate(() => JSON.parse(sessionStorage.getItem("ouranos-pos2") ?? "null")));
-await page(); await p.goto(url);
+await page(); const early = new Set(), late = new Set(); let over = false; p.on("request", (r) => { const f = new URL(r.url()).pathname; if (/^\/(models|tex|light)\//.test(f)) (over ? late : early).add(f); });
+await p.goto(url);
 // a phone may give sound only to the page that was touched, so the first tap must land on the outer page, which holds the sound
 await p.locator("#tap").tap({ timeout: 240000 }); await p.waitForTimeout(3000);
 check("a real tap on the entry button lands on the page with the sound, and lets the visitor in", await p.locator("#tap").isHidden() && await (await world()).evaluate(() => document.body.classList.contains("inside")));
 await (await world()).waitForFunction(() => [...document.querySelectorAll("#mapArt .place")].some((e) => /Vatel/.test(e.textContent)), null, { timeout: 240000 }); check("the second land is up", true);
 await p.waitForTimeout(6000); // by now the phone has let go of its second copies
-await (await world()).locator("#mapBtn").dispatchEvent("click"); await (await world()).locator("#mapArt .place", { hasText: "Vatel" }).dispatchEvent("click");
-await p.waitForTimeout(1000); await (await world()).waitForFunction(() => document.body.classList.contains("inside"), null, { timeout: 240000 }); check("the sound never stopped, so the visitor is let straight on", true); await p.waitForTimeout(3000); // the library is on the other island, so the page loads afresh there
+await (await world()).locator("#mapBtn").dispatchEvent("click"); await p.waitForTimeout(8000); over = true; await (await world()).locator("#mapArt .place", { hasText: "Vatel" }).dispatchEvent("click");
+await p.waitForTimeout(1000); await (await world()).waitForFunction(() => document.body.classList.contains("inside"), null, { timeout: 240000 }); check("the sound never stopped, so the visitor is let straight on", true);
+const missed = [...late].filter((f) => !early.has(f)); check("the files of the second land were fetched ahead of time", !missed.length, missed.join(" ")); // keep the list in src/scripts/ouranos/ahead.ts in step await p.waitForTimeout(3000); // the library is on the other island, so the page loads afresh there
 const at = await spot(); check("at the library, and the place is kept", at && Math.hypot(at.x - 80, at.z + 173.5) < 3, JSON.stringify(at));
 await (await world()).evaluate(() => sessionStorage.setItem("ouranos-pos2", JSON.stringify({ x: 80, z: -191.5, yaw: 0, pitch: 0 }))); // then in at the door, by way of a page that ends without a goodbye
 const cdp = await c.newCDPSession(p), left = await (await world()).evaluate(() => sessionStorage.getItem("ouranos-open")); check("a visitor is known to be walking", left === "walking");
