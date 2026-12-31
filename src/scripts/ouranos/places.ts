@@ -1,5 +1,5 @@
 /*
- * The website's other pages as places: the cloister (exhibitions, About, CV), the studio (Process) and the sky theatre (Worlds). They are
+ * The website's other pages as places: the cloister (exhibitions, About, CV), the studio (In the Studio) and the sky theatre (sky-theatre.html, once the page called Worlds). They are
  * built after everything else is up, so that they never add to the busiest moment on a phone, and their pictures come and go with the visitor.
  */
 import * as THREE from "three";

@@ -1,7 +1,29 @@
 ---
 import Base from "../layouts/Base.astro";
-import body from "../content-html/philosophy.html?raw";
+import essay from "../content-html/philosophy.html?raw";
+import { figure, withPictures } from "../lib/figure";
+
+// Ari's essay, word for word, with paintings between its parts.
+const body = withPictures(essay, {
+  dreaming: figure({ id: "who-is-dreaming-who", caption: "<em>Who Is Dreaming Who</em>, 2023", size: [2789, 3426], alt: "A woman lies back in a bath with her eyes closed, on a terrace above pink and turquoise clouds, while a figure in a dark red robe stands behind her" }),
+  luna: figure({ id: "luna", file: "/essay/luna-detail.jpg", caption: "<em>Luna</em>, 2023 (detail)", kind: "detail", sizes: "(min-width: 1000px) 1100px, 100vw", size: [2200, 1466], alt: "A red-haired woman with closed eyes, her shirt fallen open, rising out of the waves" }),
+  castle: figure({ id: "sky-castle", caption: "<em>Sky Castle</em>, 2024", size: [3290, 2737], alt: "A violet tower of arches and hanging gardens, rising out of sight below through banks of cloud" }),
+  anima: figure({ id: "anima-entering-platos-cave", caption: "<em>Anima Entering Plato's Cave</em>, 2021", kind: "detail", sizes: "(min-width: 1000px) 1100px, 100vw", size: [3616, 2807], alt: "A small pink figure stands in a bright opening above a dark cavern, whose walls are a tangle of rock, roots, shells and veins" }),
+});
 ---
-<Base title="Philosophy" description="Consciousness as primary reality, and art as a bridge: the philosophy behind Ari Zed's paintings." heroTitle="Map<br>— <em>The Magician's Castle</em> —" heroImage="images/artworks/large/floating-castle.jpg" parallax="images/artworks/large/yellow-brick-road.jpg" heroTall>
-  <div class="prose" set:html={body} />
+<Base title="Philosophy" description="On imagination, desire and the creation of worlds: an essay by Ari Zed." heroTitle="Philosophy" heroSubtitle="On imagination, desire and the creation of worlds" heroImage="images/artworks/large/floating-castle.jpg" heroTall>
+  <article class="essay" set:html={body} />
+
+  <section class="essay-more" aria-labelledby="more">
+    <h2 id="more">Further exploration</h2>
+    <div class="essay-book">
+      <a href="/magicians-castle" tabindex="-1" aria-hidden="true"><img src="/magicians-castle/cover.webp" alt="" width="985" height="1400" loading="lazy" /></a>
+      <div>
+        <h3>The Magician's Castle</h3>
+        <p>My book explores these ideas in considerably greater depth, including the architecture of consciousness, active imagination, the evolution of individuality and the possibilities of human freedom.</p>
+        <p><a class="btn" href="/magicians-castle">Read The Magician's Castle →</a></p>
+      </div>
+    </div>
+    <iframe src="https://www.youtube.com/embed/nCERFR4WfPk" allowfullscreen loading="lazy" title="Material Method Methodology and the Chain of Being"></iframe>
+  </section>
 </Base>

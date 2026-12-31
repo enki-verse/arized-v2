@@ -297,9 +297,6 @@ p { margin: 0 0 1.1em; }
 .docs img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; box-shadow: var(--shadow-md); }
 .docs figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
 .center { text-align: center; }
-.next-page { margin-top: 72px; text-align: center; }
-.next-page h2 { font-size: clamp(1.8rem, 3vw, 2.3rem); margin-bottom: 14px; }
-.next-page p { color: var(--muted); margin-bottom: 28px; }
 
 /* ===== Forms ===== */
 .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: clamp(28px, 4vw, 44px); box-shadow: var(--shadow-md); }
@@ -499,3 +496,115 @@ body.viewer .main { max-width: none; padding: 0; }
 .castle-front li a { display: block; padding: 9px 0; border-bottom: 1px solid var(--line); font: 400 1.15rem var(--serif); color: var(--ink); text-decoration: none; }
 .castle-front li a:hover { color: var(--brown); }
 @media (max-width: 720px) { .castle-front { grid-template-columns: 1fr; } .castle-front img { max-width: 300px; margin: 0 auto; } }
+
+/* The first painting, met through the front page: nothing but the picture, its name and three ways on. */
+.lb-first { display: none; }
+.lightbox.first { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; padding: 2rem 1rem; }
+.lightbox.first .lightbox-content { display: block; flex: none; max-width: 1640px; width: 100%; padding: 0; }
+.lightbox.first .lightbox-image-wrap { min-height: 0; }
+.lightbox.first img { max-height: calc(100svh - 12rem); max-width: 100%; }
+.lightbox.first .lightbox-info { margin: 1.2rem auto 0; padding: 0; max-width: none; background: none; border: 0; box-shadow: none; text-align: center; }
+.lightbox.first .lightbox-info > :not(h1, h1 + p) { display: none; }
+.lightbox.first .lb-close, .lightbox.first .lightbox-navigation, .lightbox.first .zoom-controls { display: none; }
+.lightbox.first .lb-first { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; order: 2; }
+
+/* About: short paragraphs with air between them. */
+.about-content p { margin: 0 0 1.5em; line-height: 1.95; max-width: 42em; }
+.about-content p:last-child { margin-bottom: 0; }
+.about-content .about-opening p:nth-child(-n + 3) { font: 400 clamp(1.35rem, 2.4vw, 1.7rem)/1.55 var(--serif); }
+.about-content .onward { margin: 0 0 1em; }
+.about-content .onward .btn { min-width: 17em; text-align: center; }
+.about-content img { margin: 2.4em auto 0; }
+
+/* Philosophy: one continuous essay, with paintings between its parts. */
+.essay, .essay-more { color: #3a2a20; font-size: clamp(1.09rem, 1.3vw, 1.19rem); line-height: 1.85; }
+.essay p, .essay h2, .essay-more > * { max-width: 38rem; margin-left: auto; margin-right: auto; }
+.essay p { margin-top: 0; margin-bottom: 1.35em; }
+.essay a, .essay-more a:not(.btn) { color: var(--brown); }
+.essay h2 { font-size: clamp(1.9rem, 3.4vw, 2.6rem); margin-top: clamp(80px, 11vw, 136px); margin-bottom: 1em; }
+.essay-opening { padding: clamp(24px, 6vw, 72px) 0 0; }
+.essay-opening p { font: 400 clamp(1.35rem, 2.3vw, 1.7rem)/1.6 var(--serif); margin-bottom: 1.9em; }
+.essay-opening p:first-child { font-size: clamp(1.9rem, 4vw, 2.9rem); line-height: 1.3; margin-bottom: 1.6em; }
+.essay-ending { padding-top: clamp(32px, 6vw, 72px); }
+.essay-ending p { font: 400 clamp(1.35rem, 2.3vw, 1.7rem)/1.6 var(--serif); margin-bottom: 1.6em; }
+.essay figure { margin: clamp(56px, 8vw, 104px) auto; max-width: 1100px; }
+.essay figure.whole { max-width: 720px; }
+.essay figure img { display: block; width: 100%; height: auto; }
+.essay figcaption { margin-top: 12px; font: 400 0.85rem var(--sans); color: var(--muted); text-align: center; }
+.essay figcaption a { color: inherit; text-decoration: none; }
+.essay figcaption a:hover { text-decoration: underline; }
+.essay-more { margin-top: clamp(180px, 45vh, 420px); }
+.essay-more h2 { font: italic 400 1.15rem var(--serif); letter-spacing: 0; color: var(--brown); margin-bottom: 32px; }
+.essay-more h3 { font-size: clamp(1.7rem, 3vw, 2.3rem); margin: 0 0 16px; }
+.essay-more .essay-book { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: clamp(28px, 5vw, 56px); align-items: center; max-width: 48rem; }
+.essay-book img { display: block; width: 100%; height: auto; box-shadow: var(--shadow-lg); }
+.essay-more iframe { display: block; margin-top: 88px; width: 100%; max-width: 48rem; aspect-ratio: 16 / 9; height: auto; border: 0; background: #000; }
+@media (max-width: 720px) {
+  .essay figure.detail { margin-left: calc(-1 * clamp(20px, 4vw, 48px)); margin-right: calc(-1 * clamp(20px, 4vw, 48px)); }
+  .essay-more .essay-book { grid-template-columns: 1fr; }
+  .essay-book img { max-width: 180px; }
+}
+
+/* A painting's page: the gallery is one more way to see it. */
+.lightbox-info .lb-also { margin: 0.9rem 0 0; font-size: 0.85rem; color: #666; }
+.lightbox-info .lb-also a { color: var(--brown); }
+
+/* Front page: two equal ways in, then the rest. */
+.splash-ways { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; }
+.splash-alt .splash-ways a { padding: 13px 22px; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; color: #fff; background: rgba(20, 14, 10, 0.28); }
+.splash-alt .splash-ways a:hover { border-color: var(--gold); color: var(--gold); }
+
+/* The floating castle is bright just where the title of the essay stands. */
+.page-hero:has(~ .main .essay)::before { background-image: radial-gradient(ellipse 60% 45% at 50% 56%, rgba(20,14,10,0.62), rgba(20,14,10,0) 100%), linear-gradient(180deg, rgba(20,14,10,0.42), rgba(20,14,10,0.3) 45%, rgba(20,14,10,0.6)), var(--hero-bg); }
+.page-hero:has(~ .main .essay) .tagline { color: var(--cream-2); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+.about-content .about-opening { padding-top: clamp(40px, 7vw, 84px); padding-bottom: clamp(40px, 7vw, 84px); }
+.about-content .about-opening p:first-child { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.25; }
+.about-content .about-opening p:nth-child(3) { margin-bottom: 2.2em; }
+.about-content .said { font: italic 400 clamp(1.4rem, 2.6vw, 1.9rem)/1.5 var(--serif); color: var(--brown); margin: 1.2em 0; }
+.about-content .life { margin: 0 0 40px; }
+.about-content .life img { display: block; width: 100%; height: auto; margin: 0; }
+.life figcaption, .studio figcaption { margin-top: 12px; font: 400 0.85rem/1.6 var(--sans); color: var(--muted); }
+.life figcaption a, .studio figcaption a { color: inherit; }
+
+/* Previous and next page: quiet, the same at the foot of every page in the menu. */
+.page-turn { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 24px; width: calc(100% - 2 * clamp(20px, 4vw, 48px)); max-width: 1100px; margin: 0 auto clamp(56px, 8vw, 96px); padding-top: 28px; border-top: 1px solid var(--line); }
+.page-turn a { display: block; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+.page-turn a[rel="next"] { text-align: right; }
+.page-turn span { display: block; font: 400 0.8rem var(--sans); color: var(--muted); }
+.page-turn i { font-style: normal; color: var(--brown); }
+.page-turn b { display: block; margin-top: 4px; font: 400 clamp(1.25rem, 2.6vw, 1.7rem)/1.3 var(--serif); }
+.page-turn a:hover b, .page-turn a:focus-visible b { color: var(--brown); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+
+/* In the Studio: photographs, drawings and paint, each part laid out in its own way. */
+.studio { color: #3a2a20; font-size: 1.0625rem; line-height: 1.85; }
+.studio section { display: flow-root; max-width: 1100px; margin: 0 auto clamp(72px, 10vw, 128px); }
+.studio section:last-child { margin-bottom: 0; }
+.studio p { max-width: 36rem; margin: 0 0 1.3em; }
+.studio h2 { font-size: clamp(1.8rem, 3.2vw, 2.5rem); margin: 0 0 0.9em; }
+.studio a { color: var(--brown); }
+.studio figure { margin: 0; }
+.studio figure img { display: block; width: 100%; height: auto; }
+.studio-opening p { font: 400 clamp(1.25rem, 2.2vw, 1.6rem)/1.6 var(--serif); max-width: 40rem; }
+.studio .wide { margin-top: clamp(40px, 6vw, 72px); }
+.studio .bleed { margin: clamp(40px, 6vw, 72px) 0; }
+.studio .pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 3vw, 32px); margin-bottom: clamp(36px, 5vw, 56px); }
+.studio .pair figure:nth-child(2) { margin-top: clamp(0px, 5vw, 64px); }
+.studio .uneven { grid-template-columns: 1.7fr 1fr; align-items: end; }
+.studio .uneven figure:nth-child(2) { margin: 0; }
+.studio .paints { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 2vw, 24px); margin: 40px 0 16px; padding: 0; font: 400 1.1rem/1.4 var(--serif); }
+.studio .paints img { outline: 1px solid var(--line); display: block; width: 100%; height: auto; margin-bottom: 12px; }
+.studio .aside-note { font-size: 0.85rem; color: var(--muted); max-width: none; margin-bottom: 40px; }
+@media (min-width: 1000px) {
+  .studio #envisioning p, .studio #envisioning h2, .studio #surface > p, .studio #surface > h2, .studio #several > p, .studio #several > h2 { margin-left: 38%; }
+  .studio #constructing { column-gap: 56px; columns: 2; }
+  .studio #constructing h2 { column-span: all; }
+  .studio .aside { float: right; width: 48%; margin: 0 0 24px 48px; }
+}
+@media (max-width: 999px) { .studio .aside { margin: 32px 0; } }
+@media (max-width: 640px) {
+  .studio .pair, .studio .uneven { grid-template-columns: 1fr; }
+  .studio .pair figure:nth-child(2) { margin: 0 0 0 18%; }
+  .studio .paints { grid-template-columns: 1fr 1fr; }
+  .studio .wide, .studio .bleed { margin-left: calc(-1 * clamp(20px, 4vw, 48px)); margin-right: calc(-1 * clamp(20px, 4vw, 48px)); }
+  .studio .bleed figcaption { padding: 0 20px; }
+}
