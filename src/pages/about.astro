@@ -1,6 +1,13 @@
 ---
 import Base from "../layouts/Base.astro";
-import body from "../content-html/about.html?raw";
+import words from "../content-html/about.html?raw";
+import { figure, withPictures } from "../lib/figure";
+
+const wide = "(min-width: 1200px) 900px, 100vw";
+const body = withPictures(words, {
+  install: figure({ file: "images/documentation/walpurgis-nebulah-1756196780853-red-gallery-harry-zed-hughes-1-smaller_orig.jpg", size: [1100, 723], kind: "life", sizes: wide, alt: "A gallery with a painting taller than a person on the left wall, and smaller paintings beyond it", caption: `<a href="/exhibitions/walpurgis-nebulah">Walpurgis Nebulah</a>, Red Gallery, Melbourne, 2017` }),
+  opening: figure({ file: "images/documentation/worlding-1756430826081-468757490_10164376045634115_950580225491841759_n.jpg", size: [2048, 1504], kind: "life", sizes: wide, alt: "People talking in a sunlit white gallery at an exhibition opening, with paintings along the walls", caption: `The opening of <a href="/exhibitions/worlding">Worlding</a>, Melbourne, 2016` }),
+});
 ---
 <Base title="About" description="About Ari Zed, who paints in oils in Western Australia. Earlier paintings are under the name Harry Zed Hughes." heroTitle="About Ari Zed" heroSubtitle="Painter · Writer · World builder" heroImage="images/Ari Zed banner narrow.jpg">
   <div class="prose" set:html={body} />

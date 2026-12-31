@@ -1,7 +1,29 @@
 ---
 import Base from "../layouts/Base.astro";
-import body from "../content-html/process.html?raw";
+import words from "../content-html/process.html?raw";
+import { figure, withPictures } from "../lib/figure";
+
+// Ari's text, word for word, with their own photographs, drawings and paintings.
+const doc = (f: string) => `images/documentation/february-portraits-project-${f}`;
+const wide = "(min-width: 1300px) 1000px, 100vw", half = "(min-width: 800px) 520px, 100vw";
+const row = (name: string, ...figures: string[]) => `<div class="${name}">${figures.join("")}</div>`;
+const paints: Record<string, string> = { "Phthalo Blue": "blue", "Indian Yellow": "yellow", "Alizarin Crimson": "crimson", "Titanium White": "white" };
+const src = (n: string) => (import.meta.env.DEV ? `/studio/${n}.jpg` : `/.netlify/images?url=${encodeURIComponent(`/studio/${n}.jpg`)}&w=480&q=82`);
+
+const body = withPictures(words, {
+  stacks: figure({ file: "images/HarryHughes_07.jpg", size: [2400, 1600], kind: "wide", sizes: wide, alt: "A painter by a sunlit studio window, looking through a stack of canvases" }),
+  drawings: row("pair",
+    figure({ id: "drawing-1", size: [1076, 800], sizes: half, alt: "Charcoal drawing of a dining table with a lamp and books, in front of a wide window", caption: "Charcoal drawing, 2012" }),
+    figure({ id: "drawing-6", size: [1092, 800], sizes: half, alt: "Charcoal drawing of a garden path winding between trees and a grass tree", caption: "Charcoal drawing, 2012" })),
+  palette: figure({ file: "/studio/palette.jpg", size: [1200, 800], kind: "wide", sizes: wide, alt: "A glass palette on a wooden bench with dabs of blue, pink, white and brown paint, a palette knife, a tube of paint and a jar" }),
+  surface: figure({ id: "anima-entering-platos-cave", file: "/studio/anima-surface.jpg", size: [1560, 1040], kind: "bleed", sizes: "100vw", alt: "Close up, the paint is scratched, scraped and veined: rust, olive and rose, with a small figure's legs in the light above", caption: "<em>Anima Entering Plato's Cave</em>, 2021 (detail). See the whole painting →" }),
+  several: row("pair uneven",
+    figure({ file: doc("1756276494614-10994262_786029794808876_1008677236761222160_o.jpg"), size: [1720, 1147], sizes: wide, alt: "A studio in a white vaulted room, with an easel, a trolley of paints and a dozen portraits on the walls and floor" }),
+    figure({ file: doc("1756454925798-509292937_10055702587841504_1657591934039131672_n.jpg"), size: [901, 513], sizes: half, alt: "A painter stands at an easel, painting a red portrait of a man who sits in front of a velvet curtain", caption: `Painting Liam's portrait, <a href="/exhibitions/february-portraits-project">February Portraits Project</a>, 2015` })),
+  horse: figure({ id: "temple", file: "/studio/temple-horse.jpg", size: [1350, 1100], kind: "aside", sizes: half, alt: "A white horse stands among a crowned man, a sleeping woman and a woman with a staff, below a small domed temple", caption: "<em>Temple</em>, 2025 (detail)" }),
+}).replace(/<li>([^<]+)<\/li>/g, (_, n: string) => `<li><img src="${src(paints[n])}" width="480" height="600" alt="" loading="lazy" />${n}</li>`)
+  .replace("</ul>", `</ul>\n  <p class="aside-note">Each colour is a detail from one of the paintings. You can also <a href="/gallery">mix all four in the studio on Ouranos</a>.</p>`);
 ---
-<Base title="Process" description="How Ari Zed paints: envisioning, materials, technique, flow and symbols." heroTitle="Studio Process" heroSubtitle="Envisioning · Materials · Technique · Flow" heroImage="images/HarryHughes_06.jpg">
-  <div class="prose" set:html={body} />
+<Base title="In the Studio" description="How Ari Zed, formerly Harry Zed Hughes, paints: imagination, drawing, four colours and oil paint." heroTitle="In the Studio" heroSubtitle="Imagination · Drawing · Colour · Oil paint" heroImage="images/HarryHughes_06.jpg">
+  <article class="studio" set:html={body} />
 </Base>

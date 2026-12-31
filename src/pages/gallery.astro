@@ -8,7 +8,7 @@ import philosophy from "../content-html/castle-ideas.html?raw";
 import about from "../content-html/about.html?raw";
 import cv from "../content-html/cv.html?raw";
 import process from "../content-html/process.html?raw";
-import worlds from "../content-html/worlds.html?raw";
+import worlds from "../content-html/sky-theatre.html?raw";
 import documentation from "../data/documentation.json";
 
 /*
@@ -29,8 +29,8 @@ ideas.push(...five.map(([, name, text], i): [string, string, string] => [`step${
 const plain = (html: string) => html.replace(/<div class="cta-section">[\s\S]*$/, "").replace(/<div class="stats-grid">[\s\S]*?<\/div>\s*<\/div>/, "").replace(/<div class="archive-box">[\s\S]*?<\/div>/, "").replace(/<p class="center">[\s\S]*?<\/p>/, "").replace(/<img[^>]*>/g, "").replace(/<\/?(?:div|section)[^>]*>/g, "").replace(/<(\/?)h2>/g, "<$1h3>");
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const shows = (documentation.exhibitions as { id: string; name: string; year: string | number; location?: string; description?: string; thumbnailImage: string; artworks?: string[] }[]).slice().sort((a, b) => Number(a.year) - Number(b.year));
-ideas.push(["about", "Ari Zed", plain(about.replace(/<p class="onward">[\s\S]*?<\/p>/g, "")).replace(/<\/?a\b[^>]*>/g, "")], ["cv", "CV", plain(cv)], ["worlds", "Worlds", plain(worlds)],
-  ...NOTES.map(([id, name]): [string, string, string] => { const words = process.match(new RegExp(`id="${id}-section">\\s*<h2>[^<]*</h2>([\\s\\S]*?)</div>`))?.[1]; if (!words) throw new Error(`The Process page has no part called ${id}`); return [`note-${id}`, name, words]; }),
+ideas.push(["about", "Ari Zed", plain(about.replace(/<p class="onward">[\s\S]*?<\/p>|<!--[\s\S]*?-->/g, "")).replace(/<\/?a\b[^>]*>/g, "")], ["cv", "CV", plain(cv)], ["worlds", "Worlds", plain(worlds)],
+  ...NOTES.map(([id, name]): [string, string, string] => { const words = process.match(new RegExp(`<section id="${id}">\\s*<h2>[^<]*</h2>([\\s\\S]*?)</section>`))?.[1].replace(/<!--[\s\S]*?-->|<\/?a\b[^>]*>/g, ""); if (!words) throw new Error(`In the Studio has no part called ${id}`); return [`note-${id}`, name, words]; }),
   ...shows.map((e): [string, string, string] => { const some = (e.artworks ?? []).map((x) => artworksSorted.find((a) => a.id === x || a.title === x)).filter((a) => !!a && a.images?.medium).slice(0, 12); return [`show-${e.id}`, e.name, `<p class="where">${esc([e.year, e.location].filter(Boolean).join(" · "))}</p>${(e.description ?? "").split(/\n\s*\n/).filter((p) => p.trim()).map((p) => `<p>${esc(p.trim())}</p>`).join("")}<div class="some">${some.map((a) => `<figure><img src="${imageUrl(a!.images.medium, 384)}" alt="" loading="lazy" /><figcaption>${esc(a!.title)}</figcaption></figure>`).join("")}</div>`]; }));
 /** Pictures for those places, for a phone and for a computer. */
 const pair = (path: string, phone: number, computer: number) => [imageUrl(path, phone), imageUrl(path, computer)], easel = artworksSorted.find((a) => a.id === "temple")!, size = parseSize(easel.dimensions)!;
@@ -289,8 +289,25 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
   <body>
     <canvas id="scene"></canvas>
     <p class="draft" id="draft" role="status" hidden>Draft. Only you can see this.</p>
-    <a class="hud-link" href="/artworks">← Classic gallery</a>
+    <a class="hud-link" id="wayOut" href="/artworks">← Classic gallery</a>
     <button class="hud-link hud-back" id="back" type="button">← Step back</button>
+    <script is:inline>
+      // Whoever came in from another page of the site is led back to that page. Remembered for the tab, because a phone holds the world in a page within this one.
+      (() => {
+        const KEY = "ouranos-from", out = document.getElementById("wayOut");
+        try {
+          if (window.top === window && performance.getEntriesByType("navigation")[0]?.type !== "reload") {
+            const r = document.referrer ? new URL(document.referrer) : null;
+            if (r && r.origin === location.origin) { if (!/^\/(gallery|desk|host)/.test(r.pathname)) sessionStorage.setItem(KEY, r.pathname + r.search); }
+            else sessionStorage.removeItem(KEY);
+          }
+          const from = sessionStorage.getItem(KEY);
+          if (!from || !from.startsWith("/") || from.startsWith("//")) return;
+          const name = { "": "the front page", "/about": "About", "/process": "In the Studio", "/artworks": "the paintings", "/magicians-castle": "the book" }[from.replace(/\?.*$/, "").replace(/\/$/, "")];
+          out.href = from; out.textContent = "← Back" + (name ? " to " + name : from.startsWith("/artworks/") ? " to the painting" : "");
+        } catch { /* no storage: the way out stays the classic gallery */ }
+      })();
+    </script>
     <form class="ask" id="ask" name="enquiry" method="POST" action="/thanks?form=contact" data-netlify="true" netlify-honeypot="company" aria-label="Enquire about this painting">
       <button class="map-close" id="askClose" type="button" aria-label="Close">×</button>
       <h2 id="askTitle">Enquire</h2>

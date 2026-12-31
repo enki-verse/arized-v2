@@ -1,0 +1,10 @@
+---
+import { around } from "../lib/pages";
+const turn = around(Astro.props.path);
+---
+{turn && (
+  <nav class="page-turn" aria-label="Previous and next page">
+    <a href={turn.prev.href} rel="prev"><span><i aria-hidden="true">←</i> Previous</span><b>{turn.prev.label}</b></a>
+    <a href={turn.next.href} rel="next"><span>Next <i aria-hidden="true">→</i></span><b>{turn.next.label}</b></a>
+  </nav>
+)}

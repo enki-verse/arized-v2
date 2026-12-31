@@ -43,7 +43,11 @@
   status = 301
 [[redirects]]
   from = "/worlds.html"
-  to = "/worlds"
+  to = "/about/#world-building"
+  status = 301
+[[redirects]]
+  from = "/worlds"
+  to = "/about/#world-building"
   status = 301
 [[redirects]]
   from = "/philosophy.html"

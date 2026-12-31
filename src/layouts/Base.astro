@@ -1,7 +1,9 @@
 ---
 import "../styles/site.css";
 import Newsletter from "../components/Newsletter.astro";
+import PageTurn from "../components/PageTurn.astro";
 import { imageUrl } from "../lib/data";
+import { MENU } from "../lib/pages";
 
 interface Props {
   title: string;
@@ -35,23 +37,6 @@ const src = (p: string, w: number) =>
   /^https?:/.test(p) ? p : p.startsWith("/") ? (import.meta.env.DEV ? p : `/.netlify/images?url=${encodeURIComponent(p)}&w=${w}&q=80`) : imageUrl(p, w);
 const heroBg = heroImage ? `url("${src(heroImage, 2000)}")` : heroTone;
 
-// Pages that aren't in the menu light up the link they are reached from.
-const nav: { heading?: string; links: { href: string; label: string; tag?: string; also?: string }[] }[] = [
-  { heading: "See", links: [
-    { href: "/artworks", label: "Artworks" },
-    { href: "/gallery", label: "Walk Ouranos", tag: "3D" },
-    { href: "/exhibitions", label: "Exhibitions", also: "/auction" },
-  ] },
-  { heading: "Explore", links: [
-    { href: "/worlds", label: "Worlds" },
-    { href: "/philosophy", label: "Philosophy" },
-    { href: "/process", label: "Process" },
-  ] },
-  { links: [
-    { href: "/about", label: "About", also: "/cv" },
-    { href: "/contact", label: "Contact" },
-  ] },
-];
 const on = (href: string) => path === href || path.startsWith(href + "/");
 ---
 <!doctype html>
@@ -89,7 +74,7 @@ const on = (href: string) => path === href || path.startsWith(href + "/");
         <a class="logo" href="/">Ari Zed</a>
       </div>
       <div class="nav-menu">
-        {nav.map(({ heading, links }) => (
+        {MENU.map(({ heading, links }) => (
           <div class="nav-group">
             {heading && <p class="nav-heading" id={`nav-${heading.toLowerCase()}`}>{heading}</p>}
             <ul aria-labelledby={heading && `nav-${heading.toLowerCase()}`}>
@@ -122,6 +107,7 @@ const on = (href: string) => path === href || path.startsWith(href + "/");
         <slot />
       </main>
 
+      {!splash && !viewer && <PageTurn path={path} />}
       {!splash && !viewer && (
         <footer class="site-footer">
           <div class="footer-inner">
