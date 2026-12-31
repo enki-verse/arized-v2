@@ -24,7 +24,7 @@ npm run build
 
 ## Pages
 
-`/`, `/artworks`, `/artworks/<id>` (one per work), `/exhibitions`, `/exhibitions/<id>`, `/philosophy`, `/process` (In the Studio), `/about`, `/artist`, `/cv`, `/contact`, `/selection` (paintings a visitor has collected, kept in their browser, to save as a PDF), `/auction` (Imagined Worlds archive), `/magicians-castle` and `/magicians-castle/<chapter>` (the book; its chapters are listed in `src/lib/book.ts`).
+`/`, `/artworks`, `/artworks/<id>` (one per work), `/exhibitions`, `/exhibitions/<id>`, `/philosophy`, `/process` (In the Studio), `/about`, `/cv`, `/contact`, `/selection` (paintings a visitor has collected, kept in their browser, to save as a PDF), `/auction` (Imagined Worlds archive), `/magicians-castle` and `/magicians-castle/<chapter>` (the book; its chapters are listed in `src/lib/book.ts`).
 
 Text pages are kept as HTML fragments in `src/content-html/`. About (`about.html`), In the Studio (`process.html`) and Philosophy (`philosophy.html`) are Ari's own text: do not reword them. `castle-ideas.html` is the older outline of the philosophy, which only Ouranos uses (blackboards, star, ponds and waiting screen), and so is `sky-theatre.html`, which was the page called Worlds; `/worlds` now leads to About.
 

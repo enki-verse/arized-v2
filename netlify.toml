@@ -66,9 +66,14 @@
   from = "/artworks/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future-"
   to = "/artworks/the-solar-wind-is-the-voice-of-eros-calling-us-towards-the-future/"
   status = 301
+# The old page of The Fertile Ascent, which About has taken in. Its words are in the history: git show db85f94:src/content-html/artist.html
+[[redirects]]
+  from = "/artist"
+  to = "/about/#fertile-ascent"
+  status = 301
 [[redirects]]
   from = "/artist.html"
-  to = "/artist"
+  to = "/about/#fertile-ascent"
   status = 301
 [[redirects]]
   from = "/cv.html"

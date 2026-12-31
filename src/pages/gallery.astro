@@ -39,21 +39,28 @@ const places: PlaceData = {
   canvas: { img: pair(easel.images.large ?? easel.images.medium, 1024, 2048), w: size.w / 100, h: size.h / 100 },
   worlds: ["the-fairy-raid-230cm-140cm", "i-of-the-storm-120x160cm", "ulysses-and-the-promethians-deriding-saturn-and-the-fires-of-self-consuming-equality", "floating-castle-2", "unlocked", "armchair-traveler", "luna", "wanderer"].map((id) => artworksSorted.find((a) => a.id === id)!).filter(Boolean).map((a) => pair(a.images.large ?? a.images.medium, 768, 1200)),
 };
-/** For the waiting screen: paintings to drift towards (with the point the eye is drawn to), and lines exactly as they stand in castle-ideas.html. */
-const said = philosophy.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ");
+/**
+ * For the waiting screen: Ari's own lines (brief of 31 December 2026, word for word), each with a painting and the point in it the eye is drawn to.
+ * Which comes first is chosen in the page (id="opening" below), so that nobody meets the same one each time.
+ */
 const slides = ([
-  ["i-of-the-storm-120x160cm", "55% 30%", "My art and worldview takes consciousness as primary, and the material world is its extrinsic appearance."],
-  ["wanderer", "68% 22%", "We are not biological machines struggling to understand an external universe, we are focal points where infinite consciousness gains perspective on itself."],
-  ["floating-castle-2", "48% 30%", "There are so many ways for the world to be understood."],
-  ["forever-through-this-mist-of-desire", "35% 26%", "Art becomes a bridge for consciousness expansion."],
-  ["armchair-traveler", "35% 48%", "Reality becomes malleable."],
-  ["the-tempest-after-giorgione-", "50% 45%", "Whole worlds may exist within this theatre which is vast and cavernous."],
-  ["post-history-magic-infinitely-more-complex-as-it-contains-the-accumulative-sonic-boom-of-history", "48% 55%", "When truth and morality become unclear, beauty provides reliable navigation toward expanded consciousness."],
-  ["the-fisher-king-esalan-institute", "60% 40%", "In this view of reality artwork is a bridge."],
-] as const).flatMap(([id, toward, line]) => {
-  if (!said.includes(line)) throw new Error(`Not in castle-ideas.html, word for word: ${line}`);
+  ["i-of-the-storm-120x160cm", "55% 62%", "Between us we’ve already begun to make a world."], // the first in this list is the one a visit sometimes opens with
+  ["temple", "78% 60%", "I would quite like to live in one of my paintings. Although I’d have to be fairly careful about which one."],
+  ["the-sorcerers-apprentice", "44% 40%", "What lies on the other side of a painted mountain?"],
+  ["forever-through-this-mist-of-desire", "78% 45%", "You cannot love what you have not first separated from."],
+  ["sky-castle", "45% 45%", "I find it much easier to think about something if I can wander around inside it."],
+  ["flowering", "55% 45%", "Consider the extraordinary lengths to which life goes in its efforts to seduce itself."],
+  ["giant-on-utopia", "50% 3%", "Perhaps we are gods who have only recently discovered our powers."],
+  ["golden-dawn", "50% 40%", "What would make this situation more beautiful?"],
+  ["wanderer", "68% 22%", "Have you ever felt homesick for a place you’ve never been?"],
+  ["growing-and-dying", "50% 35%", "Sometimes it takes months to find out what an image wants to become."],
+  ["who-is-dreaming-who", "70% 55%", "If we were all one, who would there be to fall in love with?"],
+  ["milk-of-paradise", "50% 60%", "We are the offspring of Eros.", ["Aristophanes", "The Birds"]], // the passage in the exhibition Allegory of Space (2014), where Eros comes out of an egg
+  ["the-tempest-after-giorgione-", "50% 88%", "A limitless picnic at the end of time."],
+] as [string, string, string, [string, string]?][]).map(([id, toward, line, from]) => {
   const a = artworksSorted.find((x) => x.id === id && x.images?.medium);
-  return a ? [{ small: imageUrl(a.images.medium, 768), large: imageUrl(a.images.large ?? a.images.medium, 1600), title: a.title.replace(/\s*\d+x\d+cm$/, "").trim(), toward, line }] : [];
+  if (!a) throw new Error(`No painting for the waiting screen: ${id}`);
+  return { small: imageUrl(a.images.medium, 768), large: imageUrl(a.images.large ?? a.images.medium, 1600), title: a.title.replace(/\s*\d+x\d+cm$/, "").trim(), toward, line, from };
 });
 const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: hangNow?.title ?? "", words: hangNow?.words ?? "", plan, works: Object.fromEntries([...hanging].map((id) => [id, packs[id]])) };
 ---
@@ -90,12 +97,13 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .drift img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.8s ease; animation: drift 16s linear both; will-change: transform, opacity; }
       .drift img.on { opacity: 1; }
       @keyframes drift { from { transform: scale(1.03); } to { transform: scale(1.3); } }
-      .intro::after { content: ""; background: linear-gradient(to bottom, rgba(12, 8, 26, 0.62), rgba(12, 8, 26, 0) 30%, rgba(12, 8, 26, 0) 42%, rgba(12, 8, 26, 0.72) 70%, rgba(12, 8, 26, 0.94)); pointer-events: none; }
-      .drift-words { position: relative; height: calc(clamp(1.15rem, 2.6vw, 1.55rem) * 5.8 + 40px); }
-      .drift-words > div { position: absolute; inset: 0; padding: 0 12px; display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; transition: opacity .6s ease; will-change: opacity; } .drift-words > div.on { opacity: 1; }
-      .drift-words q { quotes: none; font: italic 400 clamp(1.15rem, 2.6vw, 1.55rem)/1.45 "Playfair Display", serif; text-wrap: balance; text-shadow: 0 1px 14px rgba(0,0,0,0.6); }
+      .intro::after { content: ""; background: linear-gradient(to bottom, rgba(12, 8, 26, 0.66), rgba(12, 8, 26, 0.42) 22%, rgba(12, 8, 26, 0) 38%, rgba(12, 8, 26, 0) 44%, rgba(12, 8, 26, 0.52) 60%, rgba(12, 8, 26, 0.76) 74%, rgba(12, 8, 26, 0.95)); pointer-events: none; }
+      .drift-words { position: relative; --line: clamp(1.35rem, 2.9vw, 2rem); height: calc(var(--line) * 5.6 + 58px); }
+      .drift-words > div { position: absolute; inset: 0; padding: 0 12px; display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; transition: opacity .9s ease; will-change: opacity; } .drift-words > div.on { opacity: 1; }
+      .drift-words q { quotes: none; font: italic 400 var(--line)/1.38 "Playfair Display", serif; text-wrap: balance; text-shadow: 0 1px 3px rgba(12,8,26,0.55), 0 1px 18px rgba(12,8,26,0.75); }
       .drift-words small { margin-top: 10px; font: 400 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.04em; color: rgba(255,255,255,0.72); }
-      .intro.titled .drift-words q { display: none; }
+      .drift-words cite { margin-top: 8px; font: 400 0.86rem "Playfair Display", serif; color: rgba(255,255,255,0.86); text-shadow: 0 1px 10px rgba(0,0,0,0.6); }
+      .intro.titled .drift-words :is(q, cite) { display: none; }
       .dawn { position: relative; width: min(320px, 78vw); height: 64px; margin: 14px auto 0; clip-path: inset(-140px -60px 0 -60px); border-bottom: 1px solid rgba(255, 214, 140, 0.55); }
       .dawn::before, .dawn::after { content: ""; position: absolute; left: 50%; bottom: 0; border-radius: 50%; transition: transform 1.4s ease-out, opacity 1.4s; }
       .dawn::before { width: 220px; height: 220px; margin: 0 0 -96px -110px; background: radial-gradient(circle, rgba(255, 206, 120, 0.6), rgba(255, 170, 90, 0.16) 45%, rgba(255, 160, 80, 0) 68%); opacity: calc(0.15 + 0.85 * var(--up)); transform: translateY(calc((1 - var(--up)) * 60px)); }
@@ -108,11 +116,13 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
       .intro-kicker { font: 500 0.72rem "Space Grotesk", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #ffe9bd; text-shadow: 0 1px 10px rgba(12, 8, 26, 0.7); margin-bottom: 18px; }
       .intro h1 { font: 400 clamp(3rem, 9vw, 5.5rem)/1 "Playfair Display", serif; letter-spacing: -0.01em; text-shadow: 0 4px 30px rgba(0,0,0,0.4); }
       .intro p { margin: 18px auto 0; max-width: 420px; font-size: 1rem; line-height: 1.7; color: rgba(255,255,255,0.92); text-shadow: 0 1px 12px rgba(12, 8, 26, 0.75); }
+      .intro .island + .island { margin-top: 6px; }
       .intro .showing { display: none; }
       .intro.titled .showing { display: block; } .intro.titled .island { display: none; }
       .intro .showing h2 { margin-top: 20px; font: 400 clamp(1.4rem, 4vw, 2rem)/1.25 "Playfair Display", serif; } .intro .showing p { white-space: pre-line; } .intro .showing p:empty { display: none; }
       .draft { position: fixed; z-index: 21; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 999px; background: #ffe2ad; color: #2c1810; font-size: 0.85rem; pointer-events: none; }
       .draft[hidden] { display: none; }
+      @media (max-height: 460px) { .drift-words { --line: 1.2rem; height: calc(var(--line) * 4.2 + 30px); } .drift-words > div :is(small, cite) { margin-top: 4px; } .intro-top { padding-top: 0; } .intro-kicker { margin-bottom: 6px; } .intro h1 { font-size: 2.1rem; } .dawn { height: 34px; margin-top: 4px; } } /* a phone on its side */
       .intro .keys { margin-top: 16px; font: 400 0.78rem "Space Grotesk", sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.6); }
       .intro .actions { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
       .btn-gold { font: 500 0.8rem "Space Grotesk", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; padding: 15px 30px; border-radius: 999px; border: 0; cursor: pointer; color: #fff; background: linear-gradient(135deg, #DAA520, #B8860B); box-shadow: 0 10px 30px rgba(218,165,32,0.35); text-decoration: none; }
@@ -400,16 +410,42 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
         <div class="idea-text" id="ideaText" tabindex="0"></div>
       </div>
     </div>
+    <script type="application/json" id="slides" set:html={JSON.stringify(slides).replace(/</g, "\\u003c")}></script>
     <div class="intro" id="intro">
-      <div class="drift" id="drift">{slides[0] && <picture><source media="(pointer: coarse)" srcset={slides[0].small} /><img class="on" src={slides[0].large} alt="" fetchpriority="high" style={`transform-origin:${slides[0].toward};object-position:${slides[0].toward}`} /></picture>}</div>
+      <div class="drift" id="drift"></div>
       <div class="intro-card">
         <div class="intro-top">
           <div class="intro-kicker">Ari Zed · a gallery above the clouds</div>
           <h1>Ouranos</h1>
           <div class="showing"><h2 id="showTitle"></h2><p id="showWords"></p></div>
-          <p class="island">An island adrift in a sea of cloud, where a great creature glides through the clouds. The paintings hang at their true size.</p>
+          <p class="island">An island adrift in a sea of clouds, inhabited by an enormous and rather mysterious creature.</p>
+          <p class="island">The paintings are hung at their actual dimensions.</p>
         </div>
-        <div class="drift-words" id="driftWords">{slides[0] && <div class="on"><q>{slides[0].line}</q><small>{slides[0].title}</small></div>}</div>
+        <div class="drift-words" id="driftWords"></div>
+        <script is:inline id="opening">
+          // The order of the lines for this visit, chosen before anything is drawn: first those this visitor has not met, and now and then Ari's own welcome at the head.
+          // On a phone the page within (ouranos/shell.ts) goes by the order of the page around it, or the picture would change as the one covers the other.
+          (() => {
+            const all = JSON.parse(document.getElementById("slides").textContent), key = "ouranos-lines";
+            let met = [], order = null;
+            try { met = JSON.parse(localStorage.getItem(key)) || []; } catch {}
+            if (!Array.isArray(met)) met = [];
+            try { if (parent !== window && Array.isArray(parent.ouranosLines)) order = [...parent.ouranosLines]; } catch {}
+            if (!order) {
+              const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+              const ids = all.map((_, i) => i), last = met[met.length - 1];
+              order = [...mix(ids.filter((i) => !met.includes(i))), ...mix(ids.filter((i) => met.includes(i) && i !== last)), ...ids.filter((i) => i === last)];
+              if (last !== 0 && Math.random() < 0.3) order = [0, ...order.filter((i) => i)];
+            }
+            window.ouranosLines = order;
+            const s = all[order[0]], img = new Image(), said = document.createElement("div"), q = document.createElement("q"), by = document.createElement("small");
+            img.fetchPriority = "high"; img.alt = ""; img.className = "on"; img.style.transformOrigin = img.style.objectPosition = s.toward;
+            img.src = matchMedia("(pointer: coarse)").matches ? s.small : s.large; document.getElementById("drift").append(img);
+            q.textContent = s.line; by.textContent = s.title; said.className = "on"; said.append(q);
+            if (s.from) { const c = document.createElement("cite"), i = document.createElement("i"); i.textContent = s.from[1]; c.append(s.from[0] + ", ", i); said.append(c); }
+            said.append(by); document.getElementById("driftWords").append(said);
+          })();
+        </script>
         <div class="dawn" id="dawn" role="progressbar" aria-label="Preparing the island" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         <div class="actions">
           <button class="btn-gold" id="enter" disabled>Preparing the island…</button>
@@ -431,7 +467,6 @@ const data = { mark: hangNow ? `${hangNow.id}.${hangNow.changed}` : "", title: h
     <div class="joy" id="joy"><span></span></div>
     <div class="nowebgl" id="nowebgl"><div><h1 style="font:400 2rem 'Playfair Display',serif">Ouranos needs WebGL</h1><p style="margin:12px 0 24px;color:#ccc">Your browser can't show the 3D gallery. The classic gallery has every painting.</p><a class="btn-gold" href="/artworks">Classic gallery</a></div></div>
 
-    <script type="application/json" id="slides" set:html={JSON.stringify(slides).replace(/</g, "\\u003c")}></script>
     <script type="application/json" id="places" set:html={JSON.stringify(places).replace(/</g, "\\u003c")}></script>
     <script type="application/json" id="works" set:html={JSON.stringify(data).replace(/</g, "\\u003c")}></script>
     <script>
