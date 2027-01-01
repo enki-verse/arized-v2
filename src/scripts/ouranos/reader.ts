@@ -5,7 +5,6 @@
  * and `data-site`, said only on the site. The lectern leaves both out.
  */
 import { CHAPTERS, chapterUrl } from "../../lib/book";
-import { IDEAS } from "./house-map";
 import { turnPage } from "./page-turn";
 
 /** `idea`: which part of the philosophy, on a blackboard or as the little castle on the balcony. */
@@ -13,7 +12,7 @@ export type Readable = { kind: "book" | "letter" | "castle" | "board" | "stone" 
 const KEY = "ouranos-book2"; // a new edition starts at its beginning
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void; /** An idea from the Philosophy page has been come upon. */ found: (idea: string) => void }) {
+export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: () => boolean; rustle: () => void; }) {
   const panel = $("book"), text = $("bookText"), list = $<HTMLSelectElement>("bookList"), prev = $<HTMLButtonElement>("bookPrev"), next = $<HTMLButtonElement>("bookNext"), call = $<HTMLButtonElement>("bookCall"), say = $("bookCallSaid");
   const letter = $("letter"), sheet = $("letterText"), idea = $("idea");
   let at = -1, near: Readable | null = null, asked = 0, stop = () => {};
@@ -58,8 +57,7 @@ export function makeReader(o: { onOpen: () => void; onClose: () => void; calm: (
   const show = (key: string) => {
     const from = document.querySelector<HTMLTemplateElement>(`#ideas template[data-idea="${key}"]`), page = $("ideaText"); if (!from) return;
     page.replaceChildren(from.content.cloneNode(true)); page.querySelector("h2")!.id = "ideaTitle"; page.scrollTop = 0;
-    if (IDEAS.includes(key)) { const p = document.createElement("p"); p.className = "idea-more"; p.textContent = "One of seven ideas. Somewhere in Vatel’s library, a point of the star is lit."; page.append(p); }
-    idea.classList.add("show"); page.focus({ preventScroll: true }); o.found(key);
+    idea.classList.add("show"); page.focus({ preventScroll: true });
   };
   const shown = () => panel.classList.contains("show") || letter.classList.contains("show") || idea.classList.contains("show");
   const open = () => {

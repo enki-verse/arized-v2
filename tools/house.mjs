@@ -23,11 +23,10 @@ await stand(0, 8.5); await run(0.2, true); await snap("room");
 await p.evaluate(([x, z]) => window.__ouranos.stand(x, z, 0), at(-0.2, 13.2)); await run(0.1); // the passage below the castle is not the place
 await stand(0, 14); await run(0.1, true); check("nothing to read in the doorway", !(await p.evaluate(() => document.getElementById("bookCall").classList.contains("show"))));
 { const [x, z] = at(5.9, 13.3), [cx, cz] = at(0, 13.05); await p.evaluate((v) => window.__ouranos.stand(...v), [x, z, Math.atan2(x - cx, z - cz)]); } await run(0.1, true); let l = await run(0.05); check("on the balcony, by the castle", (await p.evaluate(() => document.getElementById("bookCall").classList.contains("show") && document.getElementById("bookCallSaid").textContent)), l.pos.join(" ")); await snap("castle");
-check("the star is dark", (await p.evaluate(() => window.__ouranos.lit())) === 0);
 if (mob) await p.tap("#bookCall"); else await p.keyboard.press("e");
 await p.waitForTimeout(700); const said = await p.locator("#ideaText").innerText(); check("the idea opens", /reality tunnel/.test(said) && (await p.evaluate(() => document.getElementById("idea").classList.contains("show"))), said.length); await snap("idea");
 if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.2);
-check("and closes", !(await p.evaluate(() => document.getElementById("idea").classList.contains("show")))); check("a point of the star is lit", (await p.evaluate(() => window.__ouranos.lit())) === 1);
+check("and closes", !(await p.evaluate(() => document.getElementById("idea").classList.contains("show"))));
 // the blackboards in the wings: each can be read, in its own words, without a way out to the website
 const wing = (e, u, v) => { const c = Math.cos(0.16), s = Math.sin(0.16), lx = e * (22.2 + u * c - v * s), lz = -2.6 + u * s + v * c; return [-50 + lx * Math.cos(T) + lz * Math.sin(T), -200 - lx * Math.sin(T) + lz * Math.cos(T)]; };
 const said7 = [];
@@ -44,7 +43,7 @@ for (const [e, u, v, ends, words] of [[1, -4.75, -1.5, 0, /extrinsic appearance/
   check(`board: ${await p.locator("#ideaText h2").textContent()}`, /board/i.test(call) && !said7.includes(await p.locator("#ideaText").textContent()) && !(await p.locator("#ideaText a").count()));
   if (mob) await p.tap("#ideaClose"); else await p.keyboard.press("Escape"); await run(0.1);
 }
-check("eight different boards, and the whole star is lit", new Set(said7).size === 8 && (await p.evaluate(() => window.__ouranos.lit())) === 7);
+check("eight different boards", new Set(said7).size === 8);
 await p.evaluate(() => window.__ouranos.stand(80, -186, 0)); await run(0.3, true); await snap("star"); check("the room is put away from the library", !(await great()));
 await stand(0, 60); await run(0.1); await arrived(); check("and comes back", true);
 // from painting to painting, without walking there

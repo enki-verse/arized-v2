@@ -32,8 +32,6 @@ export const fromWing = (e: number, u: number, v: number) => { const c = Math.co
 export const toWing = (lx: number, lz: number) => { const e = lx < 0 ? -1 : 1, c = Math.cos(WING.tilt), s = Math.sin(WING.tilt), a = e * lx - WING.x, b = lz - WING.z; return [e, a * c + b * s, b * c - a * s] as const; };
 /** Metres outside a wing's walls, negative inside them. */
 export const offWing = (x: number, z: number) => { const [, u, v] = toWing(...inHouse(x, z)); return Math.max(Math.abs(v) - WING.half, u - WING.end, -9 - u); };
-/** The seven ideas, in the order of the star's points in the library. */
-export const IDEAS = ["ground", "castle", "magician", "theatre", "avatars", "transformation", "imagination"];
 /** The blackboards. `idea`: which part of the philosophy. In a wing: the middle of the board, along the back wall or (`end`) on the end wall. */
 export const BOARD = { w: 3.3, h: 2, y: 0.98 };
 export const BOARDS: { idea: string; e: number; u: number; v: number; end?: boolean }[] = [

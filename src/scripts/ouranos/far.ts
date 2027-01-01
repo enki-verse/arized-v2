@@ -180,13 +180,8 @@ export async function makeFar(kit: Kit, { baked, whole, settled }: { baked: bool
     get readables() { return [...library.readables, ...cascade.readables, ...(great?.readables ?? [])]; },
     /** Have the great room ready although nobody is near yet, because somebody is on their way. */
     expect() { held = performance.now() + 60000; void fetchRoom(); },
-    /** Light a point of the star in the library for an idea that has been found. */
-    shine: library.shine,
     /** The pond mirrors the dusk once the evening has come, and the day again after it. */
     remirror(eve: number) { if (pondReady) { pond.mirror(eve); pictureAll(eve); } },
-    /** How far the ending has come, once the whole star is lit and someone stands inside. */
-    get ending() { return library.ending; },
-    set ending(v: number) { library.ending = v; },
     /** Whether the great room is there, for the paintings in it. */
     get great() { return !!great?.room.visible; },
     /** Where paintings out in the open hang. */
