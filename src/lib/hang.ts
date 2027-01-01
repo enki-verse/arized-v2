@@ -4,7 +4,7 @@
  * Works for sale take the best places: a third of the rotunda, the walls beside the arches that face whoever walks in,
  * and the middle of each group. Small works share a wall, hung close together.
  */
-import { centred, type LongHall, openEnds, OUTDOORS, toHouse, toOpen } from "./wall";
+import { centred, LATER_FROM, type LongHall, openEnds, OUTDOORS, toHouse, toOpen } from "./wall";
 
 export type Hung = { id: string; w: number; h: number; year: number; status: string }; // size in cm
 export type HallPlan<T> = {
@@ -19,13 +19,14 @@ const RECENT = 2020, WALL = 670, SMALL = 52;
 const area = (x: Hung) => x.w * x.h, sale = (x: Hung) => x.status === "available";
 
 export function planHang<T extends Hung>(all: T[]) {
-  const bySize = [...all].sort((a, b) => area(b) - area(a));
+  const own = OUTDOORS.slice(LATER_FROM), bySize = all.filter((x) => !own.includes(x.id)).sort((a, b) => area(b) - area(a));
   const small = (x: T) => Math.max(x.w, x.h) <= SMALL;
   const left = new Set(bySize.filter((x) => sale(x) || x.year >= RECENT));
   const older = bySize.filter((x) => !left.has(x));
   const take = (list: T[], n: number) => list.slice(0, n).map((x) => { left.delete(x); return x; });
   const of = (ok: (x: T) => boolean) => [...left].filter(ok);
 
+  // (those with a place of their own that came later are left out above and hung at the end, so nothing else moves for them)
   // Rotunda: fifteen places, every third one for sale, the largest of those facing the door.
   const saleBig = take(of(sale), 5), greats = take(bySize.filter((x) => !sale(x)), 10);
   const rotunda = Array.from({ length: 15 }, (_, i) => (i % 3 === 1 ? saleBig[[2, 1, 0, 3, 4][(i - 1) / 3]] : greats[i - Math.floor((i + 1) / 3)]));

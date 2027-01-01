@@ -12,11 +12,11 @@ export const LIBRARY_WALLS = [5, 3, 1, 7];
 export const HOUSE_PLACES = 6;
 /**
  * Places out in the open: five shelters by the paths, then the four walls of the pavilion, then eight small ones side by side in the cloister,
- * then eight down in the caverns and nine among the plants of the glasshouse (OUTSIDE in scripts/ouranos/garden-map.ts).
+ * then eight down in the caverns and nine among the plants of the glasshouse, and last a ninth in the caverns, which came later (OUTSIDE in scripts/ouranos/garden-map.ts).
  */
-export const OPEN_PLACES = 34;
-/** The first of the small ones, and how large a painting may be there; the first in the caverns, and in the glasshouse. */
-export const SMALL_FROM = 9, SMALL_ROOM = { w: 0.42, h: 0.62 }, CAVE_FROM = 17, GLASS_FROM = 25;
+export const OPEN_PLACES = 35;
+/** The first of the small ones, and how large a painting may be there; the first in the caverns, and in the glasshouse; the first of those that came later, kept at the end so that exhibitions already saved stay as they are. */
+export const SMALL_FROM = 9, SMALL_ROOM = { w: 0.42, h: 0.62 }, CAVE_FROM = 17, GLASS_FROM = 25, LATER_FROM = 34;
 /** How large a painting may be in one of the places in the open. */
 export const openRoom = (i: number) => (i >= SMALL_FROM && i < CAVE_FROM ? SMALL_ROOM : ROOM.open);
 
@@ -97,12 +97,13 @@ export function toHouse<T extends { id: string; w: number; h: number }>(rotunda:
 
 /**
  * The families that went out of doors, in the order of their places: the wanderers in the shelters, the works from Nyseion in the pavilion,
- * the dreamers in the cloister, the caverns (Xanadu and the iron egg mountains) down in the caverns, and Life World in the glasshouse.
+ * the dreamers in the cloister, the caverns (Xanadu and the iron egg mountains) down in the caverns, and Life World in the glasshouse; then "Initiate", in the caverns.
  */
 export const OUTDOORS = ["wanderer-in-the-ouranous-gardens", "wanderer", "red-wanderer", "wanderer-in-the-mist", "wanderer-in-arcadia", "nyseion-1", "nyseion-2", "nyseion-3", "improv-dance-on-nyseion-76-x-61cm", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `dreamer-${n}`),
   "through-caverns-measureless-to-man-down-to-a-sunless-sea", "iron-egg-mountains-near-the-entrance-to-yrya-s-cave-", "caverns-measureless-to-man", "where-alph-the-sacred-river-ran", "milk-of-paradise", "xanadu", "hunting-for-yrya-in-the-iron-egg-mountains", "elstir-on-a-sojourn-through-the-dark-rocky-caverns",
   "life-world", "life-world-wet-ware-mushroom-computer", "cloud-sinus-biosphere-layer-on-life-world", "keep-on-floating-on-outermost-layer-consisting-of-cloud-spaceships-on-life-world", "we-all-eat-each-other-continually-cloud-spaceship-production-beneath-outermost-layer-on-life-world", "homunculus-crossing-the-alps-on-life-world",
-  "adapa-lived-here-on-life-world", "cloud-spaceships-on-life-world", "the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy"];
+  "adapa-lived-here-on-life-world", "cloud-spaceships-on-life-world", "the-dangers-of-finally-finding-yourself-on-a-plane-of-unknowing-a-melting-jelly-the-giants-that-helped-construct-utopia-and-roam-on-life-world-are-born-from-eggs-that-are-scattered-through-the-galaxy",
+  "initiate"];
 /**
  * Paintings for the places in the open, taken from where they hung before those were there. A place for one painting that is left empty
  * gets the largest that fits it from the fullest side wall. `metre`: what a metre is in the sizes given.

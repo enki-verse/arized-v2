@@ -1,5 +1,5 @@
 // Round four and five: the caverns, the glasshouse and the courtyard reached on foot with real collisions, a step before each of their
-// seventeen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
+// eighteen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
 // the caverns only as somebody comes near, and keeps the two that stand in the open.
 //   node --import tsx tools/below.mjs        (MOBILE=1 for the phone)
 import { chromium } from "playwright-core";
@@ -16,7 +16,7 @@ const r1 = (v) => +v.toFixed(2), pt = ([x, z]) => [r1(x), r1(z)];
 // the places to walk to, and a step in front of each painting hung below (the last of the outdoor spots)
 const hung = OUTSIDE.slice(-(OPEN_PLACES - CAVE_FROM)).map((h, i) => [`painting ${i + 1}`, [r1(h.x), r1(h.z), r1(h.turn)]]); // looked at from somewhere in front: see below
 const SPOTS = [["caverns' doorway", pt(outOfCave(0, -2.2))], ["landing", pt(outOfCave(0.4, 1.8))], ["foot of the stair", pt(outOfCave(13.6, stairMid(13.6)))], ["hall", pt(outOfCave(19.3, 5))], ["balcony", pt(outOfCave(19.5, 9.8))],
-  ...hung.slice(0, 8), ["glasshouse door", pt(outOfGlass(0, 7.8))], ["glasshouse aisle", pt(outOfGlass(0, 0))], ...hung.slice(8), ["courtyard gate", pt(outOfCourt(0, 4))], ["by the old tree", pt(outOfCourt(-2.2, 1.6))], ["by the fire", pt(outOfCourt(3.95, 0.2))]];
+  ...hung.slice(0, 8), hung.at(-1), ["glasshouse door", pt(outOfGlass(0, 7.8))], ["glasshouse aisle", pt(outOfGlass(0, 0))], ...hung.slice(8, -1), ["courtyard gate", pt(outOfCourt(0, 4))], ["by the old tree", pt(outOfCourt(-2.2, 1.6))], ["by the fire", pt(outOfCourt(3.95, 0.2))]];
 const edge = { from: pt(outOfCave(19.5, 9.6)), to: pt(outOfCave(19.5, 16)) }; // straight out over the balcony's rail
 const out = mobile ? { bad: [] } : await p.evaluate(({ spots, edge }) => {
   const o = window.__ouranos, bad = [], ways = {}; let at = [-34, -148];

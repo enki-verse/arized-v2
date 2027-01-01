@@ -1,7 +1,8 @@
 /**
  * Most images still live in the original arized-website repo. They are served
  * through Netlify's Image CDN, which resizes and converts them on the fly,
- * so this repo stays small. Pictures added from the desk start with /pictures/.
+ * so this repo stays small. Pictures added from the desk start with /pictures/,
+ * and the few kept in this repo with /paintings/ (public/paintings).
  */
 export const IMAGE_ORIGIN =
   "https://raw.githubusercontent.com/enki-verse/arized-website/main/";
