@@ -1,5 +1,5 @@
 // Round four and five: the caverns, the glasshouse and the courtyard reached on foot with real collisions, a step before each of their
-// eighteen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
+// seventeen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
 // the caverns only as somebody comes near, and keeps the two that stand in the open.
 //   node --import tsx tools/below.mjs        (MOBILE=1 for the phone)
 import { chromium } from "playwright-core";
