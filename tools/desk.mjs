@@ -3,14 +3,17 @@
 import assert from "node:assert/strict";
 import { chromium, form, O, post, S, stop } from "./desk-server.mjs";
 import { complete, tidyPlan } from "../netlify/shared/hang.ts";
-import { AHEAD, BEHIND, CAVE_FROM, HOUSE_PLACES, LIBRARY_WALLS, OPEN_PLACES, OUTDOORS, PLACES, ROOMS } from "../src/lib/wall.ts";
+import { AHEAD, BEHIND, CAVE_FROM, HOUSE_PLACES, LATER_FROM, LIBRARY_WALLS, OPEN_PLACES, OUTDOORS, PLACES, ROOMS } from "../src/lib/wall.ts";
 
 // an exhibition from before the caverns moves its cavern paintings there once; after that each stays where it was put
 { const none = (n) => Array(n).fill(null), wall = () => ({ group: false, set: [] }), one = OUTDOORS[CAVE_FROM], read = (p) => complete(tidyPlan(JSON.parse(JSON.stringify(p))), () => ({ w: 0.6, h: 0.6 })), at = (p) => [p.rotunda[0], p.open.indexOf(one), p.open.length];
   const halls = [0, 1].map(() => ({ ahead: none(AHEAD), behind: none(BEHIND), walls: Array.from({ length: ROOMS }, (_, room) => [1, -1].map((side) => ({ room, side, ...wall() }))).flat() }));
   const old = read({ rotunda: [one, ...none(PLACES - 1)], chapel: null, halls, library: Array.from({ length: LIBRARY_WALLS }, wall), house: none(HOUSE_PLACES), open: none(CAVE_FROM) });
   assert.deepEqual(at(old), [null, CAVE_FROM, OPEN_PLACES]); assert.deepEqual(at(read(old)), at(old));
-  const moved = structuredClone(old); moved.open[CAVE_FROM] = null; moved.rotunda[0] = one; assert.deepEqual(at(read(read(moved))), [one, -1, OPEN_PLACES]); }
+  const moved = structuredClone(old); moved.open[CAVE_FROM] = null; moved.rotunda[0] = one; assert.deepEqual(at(read(read(moved))), [one, -1, OPEN_PLACES]);
+  // one from before the ninth place in the caverns gets its painting there once, unless it hangs elsewhere, was taken down since, or the caverns are empty
+  const late = OUTDOORS[LATER_FROM], short = (p) => ({ ...p, open: p.open.slice(0, LATER_FROM) }), last = (p) => read(read(p)).open[LATER_FROM];
+  assert.equal(last(short(old)), late); assert.equal(last({ ...short(old), chapel: late }), null); assert.equal(last({ ...old, open: old.open.with(LATER_FROM, null) }), null); assert.equal(last(short({ ...moved, rotunda: none(PLACES) })), null); }
 
 // papers arrive
 await form.formSubmitted({ data: { artwork: "The Fairy Raid", link: "https://arized.art/artworks/the-fairy-raid-230cm-140cm", name: "Test Collector", email: "collector@example.com", message: "Is this one still available?\n<img src=x onerror=window.bad=1>" } });

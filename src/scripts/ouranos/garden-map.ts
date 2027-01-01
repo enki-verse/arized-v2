@@ -102,13 +102,17 @@ const CAVE_WALLS: [u: number, v: number, face: number, wide: number][] = [
   [0.3, 2.79, Math.PI, 0.9], [7.5, stairMid(7.5) + 0.99, Math.PI, 0.7],
   [19.3, 2.41, 0, 1.9], [16, 2.41, 0, 1.6], [22.6, 2.41, 0, 1.6], [25.34, 6.15, -Math.PI / 2, 1.5], [25.34, 3.95, -Math.PI / 2, 1.5], [13.26, 5.7, Math.PI / 2, 1.5],
 ];
+/** One more in the hall, which came later: on the cliff side between the foot of the stair and the opening. */
+const CAVE_LATER: typeof CAVE_WALLS = [[15.2, 7.59, Math.PI, 1.5]];
+const inCaverns = ([u, v, face, wide]: (typeof CAVE_WALLS)[number]) => { const [x, z] = outOfCave(u, v); return { x, z, y: caveFloorAt(u, v), turn: Math.atan2(CAVE.t[0] * Math.sin(face) + CAVE.n[0] * Math.cos(face), CAVE.t[1] * Math.sin(face) + CAVE.n[1] * Math.cos(face)), wide }; };
 /** Where each painting out here hangs: the middle of its wall at the height of the floor, and the way it faces. First the shelters, then the pavilion and the cloister. */
 export const OUTSIDE = [
   ...SHELTERS.map((s) => { const v = -s.d / 2 + 0.265; return { x: s.x + Math.sin(s.turn) * v, z: s.z + Math.cos(s.turn) * v, y: s.y + s.up, turn: s.turn, wide: 1.9 }; }),
   ...PAVILION.walls.map((k) => { const a = PAVILION.turn + (k * Math.PI) / 4, d = PAVILION.r - 0.65; return { x: PAVILION.x + Math.sin(a) * d, z: PAVILION.z + Math.cos(a) * d, y: PAVILION.y + PAVILION.up, turn: a + Math.PI, wide: 2 }; }),
   ...Array.from({ length: 8 }, (_, i) => { const [x, z] = outOf(CLOISTER, (i - 3.5) * 0.47, DREAMERS.z + DREAMERS.thick / 2 + 0.03); return { x, z, y: CLOISTER.y, turn: CLOISTER.turn, wide: 0.42 }; }), // eight small ones side by side in the cloister
-  ...CAVE_WALLS.map(([u, v, face, wide]) => { const [x, z] = outOfCave(u, v); return { x, z, y: caveFloorAt(u, v), turn: Math.atan2(CAVE.t[0] * Math.sin(face) + CAVE.n[0] * Math.cos(face), CAVE.t[1] * Math.sin(face) + CAVE.n[1] * Math.cos(face)), wide }; }), // eight down in the caverns
+  ...CAVE_WALLS.map(inCaverns), // eight down in the caverns
   ...GLASS_STANDS.map(([u, v, face]) => { const [x, z] = outOfGlass(u, v); return { x, z, y: GLASSHOUSE.y + GLASSHOUSE.up, turn: GLASSHOUSE.turn + face, wide: 1.1 }; }), // nine among the plants of the glasshouse
+  ...CAVE_LATER.map(inCaverns),
 ];
 
 /* ---------- the rest ---------- */

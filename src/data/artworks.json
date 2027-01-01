@@ -6641,6 +6641,27 @@
       },
       "description": "",
       "dateAdded": "2025-08-28T05:57:07.000Z"
+    },
+    {
+      "id": "initiate",
+      "title": "Initiate",
+      "year": 2020,
+      "medium": "Oil on canvas",
+      "dimensions": "40 x 51 cm",
+      "price": 700,
+      "category": "paintings",
+      "subjects": [],
+      "exhibitions": [],
+      "available": true,
+      "featured": false,
+      "forSale": true,
+      "images": {
+        "thumbnail": "/paintings/initiate.jpg",
+        "medium": "/paintings/initiate.jpg",
+        "large": "/paintings/initiate.jpg"
+      },
+      "description": "",
+      "dateAdded": "2027-01-01T06:33:09.000Z"
     }
   ]
 }

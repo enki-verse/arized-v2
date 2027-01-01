@@ -21,7 +21,7 @@ const round = (x: number, z: number) => (TURN - Math.atan2(x, z)) % TURN; // clo
 
 export function walkOrder<T extends { at: Spot }>(hung: T[], halls: Halls): T[] {
   const place = ({ x, y, z }: Spot): number[] => {
-    const out = openAt({ x, y, z }, halls.open); if (out >= 0) return out >= 25 ? [6, 2, out] : out >= 17 ? [4, 0.5, out] : out >= 9 ? [6, 1, out] : out === 4 ? [6, 0, 0] : [4, WEST.indexOf(out), 0]; // the caverns lie on the way west, the glasshouse past the cloister
+    const out = openAt({ x, y, z }, halls.open); if (out >= 0) return out >= 34 ? [4, 0.5, 18.5] : out >= 25 ? [6, 2, out] : out >= 17 ? [4, 0.5, out] : out >= 9 ? [6, 1, out] : out === 4 ? [6, 0, 0] : [4, WEST.indexOf(out), 0]; // the caverns lie on the way west, the glasshouse past the cloister; the ninth in the caverns hangs at the foot of the stair, after the two on the way down
     if (inHouseAt({ x, y, z })) return [5, 100 * ((round(x - halls.house.x, z - halls.house.z) + halls.house.turn) % TURN), -y];
     if (acrossAt({ x, y, z })) return [7, Math.round(round(x - halls.library.x, z - halls.library.z) * 100), -y];
     const deep = Math.abs(x) - halls.x, across = (z - halls.z) * Math.sign(x); // negative on the left, walking in
@@ -48,7 +48,7 @@ export function tourStops<T extends { at: Spot; facing: Spot }>(order: T[], hall
     const { x, z } = o.at, deep = Math.abs(x) - halls.x, across = (z - halls.z) * Math.sign(x);
     let key: string; const out = openAt(o.at, halls.open);
     if (out >= 0 && out !== 2 && out !== 4 && out < 9) continue;
-    if (out >= 0) key = out >= 25 ? "glasshouse" : out >= 17 ? "caverns" : out >= 9 ? "cloister" : `open ${out}`;
+    if (out >= 0) key = out >= 34 ? "caverns" : out >= 25 ? "glasshouse" : out >= 17 ? "caverns" : out >= 9 ? "cloister" : `open ${out}`;
     else if (inHouseAt(o.at)) key = `house ${Math.floor(great++ / 2)}`;
     else if (acrossAt(o.at)) key = `library ${Math.floor(round(x - halls.library.x, z - halls.library.z) / (TURN / 4))}`;
     else if (deep < -1 || Math.abs(across) > halls.w / 2 + 0.1) key = z < CHAPEL_Z ? "chapel" : `rotunda ${Math.floor(nth++ / 3)}`;
