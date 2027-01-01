@@ -6648,11 +6648,11 @@
       "year": 2020,
       "medium": "Oil on canvas",
       "dimensions": "40 x 51 cm",
-      "price": 0,
+      "price": 700,
       "category": "paintings",
       "subjects": [],
       "exhibitions": [],
-      "available": false,
+      "available": true,
       "featured": false,
       "forSale": true,
       "images": {
