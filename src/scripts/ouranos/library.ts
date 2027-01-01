@@ -4,7 +4,6 @@
  * rug and sofa of Ari's painting "Library" (2009). Four of the walls under the windows are kept clear for paintings.
  */
 import * as THREE from "three";
-import { IDEAS } from "./house-map";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { roomLit } from "./baked";
 import { BRIDGES, deckY, LIBRARY } from "./bridges";
@@ -14,8 +13,7 @@ import type { Readable } from "./reader";
 import { landTop, landUnder } from "./land";
 import { nextFrame } from "./scanned";
 import { DUSK } from "./dusk";
-import { SIGN, UNSEEN } from "./unseen";
-import { asset } from "../../lib/asset";
+import { SIGN, SIGNPOST } from "./signpost";
 
 const { x: X, y: Y, z: Z, in: IN, out: OUT, floor: F } = LIBRARY;
 const TURN = Math.PI / 4, HALF = Math.tan(Math.PI / 8); // sides are numbered by eighths of a turn from the south, going east: 0 is the door
@@ -31,7 +29,6 @@ const HUES: Record<number, [number[], number[]]> = {
 const GAIN: Record<number, number> = { 7: 1.9, 6: 1.6, 5: 1.25, 4: 1.1, 3: 1.05, 2: 1, 1: 0.95 };
 type Pt = [number, number];
 type Pt3 = [number, number, number];
-/** The ideas on the Philosophy page, one to each point of the star. */
 /** A pointed arch as points, from the bottom left over the tip to the bottom right. */
 export function pointed(w: number, sill: number, spring: number, tip: number, n = 14): Pt[] {
   const a = w / 2, h = tip - spring, R = (a * a + h * h) / (2 * a), end = Math.asin(h / R), left: Pt[] = [[-a, sill]];
@@ -346,16 +343,9 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
   { const string = prop(cord, new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 6), loose(new THREE.MeshStandardMaterial({ color: 0xe8d9b0, roughness: 0.9 })), 0, -0.17, 0), bead = prop(cord, new THREE.SphereGeometry(0.018, 16, 12), brass, 0, -0.35, 0); for (const o of [string, bead]) o.userData.area = ""; }
   const clock = makeClock(kit, loose, brass); clock.group.position.set(-0.55, F + 2.665, IN - 0.24); clock.group.rotation.y = Math.PI; side(g, 2).add(clock.group);
   const dusk = { value: 1 }; let glows = true, pull = 0; // how lit the room is; whether the lamp is on; how far its cord is down
-  /* the ending: once all seven points of the star are lit, the room goes dark, the model worlds shine like stars, and something appears */
-  const lit7 = new Set<number>(); let ending = 0;
-  const halos = worlds.balls.map((b, i) => { const s = (b.geometry as THREE.SphereGeometry).parameters.radius, h = new THREE.Mesh(new THREE.SphereGeometry(s * 2.6, 24, 16), new THREE.ShaderMaterial({ uniforms: { uOn: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
-    vertexShader: "varying float vF; void main() { vec3 n = normalize(normalMatrix * normal), v = normalize((modelViewMatrix * vec4(position, 1.0)).xyz); vF = pow(max(0.0, dot(n, v)), 1.6); // the far side of the sphere: brightest straight behind the world, gone at its rim gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float uOn; varying float vF; void main() { gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * (vF * 1.6 + pow(vF, 6.0) * 3.0) * uOn, 1.0); }` })); h.renderOrder = 4; h.visible = false; h.userData.area = ""; b.parent!.add(h); b.userData.halo = h; b.userData.phase = i * 1.7; return h; });
-  const unseen = makeUnseen(kit); unseen.group.position.set(X, Y + F + 2.15, Z - 0.2); room.add(unseen.group);
 
   kit.shadowed(out); kit.shadowed(g);
   g.traverse((o) => { if (o.userData.pane || o.userData.lace || o.userData.books) o.castShadow = false; });
-  for (const h of halos) h.castShadow = h.receiveShadow = false;
   const shade = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(doorway.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0x120a16 })); shade.position.set(X, Y, Z + IN + 0.3); to.add(shade); // stands in for the room from far off
   let seen = false;
   return {
@@ -369,18 +359,7 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
     dims(o: THREE.Object3D, left = 0.1) { darken(o, dusk, left); },
     /** Pull the lamp's cord. */
     lamp() { glows = !glows; pull = 1; },
-    /** How far the ending has come, from 0 to 1, for checks. */
-    get ending() { return ending; },
-    set ending(v: number) { ending = v; },
     readables: [{ kind: "deed", say: "Pull the lamp’s cord", x: lampAt.x, z: lampAt.z, y: lampAt.y, near: 1.6 }, { kind: "letter", x: X + letterAt.x, z: Z + letterAt.z, y: Y + letterAt.y, near: 1.9 }, { kind: "book", x: X, z: Z - 3.55, y: Y + F + 1.1, near: 4.2 }] as Readable[],
-    /** Light the star's point for an idea from the Philosophy page, in the order they have there. */
-    shine(idea: string) {
-      const i = IDEAS.indexOf(idea); if (i < 0 || lit7.has(i)) return; lit7.add(i);
-      const turn = (n: number) => (n === 6 ? 0 : (n + 1.5) * TURN), at = (a: number, r: number) => [Math.sin(a) * r, 0, Math.cos(a) * r], tip = at((i + 1) * TURN, 3.1), l = at(turn((i + 6) % 7), 1.18), r = at(turn(i), 1.18), g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute([...l, ...tip, 0, 0, 0, 0, 0, 0, ...tip, ...r], 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals();
-      const [deep, light] = HUES[i + 1], m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...(deep.map((d, n) => (d + light[n]) * 0.75) as Pt3)), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-      m.position.y = F + 0.006; m.name = "shine"; room.add(m);
-    },
     /** Take the picture that the frosted windows show. Call it once the room has its light. */
     frost() {
       const was = room.visible; room.visible = true; shade.visible = false;
@@ -392,12 +371,8 @@ export async function makeLibrary(to: THREE.Object3D, kit: Kit) {
       if (near !== room.visible || !seen) { room.visible = near; shade.visible = !near; if (near && !seen) kit.reshade(); seen ||= near; }
       if (!near) return;
       worlds(t); model.position.y = 1.28 + 0.02 * Math.sin(t * 0.5); model.rotation.y = -0.3 + t * 0.035; clock.update(t);
-      const inside = Math.max(Math.abs(cam.x - X), Math.abs(cam.z - Z), (Math.abs(cam.x - X) + Math.abs(cam.z - Z)) * Math.SQRT1_2) < IN - 0.3;
-      if (dt) ending = THREE.MathUtils.clamp(ending + (lit7.size === IDEAS.length && inside ? dt / 7 : -dt / 2.5), 0, 1);
-      const e = THREE.MathUtils.smoothstep(ending, 0, 0.45), show = THREE.MathUtils.smoothstep(ending, 0.4, 1);
-      dusk.value += ((glows ? 1 : 0) * (1 - e) - dusk.value) * (dt ? Math.min(1, dt * 3.2) : 1); // a still picture shows where it settles pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
-      worlds.balls.forEach((b, i) => { const h = b.userData.halo as THREE.Mesh; h.visible = e > 0.01; (h.material as THREE.ShaderMaterial).uniforms.uOn.value = e * (0.75 + 0.25 * Math.sin(t * (1.3 + i * 0.37) + b.userData.phase)); });
-      unseen.show(show, t, Math.atan2(cam.x - X, cam.z - (Z - 0.2)));
+      dusk.value += ((glows ? 1 : 0) - dusk.value) * (dt ? Math.min(1, dt * 3.2) : 1); // a still picture shows where it settles
+      pull = Math.max(0, pull - dt * 3); cord.position.y = 1.6 - 0.05 * Math.sin(Math.PI * pull);
     },
   };
 }
@@ -540,7 +515,7 @@ function hangWorlds(g: THREE.Object3D, kit: Kit, loose: (m: THREE.MeshStandardMa
   });
   return Object.assign((t: number) => each.forEach((e, i) => { e.ball.rotation.y = t * e.v * 2.4; e.w.rotation.y = 0.35 * Math.sin(t * 0.07 + i * 2) + t * 0.02; }), { balls: each.map((e) => e.ball) });
 }
-/** Let what hangs under `o` grow dark as `dusk` goes from 1 to 0. Windows, the lit points of the star and the star itself keep their light; the worlds keep some. */
+/** Let what hangs under `o` grow dark as `dusk` goes from 1 to 0. Windows and the star on the floor keep their light; the worlds keep some. */
 function darken(o: THREE.Object3D, dusk: { value: number }, left: number) {
   o.traverse((c) => {
     const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m || Array.isArray(m) || m.type !== "MeshStandardMaterial" || m.userData.dusk || /^pane/.test(m.name)) return;
@@ -604,40 +579,24 @@ function writing(kit: Kit) {
   });
 }
 
-/** The sign at the end: midnight blue with a gold line round it and a small star, lettered by hand. */
+/** The sign outside: midnight blue with a gold line round it, lettered by hand. */
 function signboard(kit: Kit) {
   return kit.picture(1024, (c, D) => {
     const g = c.createRadialGradient(D * 0.5, D * 0.4, D * 0.05, D * 0.5, D * 0.5, D * 0.75); g.addColorStop(0, "#34336a"); g.addColorStop(1, "#14122e"); c.fillStyle = g; c.fillRect(0, 0, D, D);
     c.strokeStyle = "#d9b566"; c.lineWidth = D * 0.012; c.strokeRect(D * 0.04, D * 0.04, D * 0.92, D * 0.92); c.lineWidth = D * 0.003; c.strokeRect(D * 0.062, D * 0.062, D * 0.876, D * 0.876);
-    c.fillStyle = "#e6c67c"; c.beginPath(); for (let i = 0; i < 14; i++) { const a = (i * Math.PI) / 7 - Math.PI / 2, r = D * (i % 2 ? 0.026 : 0.066); c.lineTo(D * 0.5 + Math.cos(a) * r, D * 0.185 + Math.sin(a) * r); } c.fill();
-    c.fillStyle = "#f6ead0"; c.textAlign = "center"; c.font = `600 ${D * 0.115}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.title, D / 2, D * 0.385);
-    c.font = `${D * 0.062}px "Playfair Display", Georgia, serif`; SIGN.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.51 + i * 0.09)));
-    c.fillStyle = "#e6c67c"; c.font = `italic ${D * 0.075}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.by, D / 2, D * 0.86);
+    c.fillStyle = "#f6ead0"; c.textAlign = "center"; c.font = `600 ${D * 0.115}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.title, D / 2, D * 0.3);
+    c.font = `${D * 0.062}px "Playfair Display", Georgia, serif`; SIGN.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.45 + i * 0.09)));
+    c.fillStyle = "#e6c67c"; c.font = `italic ${D * 0.075}px "Playfair Display", Georgia, serif`; c.fillText(SIGN.by, D / 2, D * 0.82);
   });
 }
-/**
- * What appears at the end, standing in the air over the star in a soft light of its own: a painting never shown before with Ari's words
- * beneath it, or, until there is one, a painted sign that asks the visitor to subscribe.
- */
-function makeUnseen(kit: Kit) {
-  const group = new THREE.Group(), U = UNSEEN, fade = { value: 0 }; group.visible = false; group.userData.area = "";
-  const art = U.picture ? new THREE.TextureLoader().load(asset(U.picture)) : signboard(kit);
-  art.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(U.w, U.h), new THREE.MeshBasicMaterial({ map: art, transparent: true, opacity: 0, depthWrite: false })); group.add(face);
-  const words = kit.picture(512, (c, D) => { c.clearRect(0, 0, D, D); c.fillStyle = "#f4e9cf"; c.textAlign = "center"; c.font = `italic ${D * 0.055}px "Playfair Display", Georgia, serif`; U.words.forEach((l, i) => c.fillText(l, D / 2, D * (0.18 + i * 0.09))); });
-  words.colorSpace = THREE.SRGBColorSpace;
-  const said = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: words, transparent: true, opacity: 0, depthWrite: false })); said.position.y = -U.h / 2 - 0.75; group.add(said);
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(U.w * 2.4, U.h * 2.2), new THREE.ShaderMaterial({ uniforms: { uOn: fade }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: "varying vec2 q; void main() { q = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float uOn; varying vec2 q; void main() { float d = length(q * vec2(1.0, 1.1)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * smoothstep(0.5, 0.12, d) * uOn * 0.35, 1.0); }" }));
-  glow.position.z = -0.02; glow.renderOrder = 3; face.renderOrder = 5; said.renderOrder = 5; group.add(glow);
-  return {
-    group,
-    /** `toward`: which way the visitor stands, since it always turns its face to them. */
-    show(k: number, t: number, toward: number) {
-      group.visible = k > 0.001; if (!group.visible) return;
-      fade.value = k; (face.material as THREE.MeshBasicMaterial).opacity = k; (said.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.smoothstep(k, 0.5, 1);
-      group.rotation.y = toward + 0.04 * Math.sin(t * 0.3); // it turns a little, as if breathing
-    },
-  };
+/** The sign on its post, on the grass beside the round of paving before the door. */
+export function makeSignpost(kit: Kit, y: number) {
+  const g = new THREE.Group(), { x, z, to } = SIGNPOST; g.userData.area = ""; g.position.set(x, y, z); g.rotation.y = Math.atan2(to[0] - x, to[1] - z); kit.scene.add(g);
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, h: number, d = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(0, h, d); g.add(q); };
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5c3420, roughness: 0.6 }), brass = new THREE.MeshStandardMaterial({ color: 0xc79a45, roughness: 0.35, metalness: 0.7 }), face = signboard(kit); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
+  add(new THREE.CylinderGeometry(0.035, 0.045, 1.3, 12), wood, 0.45); add(new THREE.SphereGeometry(0.05, 16, 12), brass, 1.86); // the post, set well into the ground, and a knob on top
+  const paint = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6, emissive: 0xffffff, emissiveMap: face, emissiveIntensity: 0.45 });
+  add(new THREE.BoxGeometry(0.76, 0.76, 0.05), wood, 1.45); add(new THREE.PlaneGeometry(0.7, 0.7), paint, 1.45, 0.027); add(new THREE.PlaneGeometry(0.7, 0.7).rotateY(Math.PI), paint, 1.45, -0.027); // lettered on both sides, for those who come and those who go
+  kit.shadowed(g); kit.circs.push({ x, z, r: 0.3 });
+  return { x, z, y: y + 1.45 };
 }

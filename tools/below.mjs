@@ -1,5 +1,5 @@
 // Round four and five: the caverns, the glasshouse and the courtyard reached on foot with real collisions, a step before each of their
-// seventeen paintings; nobody walks off the balcony; the evening; the ending of the seven lights; and, with MOBILE=1, a phone that builds
+// seventeen paintings; nobody walks off the balcony; the evening; the library, always lit; and, with MOBILE=1, a phone that builds
 // the caverns only as somebody comes near, and keeps the two that stand in the open.
 //   node --import tsx tools/below.mjs        (MOBILE=1 for the phone)
 import { chromium } from "playwright-core";
@@ -10,6 +10,7 @@ const mobile = !!process.env.MOBILE;
 const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
 const p = await (await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 240, height: 160 }, isMobile: mobile, hasTouch: mobile })).newPage(), errs = [];
 p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (/Shader Error|missing/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+await p.addInitScript(() => localStorage.setItem("ouranos-found", "ground castle magician theatre avatars transformation imagination")); // once lit the whole star
 await p.goto(`http://localhost:${process.env.PORT ?? 4321}/gallery?shot${mobile ? "&asneeded" : ""}`, { waitUntil: "load", timeout: 90000 });
 await p.waitForFunction(() => window.__ouranos, null, { timeout: 90000 }); await p.evaluate(() => window.__ouranos.ready);
 const r1 = (v) => +v.toFixed(2), pt = ([x, z]) => [r1(x), r1(z)];
@@ -39,10 +40,10 @@ const live = mobile ? { bad: [] } : await p.evaluate(async () => {
   // the evening: darker, and back again
   o.stand(60, -200, 1.2); go(4); const day = lit(); o.evening(true); go(60); const eve = lit(); o.evening(false); go(60); const back = lit();
   if (!(eve < day * 0.85) || Math.abs(back - day) > day * 0.1) bad.push(`the evening: ${day} ${eve} ${back}`);
-  // the ending: nothing happens until the whole star is lit; then, inside the library, the room goes dark and the piece appears
-  o.stand(80, -186, Math.PI); go(100, 0.1); const before = o.ending; o.seven(); go(160, 0.1); const after = o.ending; o.stand(80, -170, 0); go(80, 0.1); const left = o.ending;
-  if (before > 0 || after < 0.95 || left > 0.1) bad.push(`the ending: ${before} ${after} ${left}`);
-  return { bad, light: [day, eve, back].map((v) => +v.toFixed(1)), ending: [before, after, left].map((v) => +v.toFixed(2)) };
+  // the library stays lit for everybody, also for somebody who once lit the whole star that used to be there
+  o.stand(80, -186, Math.PI); go(4, 0.1); const first = lit(); go(160, 0.1); const later = lit();
+  if (!(later > first * 0.9) || first < 15) bad.push(`the library grows dark: ${first} ${later}`);
+  return { bad, light: [day, eve, back].map((v) => +v.toFixed(1)), library: [first, later].map((v) => +v.toFixed(1)) };
 });
 const phone = !mobile ? { bad: [] } : await p.evaluate(async () => {
   const o = window.__ouranos, bad = [], go = (n, dt = 0.05) => { for (let i = 0; i < n; i++) o.tick(dt, false); }, wait = (ms) => new Promise((r) => setTimeout(r, ms)), built = () => ["caverns", "glasshouse", "courtyard"].filter((n) => o.below.built(n));
